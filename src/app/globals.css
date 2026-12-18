@@ -35,7 +35,9 @@
   .micro{position:relative;margin-top:12px;font-size:12.5px;color:var(--faint)}
 
   .shot{position:relative;margin:44px auto 0;max-width:1010px;border-radius:13px 13px 0 0;border:1px solid var(--line);
-    border-bottom:none;background:var(--card);box-shadow:0 30px 70px -34px rgba(13,13,13,.34);overflow:hidden}
+    border-bottom:none;background:var(--card);box-shadow:0 30px 70px -34px rgba(13,13,13,.34);overflow:hidden;
+    /* the hero centres its own text; the product shot inside it must not inherit that */
+    text-align:left}
   .sbar{display:flex;align-items:center;gap:6px;padding:10px 13px;border-bottom:1px solid var(--line);background:#FAFAFA}
   .tl{width:9px;height:9px;border-radius:50%;background:#DCDCDC}
   .sbody{display:grid;grid-template-columns:178px 1fr;min-height:300px}
