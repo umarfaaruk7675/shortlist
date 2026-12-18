@@ -29,18 +29,32 @@ export async function GET(request: NextRequest) {
   if (!users?.length) return NextResponse.json({ ok: true, users: 0, matches: 0, ms: Date.now() - started });
 
   // One job pull shared by every user, rather than a query per user.
+  //
+  // Paginated with .range(), not .limit(): PostgREST caps a response at 1,000
+  // rows regardless of the limit asked for, so a plain .limit(4000) silently
+  // returned 1,000 and scored users against 6% of the catalogue.
   const horizon = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const { data: jobRows, error: jobErr } = await supabase
-    .from('jobs')
-    .select('id, title, description_text, location, is_remote, posted_at, companies(name)')
-    .is('closed_at', null)
-    .gte('last_seen_at', horizon)
-    .order('posted_at', { ascending: false })
-    .limit(4000);
+  const PAGE = 1000;
+  const MAX_JOBS = 20_000;
+  const jobRows: Array<Record<string, unknown>> = [];
 
-  if (jobErr) return NextResponse.json({ error: jobErr.message }, { status: 500 });
+  for (let from = 0; from < MAX_JOBS; from += PAGE) {
+    const { data: page, error: jobErr } = await supabase
+      .from('jobs')
+      .select('id, title, description_text, location, is_remote, posted_at, companies(name)')
+      .is('closed_at', null)
+      .gte('last_seen_at', horizon)
+      .order('posted_at', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
 
-  const jobs: ScorableJob[] = (jobRows ?? []).map((j) => ({
+    if (jobErr) return NextResponse.json({ error: jobErr.message }, { status: 500 });
+    if (!page?.length) break;
+    jobRows.push(...page);
+    if (page.length < PAGE) break;
+  }
+
+  const jobs: ScorableJob[] = jobRows.map((j) => ({
     id: j.id as string,
     title: j.title as string,
     descriptionText: (j.description_text as string | null) ?? null,
