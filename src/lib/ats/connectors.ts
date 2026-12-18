@@ -14,7 +14,9 @@ import { finalize, mapGreenhouseQuestions } from './normalize';
 import { toPlainText } from '../match/keywords';
 
 const UA = 'Shortlist/0.1 (+job aggregation; contact: ops@shortlist.app)';
-const TIMEOUT_MS = 15_000;
+// Lever's biggest boards (jobgether returns ~3,700 postings in one response)
+// need longer than a typical API call before the request is worth abandoning.
+const TIMEOUT_MS = 30_000;
 
 export class AtsError extends Error {
   constructor(message: string, readonly status?: number, readonly retryable = false) {

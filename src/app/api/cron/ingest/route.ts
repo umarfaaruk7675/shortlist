@@ -86,8 +86,13 @@ export async function GET(request: NextRequest) {
 
       // Chunked: a single statement with thousands of rows risks a timeout,
       // and one bad chunk should not lose the rest of the board.
-      for (let k = 0; k < rows.length; k += 500) {
-        const chunk = rows.slice(k, k + 500);
+      //
+      // 200, not 500. Job descriptions run to several KB each, so a 500-row
+      // upsert of a big board (Anthropic, Airwallex) exceeded Postgres's
+      // statement timeout and lost the whole board. Smaller statements cost a
+      // few more round trips and finish.
+      for (let k = 0; k < rows.length; k += 200) {
+        const chunk = rows.slice(k, k + 200);
         const { error } = await supabase.from('jobs').upsert(chunk, { onConflict: 'provider,ats_job_id' });
         if (error) {
           failures.push({ board: `${board.provider}/${board.slug}`, error: error.message, retryable: true });
