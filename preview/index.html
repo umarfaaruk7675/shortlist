@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortlist — preview</title>
+<style>
+  :root{
+    --canvas:#F2F2F2; --card:#FFFFFF; --ink:#0D0D0D; --soft:#464646; --mute:#6B6B6B;
+    --faint:#A1A1A1; --line:#E7E7E7; --chip:#EFEFEF;
+    --accent:#6E3DEB; --accent-dk:#5A2ECF; --accent-tint:#F0EAFE; --pink:#F2709C;
+    --ok:#00BB7F; --ok-dk:#007956; --ok-tint:#ECFDF5;
+    --warn:#DD7400; --warn-tint:#FFFBEB; --stop:#C0392B;
+    --sans:ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--sans);background:var(--canvas);color:var(--ink);-webkit-font-smoothing:antialiased}
+  .switch{position:sticky;top:0;z-index:60;display:flex;gap:3px;padding:9px 16px;
+    background:rgba(242,242,242,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+  .switch button{font:inherit;font-size:13px;font-weight:550;padding:6px 14px;border-radius:8px;
+    border:none;background:transparent;color:var(--mute);cursor:pointer;transition:.16s}
+  .switch button:hover{color:var(--ink);background:var(--chip)}
+  .switch button[aria-selected=true]{background:var(--ink);color:#fff}
+  .pane{display:none}.pane.on{display:block}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 26px}
+
+  /* ---------------- landing ---------------- */
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:650;letter-spacing:-.022em;font-size:16px}
+  .mark{width:23px;height:23px;border-radius:6px;background:var(--accent);display:grid;place-items:center;color:#fff;font-size:11.5px;font-weight:700}
+  .nav nav{display:flex;gap:25px;font-size:13.5px;color:var(--mute)}
+  .nav nav a{text-decoration:none;color:inherit}.nav nav a:hover{color:var(--ink)}
+  .btn{display:inline-block;font-size:13.5px;font-weight:550;padding:9px 17px;border-radius:9px;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:.16s}
+  .b-ink{background:var(--ink);color:#fff}.b-ink:hover{background:#262626}
+  .b-acc{background:var(--accent);color:#fff}.b-acc:hover{background:var(--accent-dk)}
+  .b-out{border-color:var(--line);background:var(--card);color:var(--ink)}.b-out:hover{border-color:#D4D4D4}
+
+  .hero{position:relative;padding:58px 0 0;text-align:center;overflow:hidden}
+  .hero::before{content:"";position:absolute;inset:-220px 0 auto;height:560px;pointer-events:none;
+    background:radial-gradient(ellipse 54% 100% at 50% 0%, rgba(110,61,235,.13) 0%, rgba(242,112,156,.07) 42%, rgba(242,242,242,0) 72%)}
+  .eyebrow{position:relative;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--accent-dk);
+    background:var(--accent-tint);border:1px solid #E0D5FB;padding:5px 13px;border-radius:999px;font-weight:550;margin-bottom:20px}
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+  h1{position:relative;font-size:clamp(33px,5.3vw,58px);line-height:1.05;letter-spacing:-.037em;font-weight:640;max-width:16ch;margin:0 auto}
+  h1 em{font-style:normal;color:var(--accent)}
+  .sub{position:relative;margin:19px auto 0;max-width:51ch;font-size:16px;line-height:1.6;color:var(--soft)}
+  .cta{position:relative;display:flex;gap:10px;justify-content:center;margin-top:26px;flex-wrap:wrap}
+  .micro{position:relative;margin-top:12px;font-size:12.5px;color:var(--faint)}
+
+  .shot{position:relative;margin:44px auto 0;max-width:1010px;border-radius:13px 13px 0 0;border:1px solid var(--line);
+    border-bottom:none;background:var(--card);box-shadow:0 30px 70px -34px rgba(13,13,13,.34);overflow:hidden}
+  .sbar{display:flex;align-items:center;gap:6px;padding:10px 13px;border-bottom:1px solid var(--line);background:#FAFAFA}
+  .tl{width:9px;height:9px;border-radius:50%;background:#DCDCDC}
+  .sbody{display:grid;grid-template-columns:178px 1fr;min-height:300px}
+  .sside{border-right:1px solid var(--line);padding:13px 11px;background:#FCFCFC}
+  .sl{font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin:11px 0 6px;font-weight:650}
+  .sl:first-child{margin-top:0}
+  .si{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);padding:6px 9px;border-radius:7px}
+  .si.sel{background:var(--accent-tint);color:var(--accent-dk);font-weight:560}
+  .sc{font-size:10.5px;background:var(--chip);color:var(--mute);padding:1px 6px;border-radius:5px;font-weight:650}
+  .si.sel .sc{background:#E0D5FB;color:var(--accent-dk)}
+  .smain{padding:16px 17px}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:13px}
+  .kpi{border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+  .kpi .k{font-size:10px;letter-spacing:.055em;text-transform:uppercase;color:var(--faint);font-weight:650}
+  .kpi .v{font-size:20px;font-weight:640;letter-spacing:-.028em;margin-top:4px}
+  .kpi .d{font-size:11px;color:var(--ok-dk);margin-top:1px;font-weight:550}
+  .row{display:flex;align-items:center;gap:10px;padding:10px 11px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px}
+  .lg{width:27px;height:27px;border-radius:7px;background:var(--chip);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--mute);flex:none}
+  .rt{flex:1;min-width:0}
+  .rt b{display:block;font-size:12.5px;font-weight:580;letter-spacing:-.012em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rt span{font-size:11.5px;color:var(--mute)}
+  .sco{font-family:var(--mono);font-size:11.5px;font-weight:650;padding:3px 7px;border-radius:6px;flex:none}
+  .s-hi{background:var(--ok-tint);color:var(--ok-dk)}.s-md{background:var(--warn-tint);color:#B75000}
+  .pil{font-size:10.5px;padding:3px 8px;border-radius:999px;font-weight:580;flex:none}
+  .p-ok{background:var(--ok-tint);color:var(--ok-dk)}.p-hd{background:var(--warn-tint);color:#B75000}
+
+  .band{border-top:1px solid var(--line);background:var(--card);padding:58px 0}
+  .band.alt{background:var(--canvas)}
+  .band h2{font-size:clamp(23px,3vw,31px);letter-spacing:-.032em;font-weight:630;text-align:center;max-width:21ch;margin:0 auto}
+  .lede{text-align:center;color:var(--mute);margin:12px auto 0;max-width:50ch;font-size:15px;line-height:1.6}
+  .feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:13px;margin-top:36px}
+  .feat{border:1px solid var(--line);border-radius:12px;padding:19px;background:var(--canvas)}
+  .band.alt .feat{background:var(--card)}
+  .fi{width:29px;height:29px;border-radius:8px;background:var(--accent-tint);display:grid;place-items:center;font-size:13px;margin-bottom:11px;color:var(--accent)}
+  .feat h3{font-size:14.5px;font-weight:600;letter-spacing:-.016em;margin-bottom:6px}
+  .feat p{font-size:13.5px;line-height:1.55;color:var(--mute)}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px;margin-top:38px}
+  .step{padding-top:18px;border-top:2px solid var(--line)}
+  .step.live{border-top-color:var(--accent)}
+  .step .n{font-family:var(--mono);font-size:11px;color:var(--accent);font-weight:650;margin-bottom:6px}
+  .step h3{font-size:14.5px;font-weight:600;margin-bottom:5px;letter-spacing:-.016em}
+  .step p{font-size:13.5px;line-height:1.55;color:var(--mute)}
+  .foot{padding:50px 0 58px;text-align:center}
+  .foot h2{font-size:clamp(24px,3.3vw,35px);letter-spacing:-.034em;font-weight:640}
+  .foot p{color:var(--mute);margin:11px 0 21px;font-size:15px}
+
+  /* ---------------- app shell ---------------- */
+  .app{display:grid;grid-template-columns:210px 1fr;min-height:calc(100vh - 45px)}
+  .side{border-right:1px solid var(--line);padding:16px 12px;background:var(--card)}
+  .side .brand{margin-bottom:20px;padding:0 5px}
+  .dl{font-size:9.5px;letter-spacing:.085em;text-transform:uppercase;color:var(--faint);margin:16px 0 5px;padding:0 6px;font-weight:650}
+  .dl:first-of-type{margin-top:0}
+  .di{display:block;padding:7px 9px;border-radius:7px;text-decoration:none;color:var(--soft);margin-bottom:1px;transition:.14s}
+  .di:hover{background:var(--chip)}
+  .di.sel{background:var(--accent-tint);color:var(--accent-dk)}
+  .di b{display:block;font-size:12.5px;font-weight:550;letter-spacing:-.012em}
+  .di span{font-size:10.5px;color:var(--faint)}
+  .di.sel span{color:#8C6FE0}
+  .main{padding:24px 28px 50px;min-width:0}
+  .mh{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+  .mh h1{font-size:24px;font-weight:630;letter-spacing:-.032em;text-align:left;max-width:none;margin:0}
+  .mh p{font-size:12.5px;color:var(--mute);margin-top:4px}
+  .mini{font:inherit;font-size:12px;font-weight:550;padding:6px 12px;border-radius:8px;cursor:pointer;
+    border:1px solid var(--line);background:var(--card);color:var(--soft);transition:.14s}
+  .mini:hover{border-color:#D4D4D4;color:var(--ink)}
+  .mini.go{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mini.go:hover{background:var(--accent-dk)}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:11px;margin-bottom:20px}
+  .stat{border:1px solid var(--line);border-radius:11px;padding:14px 15px;background:var(--card)}
+  .stat .k{font-size:10px;letter-spacing:.06em;color:var(--faint);text-transform:uppercase;font-weight:650}
+  .stat .v{font-size:25px;font-weight:640;letter-spacing:-.034em;margin-top:6px}
+  .stat .v small{font-size:13px;color:var(--faint);font-weight:550}
+  .stat .d{font-size:11.5px;margin-top:3px;color:var(--mute)}
+  .up{color:var(--ok-dk)}.dn{color:var(--stop)}.am{color:#B75000}
+  .bar{height:4px;border-radius:3px;background:var(--chip);overflow:hidden;margin-top:9px}
+  .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+  .bar i.g{background:var(--ok)}.bar i.a{background:var(--warn)}
+
+  .cols{display:grid;grid-template-columns:1.6fr 1fr;gap:15px;align-items:start}
+  @media(max-width:980px){.cols{grid-template-columns:1fr}.app{grid-template-columns:1fr}.side{display:none}}
+  .card{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+  .ch{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;border-bottom:1px solid var(--line)}
+  .ch h2{font-size:13.5px;font-weight:620;letter-spacing:-.014em}
+  .ch span{font-size:11px;color:var(--faint);font-family:var(--mono)}
+  .cap{padding:10px 15px;font-size:11px;color:var(--faint);border-top:1px solid var(--line);background:#FCFCFC}
+
+  table{width:100%;border-collapse:collapse}
+  th{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:650;
+    text-align:left;padding:9px 15px;border-bottom:1px solid var(--line);background:#FCFCFC;white-space:nowrap}
+  td{padding:11px 15px;border-bottom:1px solid #F2F2F2;font-size:12.5px;vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#FCFCFC}
+  .who{display:flex;align-items:center;gap:9px;min-width:0}
+  .av{width:27px;height:27px;border-radius:50%;background:var(--accent-tint);color:var(--accent-dk);
+    display:grid;place-items:center;font-size:10.5px;font-weight:700;flex:none}
+  .who b{display:block;font-size:12.5px;font-weight:570;letter-spacing:-.01em}
+  .who span{font-size:11px;color:var(--faint)}
+  .tag{font-size:10.5px;padding:2px 8px;border-radius:999px;font-weight:580;display:inline-block}
+  .t-free{background:var(--chip);color:var(--mute)}
+  .t-pro{background:var(--accent-tint);color:var(--accent-dk)}
+  .t-pow{background:#FDF0F5;color:#C04070}
+  .num{font-family:var(--mono);font-size:12px}
+  .state{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:550}
+  .sd{width:6px;height:6px;border-radius:50%;flex:none}
+  .g{background:var(--ok)}.a{background:var(--warn)}.r{background:var(--stop)}.n{background:#C4C4C4}
+
+  .att{display:flex;align-items:center;gap:11px;padding:11px 15px;border-bottom:1px solid #F2F2F2}
+  .att:last-of-type{border-bottom:none}
+  .att .atm{flex:1;min-width:0}
+  .att .atm b{display:block;font-size:12.5px;font-weight:570}
+  .att .atm span{font-size:11px;color:var(--faint)}
+  .att .atv{font-size:11px;font-weight:600;padding:3px 9px;border-radius:7px;flex:none}
+  .v-r{background:#FDEEEC;color:var(--stop)}.v-a{background:var(--warn-tint);color:#B75000}
+
+  .note{margin-top:15px;border:1px solid #E0D5FB;background:var(--accent-tint);border-radius:11px;
+    padding:13px 15px;font-size:12.5px;line-height:1.55;color:var(--soft)}
+  .note b{display:block;color:var(--accent-dk);margin-bottom:3px}
+
+  .job{padding:14px 15px;border-bottom:1px solid #F2F2F2}
+  .job:last-of-type{border-bottom:none}
+  .jt{display:flex;align-items:flex-start;gap:11px}
+  .jm{flex:1;min-width:0}
+  .jm b{display:block;font-size:13.5px;font-weight:580;letter-spacing:-.014em}
+  .jm span{font-size:11.5px;color:var(--mute)}
+  .ring{text-align:center;flex:none}
+  .ring .nm{font-family:var(--mono);font-size:16px;font-weight:650;letter-spacing:-.022em}
+  .ring .lb{font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.05em}
+  .hi{color:var(--ok-dk)}.md{color:#B75000}
+  .kws{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+  .kw{font-family:var(--mono);font-size:10.5px;padding:3px 8px;border-radius:6px;font-weight:500}
+  .kw-y{background:var(--ok-tint);color:var(--ok-dk);border:1px solid #C6EFDD}
+  .kw-n{background:#FDEEEC;color:var(--stop);border:1px solid #F7D5D0}
+  .gap{margin-top:9px;font-size:11.5px;color:#B75000;background:var(--warn-tint);border:1px solid #F7E2BE;
+    border-radius:8px;padding:8px 10px;line-height:1.45}
+  .gap b{display:block;margin-bottom:2px}
+  .jact{display:flex;gap:7px;margin-top:10px}
+  .q{display:flex;align-items:center;gap:10px;padding:11px 15px;border-bottom:1px solid #F2F2F2}
+  .q:last-of-type{border-bottom:none}
+  .qt{flex:1;min-width:0}
+  .qt b{display:block;font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qt span{font-family:var(--mono);font-size:10px;color:var(--faint)}
+  .qs{font-family:var(--mono);font-size:10px;color:var(--mute);flex:none}
+</style>
+</head>
+<body>
+
+<div class="switch" role="tablist">
+  <button role="tab" aria-selected="true" data-p="landing">Landing</button>
+  <button role="tab" aria-selected="false" data-p="admin">Admin</button>
+  <button role="tab" aria-selected="false" data-p="user">User</button>
+</div>
+
+<!-- ================= LANDING ================= -->
+<section class="pane on" id="landing">
+  <div class="wrap">
+    <header class="nav">
+      <div class="brand"><span class="mark">S</span> Shortlist</div>
+      <nav><a href="#">How it works</a><a href="#">Pricing</a><a href="#">FAQ</a></nav>
+      <a class="btn b-ink" href="#">Start free</a>
+    </header>
+  </div>
+  <div class="hero">
+    <div class="wrap">
+      <span class="eyebrow"><span class="dot"></span> Reads the job description, not just the title</span>
+      <h1>Apply to the jobs that <em>actually</em> fit</h1>
+      <p class="sub">Shortlist watches company career pages, scores every new role against your real
+        experience, rewrites your résumé so an ATS can read it — and applies while you sleep.</p>
+      <div class="cta">
+        <a class="btn b-acc" href="#">Start free — 25 applications</a>
+        <a class="btn b-out" href="#">See a sample match</a>
+      </div>
+      <p class="micro">No card required · Your résumé is never invented on</p>
+    </div>
+    <div class="shot">
+      <div class="sbar"><span class="tl"></span><span class="tl"></span><span class="tl"></span></div>
+      <div class="sbody">
+        <aside class="sside">
+          <div class="sl">Pipeline</div>
+          <div class="si sel">Matches <span class="sc">34</span></div>
+          <div class="si">Queue <span class="sc">8</span></div>
+          <div class="si">Held <span class="sc">5</span></div>
+          <div class="sl">You</div>
+          <div class="si">Résumé</div><div class="si">Filters</div>
+        </aside>
+        <div class="smain">
+          <div class="kpis">
+            <div class="kpi"><div class="k">Applied</div><div class="v">126</div><div class="d">+18 this week</div></div>
+            <div class="kpi"><div class="k">Replies</div><div class="v">11</div><div class="d">8.7% rate</div></div>
+            <div class="kpi"><div class="k">Avg match</div><div class="v">84</div><div class="d">threshold 80</div></div>
+          </div>
+          <div class="row"><span class="lg">LN</span><span class="rt"><b>Senior QA Automation Engineer</b><span>Linear · Remote</span></span><span class="sco s-hi">91</span><span class="pil p-ok">Applied</span></div>
+          <div class="row"><span class="lg">ST</span><span class="rt"><b>SDET, Platform</b><span>Stripe · Bengaluru</span></span><span class="sco s-hi">86</span><span class="pil p-ok">Applied</span></div>
+          <div class="row"><span class="lg">FG</span><span class="rt"><b>Test Automation Lead</b><span>Figma · Remote</span></span><span class="sco s-md">73</span><span class="pil p-hd">Held</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="wrap">
+      <h2>Most tools spray applications. This one reads first.</h2>
+      <p class="lede">Four things decide whether an application is worth sending. Shortlist checks all four before it moves.</p>
+      <div class="feats">
+        <div class="feat"><div class="fi">◎</div><h3>Reads the real requirements</h3><p>Separates hard requirements from nice-to-haves, so a tool named in the benefits section never counts as a must.</p></div>
+        <div class="feat"><div class="fi">◆</div><h3>Keywords in their words</h3><p>ATS filters match literally. If the posting says “CI/CD”, your résumé says CI/CD — not “continuous integration”.</p></div>
+        <div class="feat"><div class="fi">✛</div><h3>Never invents experience</h3><p>Every rewrite is checked against your original résumé. A skill that wasn’t there is rejected before it can be sent.</p></div>
+        <div class="feat"><div class="fi">⬒</div><h3>Stops when it should</h3><p>Missing a hard requirement, or the form asks something only you can answer? It holds the application for you.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="band alt">
+    <div class="wrap">
+      <h2>From posting to submitted</h2>
+      <p class="lede">Runs on a schedule. You see every step, and you can stop any of them.</p>
+      <div class="steps">
+        <div class="step live"><div class="n">01</div><h3>Watch</h3><p>Pulls new roles straight from company career pages, hours before the big boards index them.</p></div>
+        <div class="step live"><div class="n">02</div><h3>Score</h3><p>Weighs each posting against your résumé and shows the reasoning, not just a number.</p></div>
+        <div class="step live"><div class="n">03</div><h3>Tailor</h3><p>Rewrites bullets to surface what you’ve genuinely done, in ATS-safe formatting.</p></div>
+        <div class="step"><div class="n">04</div><h3>Apply</h3><p>Fills the employer’s form and submits. Anything it can’t answer honestly comes back to you.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot"><div class="wrap">
+    <h2>Your next role is already posted</h2>
+    <p>Start with 25 free applications. No card.</p>
+    <a class="btn b-acc" href="#">Start free</a>
+  </div></div>
+</section>
+
+<!-- ================= ADMIN ================= -->
+<section class="pane" id="admin">
+  <div class="app">
+    <aside class="side">
+      <div class="brand"><span class="mark">S</span> Shortlist <span style="font-size:10px;color:var(--faint);font-weight:600;letter-spacing:.06em">ADMIN</span></div>
+      <div class="dl">Overview</div>
+      <a class="di sel" href="#"><b>Dashboard</b><span>Business + ops</span></a>
+      <div class="dl">People</div>
+      <a class="di" href="#"><b>Users</b><span>3,753 active</span></a>
+      <a class="di" href="#"><b>Accounts</b><span>325 paying</span></a>
+      <div class="dl">Operations</div>
+      <a class="di" href="#"><b>Apply Queue</b><span>All tenants</span></a>
+      <a class="di" href="#"><b>Connectors</b><span>ATS health</span></a>
+      <a class="di" href="#"><b>Failures</b><span>36 open</span></a>
+      <div class="dl">Governance</div>
+      <a class="di" href="#"><b>Access Log</b><span>Who read what</span></a>
+    </aside>
+
+    <main class="main">
+      <div class="mh">
+        <div>
+          <h1>Good evening, Umar</h1>
+          <p>Friday, 19 December 2026 · 3,753 active users across 325 paying accounts</p>
+        </div>
+        <button class="mini">Export CSV</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="k">MRR</div><div class="v">$12,480</div><div class="d up">+$611 net new this month</div></div>
+        <div class="stat"><div class="k">Applications today</div><div class="v">8,412</div><div class="d up">+13.9% vs yesterday</div></div>
+        <div class="stat"><div class="k">Submit success</div><div class="v">94.2%</div><div class="d">488 failed · 96 need a human</div>
+          <div class="bar"><i class="g" style="width:94%"></i></div></div>
+        <div class="stat"><div class="k">Quota in use</div><div class="v">68.3%</div><div class="d">8,412 of 12,310 daily cap</div>
+          <div class="bar"><i style="width:68%"></i></div></div>
+        <div class="stat"><div class="k">Sign-ups 24h</div><div class="v">287</div><div class="d up">+13.9% vs 252</div></div>
+        <div class="stat"><div class="k">Worker fleet</div><div class="v">6<small>/8</small></div><div class="d am">2 idle · p95 41s</div>
+          <div class="bar"><i class="a" style="width:75%"></i></div></div>
+      </div>
+
+      <div class="cols">
+        <div class="card">
+          <div class="ch"><h2>Users</h2><span>SORTED BY APPLICATIONS TODAY</span></div>
+          <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>User</th><th>Plan</th><th>Today</th><th>Total</th><th>Avg match</th><th>Replies</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td><span class="who"><span class="av">PR</span><span><b>Priya R.</b><span>priya@…·IN</span></span></span></td>
+                <td><span class="tag t-pow">Power</span></td><td class="num">142</td><td class="num">3,074</td><td class="num">87</td><td class="num">9.2%</td>
+                <td><span class="state"><span class="sd g"></span>Running</span></td></tr>
+              <tr><td><span class="who"><span class="av">DC</span><span><b>Daniel C.</b><span>dcho@…·US</span></span></span></td>
+                <td><span class="tag t-pro">Pro</span></td><td class="num">48</td><td class="num">1,188</td><td class="num">84</td><td class="num">11.4%</td>
+                <td><span class="state"><span class="sd g"></span>Running</span></td></tr>
+              <tr><td><span class="who"><span class="av">SN</span><span><b>Seren N.</b><span>seren@…·DE</span></span></span></td>
+                <td><span class="tag t-pro">Pro</span></td><td class="num">50</td><td class="num">902</td><td class="num">79</td><td class="num">6.1%</td>
+                <td><span class="state"><span class="sd a"></span>Cap hit</span></td></tr>
+              <tr><td><span class="who"><span class="av">AI</span><span><b>Ananya I.</b><span>ananya@…·IN</span></span></span></td>
+                <td><span class="tag t-free">Free</span></td><td class="num">6</td><td class="num">25</td><td class="num">81</td><td class="num">—</td>
+                <td><span class="state"><span class="sd n"></span>Quota spent</span></td></tr>
+              <tr><td><span class="who"><span class="av">WK</span><span><b>Wen K.</b><span>wen@…·SG</span></span></span></td>
+                <td><span class="tag t-pow">Power</span></td><td class="num">98</td><td class="num">2,441</td><td class="num">73</td><td class="num">3.8%</td>
+                <td><span class="state"><span class="sd r"></span>12 failing</span></td></tr>
+              <tr><td><span class="who"><span class="av">RM</span><span><b>Rohan M.</b><span>rohan@…·IN</span></span></span></td>
+                <td><span class="tag t-pro">Pro</span></td><td class="num">31</td><td class="num">640</td><td class="num">88</td><td class="num">14.1%</td>
+                <td><span class="state"><span class="sd g"></span>Running</span></td></tr>
+            </tbody>
+          </table>
+          </div>
+          <div class="cap">Operational counts only. Résumés and cover letters are not shown here — opening one is logged with a reason.</div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="ch"><h2>Needs attention</h2><span>36 OPEN</span></div>
+            <div class="att"><span class="atm"><b>Wen K. · 12 submissions failing</b><span>Workable adapter · selector drift</span></span><span class="atv v-r">12</span></div>
+            <div class="att"><span class="atm"><b>Payment failed · Copperleaf</b><span>Pro · card declined 3×</span></span><span class="atv v-r">$39</span></div>
+            <div class="att"><span class="atm"><b>96 held for human check</b><span>Across 41 users · verification step</span></span><span class="atv v-a">96</span></div>
+            <div class="att"><span class="atm"><b>Seren N. · cap hit 4 days running</b><span>Likely upgrade candidate</span></span><span class="atv v-a">Pro</span></div>
+          </div>
+
+          <div class="card" style="margin-top:15px">
+            <div class="ch"><h2>Connectors</h2><span>6 LIVE</span></div>
+            <div class="q"><span class="sd g" style="width:7px;height:7px;border-radius:50%"></span><span class="qt"><b>Greenhouse</b><span>4,182 BOARDS · 61K JOBS</span></span><span class="qs">ok</span></div>
+            <div class="q"><span class="sd g" style="width:7px;height:7px;border-radius:50%"></span><span class="qt"><b>Lever</b><span>1,907 BOARDS · 22K JOBS</span></span><span class="qs">ok</span></div>
+            <div class="q"><span class="sd g" style="width:7px;height:7px;border-radius:50%"></span><span class="qt"><b>Ashby</b><span>863 BOARDS · 9K JOBS</span></span><span class="qs">ok</span></div>
+            <div class="q"><span class="sd a" style="width:7px;height:7px;border-radius:50%"></span><span class="qt"><b>Workable</b><span>RATE LIMITED · BACKOFF 4m</span></span><span class="qs">retry</span></div>
+            <div class="q"><span class="sd r" style="width:7px;height:7px;border-radius:50%"></span><span class="qt"><b>SmartRecruiters</b><span>FORM CHANGED · ADAPTER STALE</span></span><span class="qs">fix</span></div>
+          </div>
+
+          <div class="note">
+            <b>Why no résumés on this screen</b>
+            Running the service needs counts and statuses, not the documents people wrote about their own careers.
+            Opening those goes through a separate action that records who looked, at whom, and why.
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ================= USER ================= -->
+<section class="pane" id="user">
+  <div class="app">
+    <aside class="side">
+      <div class="brand"><span class="mark">S</span> Shortlist</div>
+      <div class="dl">Pipeline</div>
+      <a class="di sel" href="#"><b>Dashboard</b><span>Your matches</span></a>
+      <a class="di" href="#"><b>Apply Queue</b><span>8 waiting</span></a>
+      <a class="di" href="#"><b>Held</b><span>5 need you</span></a>
+      <a class="di" href="#"><b>Applications</b><span>126 sent</span></a>
+      <div class="dl">You</div>
+      <a class="di" href="#"><b>Résumé</b><span>Skill inventory</span></a>
+      <a class="di" href="#"><b>Filters</b><span>Titles · regions</span></a>
+      <a class="di" href="#"><b>Billing</b><span>Pro · 1,500/mo</span></a>
+    </aside>
+
+    <main class="main">
+      <div class="mh">
+        <div><h1>Good evening, Umar</h1><p>Auto-apply is on · 14 of 20 today · threshold 80</p></div>
+        <button class="mini">Pause auto-apply</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="k">Applied today</div><div class="v">14<small>/20</small></div><div class="bar"><i style="width:70%"></i></div></div>
+        <div class="stat"><div class="k">New matches</div><div class="v">34</div><div class="d up">12 above threshold</div></div>
+        <div class="stat"><div class="k">Held for you</div><div class="v">5</div><div class="d am">needs a decision</div></div>
+        <div class="stat"><div class="k">Reply rate</div><div class="v">8.7%</div><div class="d up">11 of 126</div></div>
+      </div>
+
+      <div class="cols">
+        <div class="card">
+          <div class="ch"><h2>Top matches</h2><span>SCORED 06:12</span></div>
+          <div class="job">
+            <div class="jt"><span class="lg">LN</span>
+              <span class="jm"><b>Senior QA Automation Engineer</b><span>Linear · Remote · posted 4h ago</span></span>
+              <span class="ring"><span class="nm hi">91</span><br><span class="lb">MATCH</span></span></div>
+            <div class="kws"><span class="kw kw-y">Selenium</span><span class="kw kw-y">Java</span><span class="kw kw-y">CI/CD</span><span class="kw kw-y">API testing</span><span class="kw kw-y">Jenkins</span><span class="kw kw-y">SQL</span><span class="kw kw-n">Playwright</span></div>
+            <div class="jact"><button class="mini go">Queued to apply</button><button class="mini">View résumé diff</button></div>
+          </div>
+          <div class="job">
+            <div class="jt"><span class="lg">FG</span>
+              <span class="jm"><b>Test Automation Lead</b><span>Figma · Remote · posted 1d ago</span></span>
+              <span class="ring"><span class="nm md">73</span><br><span class="lb">MATCH</span></span></div>
+            <div class="kws"><span class="kw kw-y">Selenium</span><span class="kw kw-y">Java</span><span class="kw kw-y">Postman</span><span class="kw kw-n">Kubernetes</span><span class="kw kw-n">8+ years</span></div>
+            <div class="gap"><b>Held — 2 hard requirements unmet</b>Asks for Kubernetes, not evidenced in your résumé. Asks for 8+ years. Apply anyway?</div>
+            <div class="jact"><button class="mini">Apply anyway</button><button class="mini">Skip</button></div>
+          </div>
+          <div class="job">
+            <div class="jt"><span class="lg">ST</span>
+              <span class="jm"><b>SDET, Payments Platform</b><span>Stripe · Bengaluru · posted 9h ago</span></span>
+              <span class="ring"><span class="nm hi">86</span><br><span class="lb">MATCH</span></span></div>
+            <div class="kws"><span class="kw kw-y">API testing</span><span class="kw kw-y">Python</span><span class="kw kw-y">SQL</span><span class="kw kw-y">Agile</span><span class="kw kw-n">Go</span></div>
+            <div class="jact"><button class="mini go">Queued to apply</button><button class="mini">View résumé diff</button></div>
+          </div>
+          <div class="cap">Keywords shown in the posting’s own spelling. Green = evidenced in your résumé.</div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="ch"><h2>Apply queue</h2><span>2 WORKERS</span></div>
+            <div class="q"><span class="sd g" style="width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 3px rgba(0,187,127,.18)"></span><span class="qt"><b>Linear · Senior QA Automation</b><span>FILLING FORM · STEP 3/5</span></span><span class="qs">0:12</span></div>
+            <div class="q"><span class="sd g" style="width:7px;height:7px;border-radius:50%"></span><span class="qt"><b>Vercel · QA Engineer II</b><span>SUBMITTED · REF 8841-A</span></span><span class="qs">done</span></div>
+            <div class="q"><span class="sd a" style="width:7px;height:7px;border-radius:50%"></span><span class="qt"><b>Datadog · SDET</b><span>NEEDS YOU · HUMAN CHECK</span></span><span class="qs">held</span></div>
+            <div class="q"><span class="sd n" style="width:7px;height:7px;border-radius:50%"></span><span class="qt"><b>Ramp · Automation Engineer</b><span>QUEUED</span></span><span class="qs">—</span></div>
+            <div class="cap">One application per job, enforced in the database.</div>
+          </div>
+          <div class="note">
+            <b>Datadog · SDET needs you</b>
+            That form has a human-verification step. Shortlist doesn’t attempt those — open it and finish in one click.
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<script>
+  const tabs=document.querySelectorAll('.switch button');
+  tabs.forEach(t=>t.addEventListener('click',()=>{
+    tabs.forEach(x=>x.setAttribute('aria-selected',String(x===t)));
+    document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===t.dataset.p));
+    window.scrollTo({top:0});
+  }));
+</script>
+</body>
+</html>
