@@ -168,12 +168,8 @@ export default async function Landing() {
       )}
 
       {/* ---------------- the pipeline ---------------- */}
-      <section className="rule-sec" id="how">
-        <div className="wrap2">
-          <div className="eyebrow-sm">The pipeline.</div>
-          <h2 className="bighead">Four stages. One agent. Zero spreadsheets.</h2>
-          <Pipeline boards={stats?.boards ?? 1392} jobs={stats?.jobs ?? 64000} />
-        </div>
+      <section className="rule-sec pipe-sec" id="how">
+        <Pipeline boards={stats?.boards ?? 1392} jobs={stats?.jobs ?? 64000} />
       </section>
 
       {/* ---------------- scoring ---------------- */}
