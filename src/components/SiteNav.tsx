@@ -51,7 +51,7 @@ export function SiteNav() {
       transition={{ duration: 0.7, ease: EASE }}
     >
       <nav className={`nav-pill${lifted || open ? ' lifted' : ''}`} aria-label="Main">
-        <Link className="brandlink" href="/" aria-label="Shortliz home">
+        <Link className="brandlink" href="/" aria-label="ShortlizAI home">
           <Logo size={22} />
           <Wordmark />
         </Link>
