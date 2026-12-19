@@ -6,6 +6,10 @@
     --warn:#DD7400; --warn-tint:#FFFBEB; --stop:#C0392B;
     --sans:ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
     --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    /* One control height across the app. Inputs, selects and the small
+       buttons that sit beside them all read off this, so a row never
+       steps up and down. */
+    --ctl-h:42px;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:var(--sans);background:var(--canvas);color:var(--ink);-webkit-font-smoothing:antialiased}
@@ -190,10 +194,27 @@ a{color:inherit}
 .auth h1{font-size:21px;letter-spacing:-.028em;font-weight:630;max-width:none;margin:0 0 5px}
 .auth p.k{font-size:13.5px;color:var(--mute);margin-bottom:20px}
 label{display:block;font-size:12px;font-weight:600;color:var(--soft);margin-bottom:6px;letter-spacing:-.005em}
-input[type=email],input[type=password],input[type=text],input[type=number],input[type=search],textarea,select{
-  width:100%;font:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line);
-  border-radius:9px;background:var(--card);color:var(--ink);outline:none;transition:.14s}
+/* `input[type=text]` does NOT match <input> with no type attribute, so every
+   field written without one rendered completely unstyled — no width, no
+   border, no padding. `input:not([type])` is what catches those. */
+input:not([type]),
+input[type=text],input[type=email],input[type=password],input[type=number],
+input[type=search],input[type=tel],input[type=url],input[type=date],
+textarea,select{
+  width:100%;font:inherit;font-size:14px;min-height:var(--ctl-h);
+  padding:10px 13px;border:1px solid var(--line);
+  border-radius:10px;background:var(--card);color:var(--ink);outline:none;
+  transition:border-color .14s,box-shadow .14s}
+/* One height for every control, so a select never sits taller than the input
+   beside it. */
+select{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:38px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%238A8A8A' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 14px center}
+input::placeholder,textarea::placeholder{color:#B4B4B4}
+input:hover:not(:focus),textarea:hover:not(:focus),select:hover:not(:focus){border-color:#C9C9C9}
 input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(110,61,235,.12)}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none}
+input:disabled,select:disabled,textarea:disabled{opacity:.55;cursor:not-allowed;background:#F7F7F7}
 textarea{min-height:132px;resize:vertical;line-height:1.5}
 .field{margin-bottom:15px}
 .hint{font-size:11.5px;color:var(--faint);margin-top:5px;line-height:1.45}
@@ -1154,3 +1175,140 @@ a.btn-pill{text-decoration:none}
   .verify{gap:8px}
   .verify .vv{flex-basis:100%}
 }
+
+/* ==========================================================================
+   Form alignment — every control in a row shares one height and one baseline
+   ========================================================================== */
+
+/* A field is a label and its control as one unit, so the gap between fields
+   is set in one place instead of by each label's own margin. */
+.fld{display:flex;flex-direction:column;gap:7px;margin-bottom:16px;min-width:0}
+.fld > label,.fld > .ob-lab{margin:0}
+/* No :first-of-type nudge here. It matched the first div inside EVERY
+   .ob-two as well, which pushed the left column of each two-column row
+   4px below the right one. */
+
+.ob-lab{margin:0 0 7px}
+.ob-in{margin-bottom:0}
+.ob-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.ob-two > *{min-width:0}
+
+/* The add-a-thing row: input and button share the control height exactly. */
+.ob-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+.ob-add .mini,.ob-add .btn-ctl{min-height:var(--ctl-h);padding:0 20px;border-radius:10px;
+  font-size:13.5px;font-weight:560;white-space:nowrap}
+
+/* A neutral inline button. The accent one shouted next to a plain field. */
+.btn-ctl{display:inline-flex;align-items:center;justify-content:center;font:inherit;
+  background:var(--ink);color:#fff;border:1px solid var(--ink);cursor:pointer;
+  transition:background .15s,border-color .15s}
+.btn-ctl:hover{background:#262626;border-color:#262626}
+.btn-ctl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn-ctl:disabled{opacity:.4;cursor:not-allowed}
+
+/* Chip rows reserve their own line so the control under them never shifts. */
+.ob-tags{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px;align-items:center}
+.ob-tags:empty{display:none}
+.ob-tag{height:30px;padding:0 6px 0 12px}
+.ob-tag button{display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;border-radius:50%}
+.ob-tag button:hover{background:rgba(110,61,235,.14);opacity:1}
+
+/* Yes / No and level pickers: fixed height, equal rhythm. */
+.ob-yn button,.ob-levels button{min-height:38px;display:inline-flex;align-items:center;
+  justify-content:center;border-radius:9px}
+.ob-levels button{min-width:104px}
+.ob-yn button{min-width:62px}
+.ob-yn button:focus-visible,.ob-levels button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* The country block: its inner rows get the same spacing as the outer form. */
+.ob-country{padding:16px 17px 18px}
+.ob-q{margin:14px 0 7px}
+.ob-country .ob-in{margin-top:0}
+
+.ob-check{align-items:center;gap:10px;min-height:var(--ctl-h);margin-top:4px;cursor:pointer}
+.ob-check input{width:17px;height:17px;min-height:0;accent-color:var(--accent);cursor:pointer;flex:none}
+
+.ob-more{display:flex;align-items:center;gap:8px;min-height:46px;margin-top:22px}
+.ob-prefs{margin-bottom:4px}
+.ob-prefrow{gap:18px}
+.ob-prefrow .ob-yn{flex:none}
+
+.ob-foot{margin-top:28px;gap:16px;align-items:center}
+.ob-foot .btn-pill{min-height:46px;padding:0 26px;display:inline-flex;align-items:center}
+
+/* The résumé rail: chips on a tidy grid instead of a ragged pile. */
+.ob-chips{display:flex;flex-wrap:wrap;gap:5px;align-items:flex-start}
+.ob-rail{display:flex;flex-direction:column}
+
+/* The same control rules apply to the signed-in forms. */
+.searchbar input,.searchbar select{min-height:var(--ctl-h)}
+.searchbar .btn-pill{min-height:var(--ctl-h);display:inline-flex;align-items:center;justify-content:center}
+.resbar .mini{min-height:36px;display:inline-flex;align-items:center}
+
+/* Required / optional markers, so a label never has to carry a bare asterisk. */
+.req,.opt{display:inline-block;font-size:9.5px;font-weight:650;letter-spacing:.06em;
+  text-transform:uppercase;padding:2px 7px;border-radius:999px;margin-left:7px;vertical-align:1px}
+.req{background:var(--accent-tint);color:var(--accent-dk)}
+.opt{background:var(--chip);color:var(--faint)}
+.ob-none{font-size:12px;color:var(--faint);margin-top:8px}
+
+/* ==========================================================================
+   Floating pill header
+   ========================================================================== */
+.navwrap{position:sticky;top:0;z-index:60;padding:14px 20px 0}
+.navpill{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:22px;
+  background:var(--card);border:1px solid var(--line);border-radius:999px;
+  padding:9px 10px 9px 20px;transition:box-shadow .25s ease,border-color .25s ease}
+.navpill.lifted{box-shadow:0 10px 30px -18px rgba(13,13,13,.4),0 2px 8px -4px rgba(13,13,13,.1)}
+.navbrand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);flex:none}
+.navbrand:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
+.navlinks{display:flex;align-items:center;gap:4px;flex:1;justify-content:center;min-width:0}
+.navlinks a{font-size:13.5px;color:var(--mute);text-decoration:none;padding:8px 13px;
+  border-radius:999px;white-space:nowrap;transition:color .14s,background .14s}
+.navlinks a:hover{color:var(--ink);background:#F4F4F4}
+.navlinks a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.navcta{display:flex;align-items:center;gap:8px;flex:none}
+.navcta .btn-ghost,.navcta .btn-dark{min-height:40px;padding:0 18px;display:inline-flex;align-items:center}
+.navburger{display:none;align-items:center;justify-content:center;width:40px;height:40px;
+  border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  cursor:pointer;transition:border-color .14s}
+.navburger:hover{border-color:#C9C9C9}
+.navburger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+@media(max-width:1060px){
+  .navlinks{display:none}
+  .navburger{display:inline-flex}
+  .navpill{justify-content:space-between}
+}
+@media(max-width:520px){
+  .navwrap{padding:10px 12px 0}
+  .navpill{padding:8px 8px 8px 16px;gap:10px}
+  /* Scoped to the pill. Unscoped, this also hid Log in inside the open
+     menu sheet, leaving a returning user on a phone no way to sign in. */
+  .navpill .navcta .btn-ghost{display:none}
+}
+
+.navscrim{position:fixed;inset:0;background:rgba(13,13,13,.28);border:none;padding:0;
+  cursor:pointer;z-index:55;animation:scrimIn .2s ease both}
+@keyframes scrimIn{from{opacity:0}to{opacity:1}}
+.navsheet{position:absolute;left:20px;right:20px;top:72px;z-index:61;background:var(--card);
+  border:1px solid var(--line);border-radius:18px;padding:12px;
+  box-shadow:0 26px 60px -30px rgba(13,13,13,.46);animation:sheetIn .22s cubic-bezier(.22,.8,.3,1) both}
+@keyframes sheetIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+.navsheet a:not(.btn-ghost):not(.btn-dark){display:block;font-size:15px;font-weight:540;
+  color:var(--ink);text-decoration:none;padding:13px 14px;border-radius:11px;transition:background .14s}
+.navsheet a:not(.btn-ghost):not(.btn-dark):hover{background:#F4F4F4}
+.navsheet-rule{height:1px;background:var(--line);margin:10px 4px}
+.navsheet .btn-ghost,.navsheet .btn-dark{min-height:46px;margin-top:8px}
+@media(max-width:520px){.navsheet{left:12px;right:12px;top:64px}}
+@media(min-width:1061px){.navscrim,.navsheet{display:none}}
+
+/* The hero sat under a 62px bar; the floating pill needs its own clearance. */
+.hero2{padding-top:46px}
+@media(min-width:1500px){.hero2{padding-top:54px}}
+
+/* A label carrying a REQUIRED/OPTIONAL pill is taller than a plain one, which
+   pushed its field 4px below the field beside it. Fix the label's own box. */
+.ob-lab{display:flex;align-items:center;min-height:16px}
+.fld > .ob-lab{margin:0}

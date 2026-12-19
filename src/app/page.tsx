@@ -4,6 +4,7 @@ import { HeroUpload } from '@/components/HeroUpload';
 import { Pipeline } from '@/components/Pipeline';
 import { Pricing } from '@/components/Pricing';
 import { Logo } from '@/components/Brand';
+import { SiteNav } from '@/components/SiteNav';
 import { getPublicStats } from '@/lib/stats';
 
 // Rendered per request, not prerendered at build. The stats band is meant to
@@ -70,22 +71,7 @@ export default async function Landing() {
     <>
       <Motion />
 
-      <header className="topbar2">
-        <div className="topbar2-in">
-          <Link className="brandlink" href="/"><Logo size={21} /><span className="brand-word">Shortlist</span></Link>
-          <nav className="topbar2-nav">
-            <a href="#how">How it works</a>
-            <a href="#scoring">Scoring</a>
-            <a href="#pricing">Pricing</a>
-            <a href="#limits">What it won&apos;t do</a>
-            <a href="#faq">FAQ</a>
-          </nav>
-          <div className="topbar2-cta">
-            <Link className="btn-ghost" href="/login">Log in</Link>
-            <Link className="btn-dark" href="/login">Get started</Link>
-          </div>
-        </div>
-      </header>
+      <SiteNav />
 
       {/* ---------------- hero ---------------- */}
       <section className="hero2">

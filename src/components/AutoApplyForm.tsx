@@ -82,13 +82,14 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
           </div>
           <div className="ob-add">
             <input
+              type="text"
               className="ob-in"
               value={titleDraft}
               onChange={(e) => setTitleDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTitle(); } }}
               placeholder="QA Automation Engineer"
             />
-            <button className="mini go" type="button" onClick={addTitle}>Add</button>
+            <button className="btn-ctl" type="button" onClick={addTitle} disabled={!titleDraft.trim()}>Add</button>
           </div>
 
           <label className="ob-lab">Countries</label>
@@ -138,13 +139,14 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
           </div>
           <div className="ob-add">
             <input
+              type="text"
               className="ob-in"
               value={excludeDraft}
               onChange={(e) => setExcludeDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addExclude(); } }}
               placeholder="A current employer, say"
             />
-            <button className="mini" type="button" onClick={addExclude}>Add</button>
+            <button className="btn-ctl" type="button" onClick={addExclude} disabled={!excludeDraft.trim()}>Add</button>
           </div>
         </div>
       </div>

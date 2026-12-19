@@ -281,34 +281,44 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                 <h2 className="ob-h2">Where do you live?</h2>
                 <p className="ob-lede">Most application forms want a full address. We fill it in from here.</p>
 
-                <label className="ob-lab">Full name</label>
-                <input className="ob-in" value={f.fullName} onChange={set('fullName')} placeholder="As it appears on your résumé" />
+                <div className="fld">
+                  <label className="ob-lab" htmlFor="ob-name">Full name</label>
+                  <input id="ob-name" type="text" autoComplete="name" className="ob-in"
+                    value={f.fullName} onChange={set('fullName')} placeholder="As it appears on your résumé" />
+                </div>
 
-                <label className="ob-lab">Address</label>
-                <input className="ob-in" value={f.addressLine} onChange={set('addressLine')} placeholder="Street and number" />
+                <div className="fld">
+                  <label className="ob-lab" htmlFor="ob-addr">Address</label>
+                  <input id="ob-addr" type="text" autoComplete="street-address" className="ob-in"
+                    value={f.addressLine} onChange={set('addressLine')} placeholder="Street and number" />
+                </div>
 
                 <div className="ob-two">
-                  <div>
-                    <label className="ob-lab">City</label>
-                    <input className="ob-in" value={f.city} onChange={set('city')} placeholder="Hyderabad" />
+                  <div className="fld">
+                    <label className="ob-lab" htmlFor="ob-city">City</label>
+                    <input id="ob-city" type="text" autoComplete="address-level2" className="ob-in"
+                      value={f.city} onChange={set('city')} placeholder="Hyderabad" />
                   </div>
-                  <div>
-                    <label className="ob-lab">Postcode / ZIP</label>
-                    <input className="ob-in" value={f.postalCode} onChange={set('postalCode')} placeholder="500001" />
+                  <div className="fld">
+                    <label className="ob-lab" htmlFor="ob-zip">Postcode / ZIP</label>
+                    <input id="ob-zip" type="text" inputMode="numeric" autoComplete="postal-code" className="ob-in"
+                      value={f.postalCode} onChange={set('postalCode')} placeholder="500001" />
                   </div>
                 </div>
 
                 <div className="ob-two">
-                  <div>
-                    <label className="ob-lab">Country</label>
-                    <select className="ob-in" value={f.country} onChange={set('country')}>
+                  <div className="fld">
+                    <label className="ob-lab" htmlFor="ob-country">Country</label>
+                    <select id="ob-country" autoComplete="country-name" className="ob-in"
+                      value={f.country} onChange={set('country')}>
                       <option value="">Select a country…</option>
                       {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </div>
-                  <div>
-                    <label className="ob-lab">State / region</label>
-                    <input className="ob-in" value={f.state} onChange={set('state')} placeholder="Telangana" />
+                  <div className="fld">
+                    <label className="ob-lab" htmlFor="ob-state">State / region</label>
+                    <input id="ob-state" type="text" autoComplete="address-level1" className="ob-in"
+                      value={f.state} onChange={set('state')} placeholder="Telangana" />
                   </div>
                 </div>
               </>
@@ -323,34 +333,39 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                   Being authorised in one country says nothing about another, so every form asks per country.
                 </p>
 
-                <label className="ob-lab">Countries of citizenship</label>
-                <div className="ob-tags">
+                <div className="fld">
+                  <label className="ob-lab" htmlFor="ob-cit">Countries of citizenship</label>
+                  <div className="ob-tags">
                   {citizenship.map((c) => (
                     <span className="ob-tag" key={c}>
                       {c}
                       <button type="button" onClick={() => setCitizenship((xs) => xs.filter((x) => x !== c))} aria-label={`Remove ${c}`}>×</button>
                     </span>
-                  ))}
+                    ))}
+                  </div>
+                  <select
+                    id="ob-cit"
+                    className="ob-in"
+                    value=""
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v && !citizenship.includes(v)) setCitizenship((xs) => [...xs, v]);
+                    }}
+                  >
+                    <option value="">Add a citizenship…</option>
+                    {COUNTRIES.filter((c) => !citizenship.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
                 </div>
-                <select
-                  className="ob-in"
-                  value=""
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v && !citizenship.includes(v)) setCitizenship((xs) => [...xs, v]);
-                  }}
-                >
-                  <option value="">Add a citizenship…</option>
-                  {COUNTRIES.filter((c) => !citizenship.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
 
-                <label className="ob-lab">Countries where you want to work *</label>
-                <select className="ob-in" value="" onChange={(e) => addWorkCountry(e.target.value)}>
-                  <option value="">Search and add a country…</option>
-                  {COUNTRIES.filter((c) => !workCountries.some((w) => w.country === c)).map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+                <div className="fld">
+                  <label className="ob-lab" htmlFor="ob-work">Countries where you want to work <span className="req">required</span></label>
+                  <select id="ob-work" className="ob-in" value="" onChange={(e) => addWorkCountry(e.target.value)}>
+                    <option value="">Search and add a country…</option>
+                    {COUNTRIES.filter((c) => !workCountries.some((w) => w.country === c)).map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
 
                 {workCountries.map((wc) => (
                   <div className="ob-country" key={wc.country}>
@@ -374,21 +389,24 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                     </div>
 
                     <div className="ob-q">Authorisation basis</div>
-                    <select className="ob-in" value={wc.basis} onChange={(e) => patchCountry(wc.country, { basis: e.target.value })}>
+                    <select className="ob-in" aria-label={`Authorisation basis in ${wc.country}`}
+                      value={wc.basis} onChange={(e) => patchCountry(wc.country, { basis: e.target.value })}>
                       <option value="">Select a status…</option>
                       {AUTH_BASIS.map((b) => <option key={b} value={b}>{b}</option>)}
                     </select>
                   </div>
                 ))}
 
-                <div className="ob-two" style={{ marginTop: 18 }}>
-                  <div>
-                    <label className="ob-lab">Phone</label>
-                    <input className="ob-in" value={f.phone} onChange={set('phone')} placeholder="+91 98765 43210" />
+                <div className="ob-two" style={{ marginTop: 6 }}>
+                  <div className="fld">
+                    <label className="ob-lab" htmlFor="ob-phone">Phone</label>
+                    <input id="ob-phone" type="tel" inputMode="tel" autoComplete="tel" className="ob-in"
+                      value={f.phone} onChange={set('phone')} placeholder="+91 98765 43210" />
                   </div>
-                  <div>
-                    <label className="ob-lab">Expected salary (optional)</label>
-                    <input className="ob-in" value={f.expectedSalary} onChange={set('expectedSalary')} placeholder="₹12,00,000" />
+                  <div className="fld">
+                    <label className="ob-lab" htmlFor="ob-sal">Expected salary <span className="opt">optional</span></label>
+                    <input id="ob-sal" type="text" className="ob-in"
+                      value={f.expectedSalary} onChange={set('expectedSalary')} placeholder="₹12,00,000" />
                   </div>
                 </div>
 
@@ -434,25 +452,31 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                   matching runs on the posting&apos;s own wording.
                 </p>
 
-                <div className="ob-tags">
-                  {titles.map((t) => (
-                    <span className="ob-tag" key={t}>
-                      {t}
-                      <button type="button" onClick={() => setTitles((xs) => xs.filter((x) => x !== t))} aria-label={`Remove ${t}`}>×</button>
-                    </span>
-                  ))}
-                  {titles.length === 0 && <span className="ob-none">No titles yet — add at least one.</span>}
-                </div>
-
-                <div className="ob-add">
-                  <input
-                    className="ob-in"
-                    value={titleDraft}
-                    onChange={(e) => setTitleDraft(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTitle(); } }}
-                    placeholder="QA Automation Engineer"
-                  />
-                  <button className="mini go" type="button" onClick={addTitle}>Add</button>
+                <div className="fld">
+                  <label className="ob-lab" htmlFor="ob-title">Job titles</label>
+                  {titles.length > 0 && (
+                    <div className="ob-tags">
+                      {titles.map((t) => (
+                        <span className="ob-tag" key={t}>
+                          {t}
+                          <button type="button" onClick={() => setTitles((xs) => xs.filter((x) => x !== t))} aria-label={`Remove ${t}`}>×</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="ob-add">
+                    <input
+                      id="ob-title"
+                      type="text"
+                      className="ob-in"
+                      value={titleDraft}
+                      onChange={(e) => setTitleDraft(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTitle(); } }}
+                      placeholder="QA Automation Engineer"
+                    />
+                    <button className="btn-ctl" type="button" onClick={addTitle} disabled={!titleDraft.trim()}>Add</button>
+                  </div>
+                  {titles.length === 0 && <p className="ob-none">No titles yet — add at least one to finish.</p>}
                 </div>
 
                 <label className="ob-lab">Level</label>
