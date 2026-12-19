@@ -16,6 +16,7 @@ type Mode = 'signin' | 'signup' | 'magic';
 const LINK_ERRORS: Record<string, string> = {
   missing_code: 'That sign-in link was incomplete. Request a new one below.',
   invalid_link: 'That sign-in link has expired or was already used. Request a new one below.',
+  signout_failed: 'We could not sign you out just now. Try again, or clear this site\'s cookies.',
 };
 
 function GoogleMark() {

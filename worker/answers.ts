@@ -54,7 +54,7 @@ const EEO = /\b(gender|sex\b|race|racial|ethnic|ethnicity|hispanic|latino|vetera
 // The only consent delegated at sign-up: an employer's standard privacy notice.
 const PRIVACY_ONLY = /(privacy (notice|policy|statement)|data (processing|protection)|gdpr|personal (data|information) (will be|is) (processed|used|stored))/i;
 // Anything else is the applicant's own decision.
-const OTHER_CONSENT = /(background|criminal|credit|drug|reference|polic(e|ing) check|marketing|newsletter|promotional|text message|\bsms\b|whatsapp|talent (pool|community)|future (roles|opportunities)|certify|attest|true and (complete|accurate)|terms (of|and) (use|service|employment)|arbitration|non.?compete)/i;
+const OTHER_CONSENT = /(background|criminal|credit|drug|reference|polic(e|ing) check|marketing|newsletter|promotional|text message|\bsms\b|whatsapp|talent (pool|community)|future (roles|opportunities)|certify|attest|true and (complete|accurate)|\bterms\b|conditions|arbitration|non.?compete)/i;
 const DECLINE = /(decline|prefer not|don.?t wish|do not wish|not to (answer|disclose|say)|choose not|rather not)/i;
 
 /** Pick the option that best matches a wanted answer ("Yes", "No", a country). */
@@ -71,7 +71,7 @@ export function pickOption(options: string[], wanted: string): string | null {
 
 const YES_OPT = /^\s*(yes|y|i do|i am|i agree|i accept|i acknowledge|agree|accept|acknowledged?)\b/i;
 const NO_OPT = /^\s*(no|n|i do not|i don.?t|i am not)\b/i;
-const HEDGE = /\b(not sure|unsure|maybe|depends|other|prefer not)\b/i;
+const HEDGE = /\b(not sure|unsure|maybe|depends|other|prefer not|don.?t know|do not know|unknown|not applicable|n\/a)\b|^\s*n\/a\s*$/i;
 
 /**
  * Pick the option meaning plainly yes or plainly no. "No" must never land on
@@ -100,7 +100,9 @@ function storedAnswer(a: Applicant, key: string): string | null {
 /** Countries a question names. A bare lowercase "us" ("work for us") is not the United States. */
 function jurisdictionsIn(label: string): string[] {
   const found = countriesIn(label);
-  if (found.has('United States') && !/(united states|america|\bU\.?S\.?A?\b)/i.test(label.replace(/\bus\b/g, ''))) {
+  // "work for us", "join us" are the employer; "in the US", "in the us" are the country.
+  const withoutPronoun = label.replace(/\b(for|with|join|contact|tell|let|help|about|to)\s+us\b/gi, ' ');
+  if (found.has('United States') && !/(united states|america|\bU\.?S\.?A?\b)/i.test(withoutPronoun)) {
     found.delete('United States');
   }
   return [...found];

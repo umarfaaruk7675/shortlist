@@ -181,13 +181,15 @@ export function jobFitsCountries(location: string | null, isRemote: boolean, wan
   if (wanted.some((c) => found.has(c))) return true;
   if (!isRemote) return false;
 
+  // A named region that contains the user's country wins first:
+  // "Europe only (London office)" is open to Germany.
+  const regions = regionsIn(loc);
+  const wantedRegions = new Set(wanted.flatMap((c) => place(c).regions));
+  if ([...regions].some((r) => wantedRegions.has(r))) return true;
   // "Remote - US only (global team)": a stated restriction to other countries
   // beats a descriptor like "global".
   if (found.size && RESTRICTED_RE.test(loc)) return false;
   if (GLOBAL_RE.test(loc)) return true;
-  const regions = regionsIn(loc);
-  const wantedRegions = new Set(wanted.flatMap((c) => place(c).regions));
-  if ([...regions].some((r) => wantedRegions.has(r))) return true;
   return found.size === 0 && regions.size === 0 && !ANY_PLACE.test(loc);
 }
 

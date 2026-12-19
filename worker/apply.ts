@@ -37,7 +37,7 @@ import { countriesIn } from '../src/lib/geo';
 import { renderResumePdf, unsupportedLetters } from '../src/lib/resume/pdf';
 import { resumeDataSchema } from '../src/lib/resume/schema';
 
-import { redact } from './redact';
+import { publicDetail, redact } from './redact';
 
 const LIVE = process.env.APPLY_LIVE === '1';
 const WORKER_ID = process.env.WORKER_ID || `worker-${process.pid}`;
@@ -135,9 +135,11 @@ async function record(supabase: SupabaseClient, app: AppRow, outcome: Outcome) {
   // submission is what could make a later run apply twice.
   let error: { message: string } | null = null;
   for (let i = 0; i < 3; i++) {
-    ({ error } = await supabase.from('applications')
+    const res = await supabase.from('applications')
       .update({ ...patch, claimed_at: null, claimed_by: null })
-      .eq('id', app.id).eq('claimed_by', WORKER_ID));
+      .eq('id', app.id).eq('claimed_by', WORKER_ID)
+      .select('id');
+    error = res.error ?? (res.data?.length === 1 ? null : { message: 'claim no longer held' });
     if (!error) break;
     await new Promise((r) => setTimeout(r, 1_000 * (i + 1)));
   }
@@ -149,22 +151,30 @@ async function record(supabase: SupabaseClient, app: AppRow, outcome: Outcome) {
 
 /**
  * Re-read what the user wants right before submitting, and record the intent.
- * confirmation_ref 'pending-submit' tells the stale-claim reaper not to retry
- * this row if the worker dies after clicking submit (see migration 0008).
+ * confirmation_ref 'pending-submit' (and submit_attempted_at) tell the reaper
+ * and the daily cap that this row may already be with the employer.
+ * A failed read is 'retry', never a cancellation the user did not ask for.
  */
-async function stillWanted(supabase: SupabaseClient, app: AppRow, company: string): Promise<boolean> {
-  const [{ data: prefs }, { data: match }] = await Promise.all([
+async function stillWanted(supabase: SupabaseClient, app: AppRow, company: string): Promise<'go' | 'cancel' | 'retry'> {
+  const [{ data: prefs, error: pErr }, { data: match, error: mErr }] = await Promise.all([
     supabase.from('user_preferences').select('auto_apply, excluded_companies').eq('user_id', app.user_id).maybeSingle(),
-    app.match_id ? supabase.from('matches').select('status').eq('id', app.match_id).maybeSingle() : Promise.resolve({ data: null }),
+    app.match_id
+      ? supabase.from('matches').select('status').eq('id', app.match_id).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
-  if (!prefs?.auto_apply) return false;
-  if (match && ['dismissed', 'skipped'].includes(match.status as string)) return false;
+  if (pErr || mErr) return 'retry';
+  if (!prefs?.auto_apply) return 'cancel';
+  if (match && ['dismissed', 'skipped'].includes(match.status as string)) return 'cancel';
   const excluded = ((prefs.excluded_companies as string[] | null) ?? []).map((x) => x.trim().toLowerCase());
-  if (excluded.includes(company.trim().toLowerCase())) return false;
-  const { error } = await supabase.from('applications')
-    .update({ confirmation_ref: 'pending-submit' })
-    .eq('id', app.id).eq('claimed_by', WORKER_ID).eq('status', 'running');
-  return !error;
+  if (excluded.includes(company.trim().toLowerCase())) return 'cancel';
+  // Exactly one row must still be ours: zero means the claim was lost (the
+  // reaper took it back) and submitting now could apply twice.
+  const { data: marked, error } = await supabase.from('applications')
+    .update({ confirmation_ref: 'pending-submit', submit_attempted_at: new Date().toISOString() })
+    .eq('id', app.id).eq('claimed_by', WORKER_ID).eq('status', 'running')
+    .select('id');
+  if (error || marked?.length !== 1) return 'retry';
+  return 'go';
 }
 
 async function main() {
@@ -228,13 +238,22 @@ async function main() {
 
         const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
         const page = await context.newPage();
+        // Set once the submit intent is recorded: from then on an error means
+        // "may have been sent", which goes to the user instead of a retry.
+        let intentRecorded = false;
         try {
           outcome = await applyOnPage(page, job.apply_url, applicant, resumePath, {
             submit: LIVE, screenshot: path.join(dir, 'form.png'),
-            beforeSubmit: () => stillWanted(supabase, app, company),
+            beforeSubmit: async () => {
+              const gate = await stillWanted(supabase, app, company);
+              if (gate === 'go') intentRecorded = true;
+              return gate;
+            },
           });
         } catch (err) {
-          outcome = { status: 'failed', error: err instanceof Error ? err.message.split('\n')[0]! : String(err), retry: true, answers: [] };
+          outcome = intentRecorded
+            ? { status: 'needs_human', reason: 'Something went wrong right after submitting. Check your email or the employer site to see whether it went through.', answers: [] }
+            : { status: 'failed', error: err instanceof Error ? err.message.split('\n')[0]! : String(err), retry: true, answers: [] };
         } finally {
           await context.close();
         }
@@ -258,7 +277,7 @@ async function main() {
       report.push(line);
       // Logs can be public (GitHub Actions on a public repo): print the job and
       // the outcome, never the applicant's answers or personal details.
-      console.log(`- ${app.id.slice(0, 8)} · ${company} · ${job?.title ?? 'unknown job'}: ${outcome.status}${line.detail ? ` (${redact(JSON.stringify(line.detail))})` : ''}`);
+      console.log(`- ${app.id.slice(0, 8)} · ${company} · ${job?.title ?? 'unknown job'}: ${outcome.status}${line.detail ? ` (${publicDetail(line.detail as string | string[])})` : ''}`);
       if (!LIVE) {
         for (const a of outcome.answers) console.log(`    ${a.action.padEnd(6)} ${a.label.slice(0, 70)}  [${a.why}]`);
       }

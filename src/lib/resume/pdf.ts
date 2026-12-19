@@ -14,6 +14,7 @@ import { compact, dateRange, type ResumeData } from './schema';
 /** The standard fonts cover WinAnsi only; swap out what they cannot draw. */
 export function winAnsi(s: string): string {
   return s
+    .normalize('NFC')
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/[\u2013\u2014]/g, '-')
@@ -28,7 +29,9 @@ export function winAnsi(s: string): string {
 
 /** Letters the standard fonts cannot draw, which winAnsi would silently drop. */
 export function unsupportedLetters(s: string): string[] {
-  return [...new Set([...s].filter((ch) => /\p{L}/u.test(ch) && ch.codePointAt(0)! > 0xff))];
+  // Compose first ("Jose" + U+0301 becomes "José"); a mark that still stands
+  // alone afterwards would be dropped too.
+  return [...new Set([...s.normalize('NFC')].filter((ch) => /[\p{L}\p{M}]/u.test(ch) && ch.codePointAt(0)! > 0xff))];
 }
 
 const INK = rgb(0.07, 0.07, 0.09);

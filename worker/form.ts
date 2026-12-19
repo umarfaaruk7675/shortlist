@@ -163,6 +163,7 @@ async function fill(page: Page, f: RawField, d: Decision, resumePath: string) {
 }
 
 const SUCCESS = /(thank(s| you)[^.]{0,40}(appl|interest|submitt)|application (has been |was )?(submitted|received)|we('ve| have) received your application|successfully submitted)/i;
+const countSuccess = (text: string) => (text.match(new RegExp(SUCCESS.source, SUCCESS.flags.includes('g') ? SUCCESS.flags : SUCCESS.flags + 'g')) ?? []).length;
 
 export async function applyOnPage(
   page: Page,
@@ -171,8 +172,11 @@ export async function applyOnPage(
   resumePath: string,
   opts: {
     submit: boolean; screenshot?: string; provider?: Provider;
-    /** Runs right before the submit click. Return false to stop without submitting. */
-    beforeSubmit?: () => Promise<boolean>;
+    /**
+     * Runs right before the submit click: 'go' to submit, 'cancel' when the
+     * user no longer wants it, 'retry' when that could not be checked.
+     */
+    beforeSubmit?: () => Promise<'go' | 'cancel' | 'retry'>;
   }
 ): Promise<Outcome> {
   const provider = opts.provider ?? providerOf(applyUrl);
@@ -255,8 +259,12 @@ export async function applyOnPage(
 
   // Last check (auto apply still on, job not passed) and the submission intent
   // is written down, so a crash after the click is never retried blindly.
-  if (opts.beforeSubmit && !(await opts.beforeSubmit())) {
+  const gate = opts.beforeSubmit ? await opts.beforeSubmit() : 'go';
+  if (gate === 'cancel') {
     return { status: 'cancelled', reason: 'Cancelled before submitting: auto apply was switched off, the job was passed, or the company was excluded.', answers };
+  }
+  if (gate === 'retry') {
+    return { status: 'failed', error: 'Could not confirm the application is still wanted; will retry.', retry: true, answers };
   }
 
   const before = page.url();
@@ -271,7 +279,11 @@ export async function applyOnPage(
     await page.waitForTimeout(1_000);
     const text = (await page.textContent('body').catch(() => '')) ?? '';
     const urlConfirms = page.url() !== before && /(confirm|thank|success)/i.test(page.url());
-    const newConfirmation = SUCCESS.test(text) && (!successBefore || (text !== textBefore && !(await submit.count().catch(() => 1))));
+    // With confirmation wording already on the page, only more of it counts:
+    // a loading state that hides the button proves nothing.
+    const newConfirmation = successBefore
+      ? countSuccess(text) > countSuccess(textBefore)
+      : SUCCESS.test(text);
     if (urlConfirms || newConfirmation) {
       return { status: 'submitted', ref: page.url(), answers };
     }
@@ -284,5 +296,6 @@ export async function applyOnPage(
   const msg = invalid.map((t) => t.trim()).filter(Boolean).slice(0, 3).join('; ');
   return msg
     ? { status: 'needs_human', reason: `The form rejected an answer: ${msg}`.slice(0, 400), answers }
-    : { status: 'failed', error: 'Submitted, but no confirmation appeared within 30 seconds.', retry: false, answers };
+    // After the click we cannot know whether it went through: never retry it.
+    : { status: 'needs_human', reason: 'Submitted, but no confirmation appeared within 30 seconds. Check your email or the employer site.', answers };
 }

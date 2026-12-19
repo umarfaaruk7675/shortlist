@@ -147,7 +147,19 @@ async function queueEligible(supabase: SupabaseClient, u: PrefRow, resumeId: str
   // The same filter scoring uses, against today's preferences: a match scored
   // before the user excluded a company or changed titles must not slip through.
   const criteria = criteriaOf(u);
+  // A job that already has an application (any status) can never be queued
+  // again; leaving it in would take the same slot on every run.
+  const jobIds = (candidates ?? []).map((m) => m.job_id as string);
+  const { data: existing, error: exErr } = jobIds.length
+    ? await supabase.from('applications').select('job_id').eq('user_id', u.user_id).in('job_id', jobIds)
+    : { data: [], error: null };
+  if (exErr) {
+    console.error(`existing applications read failed for ${u.user_id}`, exErr.message);
+    return 0;
+  }
+  const taken = new Set((existing ?? []).map((a) => a.job_id as string));
   const pick = (candidates ?? []).filter((m) => {
+    if (taken.has(m.job_id as string)) return false;
     const j = m.jobs as unknown as (Record<string, unknown> & { closed_at: string | null }) | null;
     if (!j || j.closed_at) return false;
     return passesFilters(toScorable([j])[0]!, criteria);

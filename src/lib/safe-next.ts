@@ -9,7 +9,8 @@ export function safeNext(next: unknown, fallback = '/dashboard'): string {
   try {
     const base = 'https://shortliz.invalid';
     const url = new URL(next, base);
-    if (url.origin !== base) return fallback;
+    // "/a/..//evil" normalises to "//evil", which a browser treats as a host.
+    if (url.origin !== base || url.pathname.startsWith('//')) return fallback;
     return url.pathname + url.search + url.hash;
   } catch {
     return fallback;

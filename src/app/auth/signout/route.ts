@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
   // would still be there. Say so on the login page instead.
   if (error && ![401, 403, 404].includes(error.status ?? 0)) {
     console.error('sign out failed', error.message);
-    return NextResponse.redirect(new URL('/dashboard?signout=failed', request.url), { status: 303 });
+    return NextResponse.redirect(new URL('/login?error=signout_failed', request.url), { status: 303 });
   }
   return NextResponse.redirect(new URL('/', request.url), { status: 303 });
 }

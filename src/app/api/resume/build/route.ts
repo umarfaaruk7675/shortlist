@@ -50,40 +50,35 @@ export async function POST(request: NextRequest) {
   const inventory = inventoryResume(text);
 
   // User-scoped client: RLS decides that this row belongs to this user.
-  const { error: resumeErr } = await supabase.from('resumes').upsert(
-    {
-      user_id: user.id,
-      label: 'Default',
-      storage_path: `inline:${user.id}`,
-      parsed_text: text,
-      parsed: { skills: [...inventory.keys()], builder: data },
-      is_default: true,
-    },
-    { onConflict: 'user_id,label' }
-  );
+  // Replace the current default whatever its label; insert one if none exists.
+  const row = { parsed_text: text, parsed: { skills: [...inventory.keys()], builder: data } };
+  const { data: current } = await supabase
+    .from('resumes').select('id').eq('user_id', user.id).eq('is_default', true).maybeSingle();
+  const { error: resumeErr } = current
+    ? await supabase.from('resumes').update(row).eq('id', current.id)
+    : await supabase.from('resumes').upsert(
+        { ...row, user_id: user.id, label: 'Default', storage_path: `inline:${user.id}`, is_default: true },
+        { onConflict: 'user_id,label' }
+      );
   if (resumeErr) {
     console.error('builder resume save failed', resumeErr.message);
     return NextResponse.json({ error: 'Could not save your resume' }, { status: 500 });
   }
 
   // Fill contact details the profile is missing; never overwrite what the
-  // user already entered during setup.
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('full_name, phone, linkedin_url')
-    .eq('id', user.id)
-    .maybeSingle();
-  const fill: Record<string, string> = {};
-  if (!profile?.full_name && data.fullName) fill.full_name = data.fullName;
-  if (!profile?.phone && data.phone) fill.phone = data.phone;
-  if (!profile?.linkedin_url && /linkedin\.com\//i.test(data.linkedin)) {
-    fill.linkedin_url = data.linkedin.startsWith('http') ? data.linkedin : `https://${data.linkedin}`;
-  }
-  if (Object.keys(fill).length) {
-    const { error } = await supabase
-      .from('profiles')
-      .upsert({ id: user.id, ...fill, updated_at: new Date().toISOString() });
-    if (error) console.error('profile fill failed', error.message);
+  // user entered during setup. Each write only lands while that column is
+  // still empty, so a concurrent setup save wins.
+  await supabase.from('profiles').upsert({ id: user.id }, { onConflict: 'id', ignoreDuplicates: true });
+  const linkedin = /linkedin\.com\//i.test(data.linkedin)
+    ? (data.linkedin.startsWith('http') ? data.linkedin : `https://${data.linkedin}`)
+    : '';
+  const fills: Array<[string, string]> = [
+    ['full_name', data.fullName], ['phone', data.phone], ['linkedin_url', linkedin],
+  ];
+  for (const [col, value] of fills) {
+    if (!value) continue;
+    const { error } = await supabase.from('profiles').update({ [col]: value }).eq('id', user.id).is(col, null);
+    if (error) console.error(`profile ${col} fill failed`, error.message);
   }
 
   await rescoreAfterResumeChange(createAdminClient(), user.id);

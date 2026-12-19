@@ -185,8 +185,10 @@ and logs who looked at whom.
 - **Live submissions are off by default.** The apply worker is built and
   self-tested (worker/selftest.ts) and runs every 2 hours in dry-run mode;
   it submits only when the repository variable APPLY_LIVE is 1.
-- **LLM tailoring is guarded but young.** A rewrite is discarded unless it
-  adds no skill, tool, name or number and keeps every employer and date.
+- **LLM tailoring is guarded but young.** A rewrite is discarded when the
+  checks find an added skill, capitalised name, tool or number, or a dated line
+  (employer, title, dates) that did not survive intact. The checks are
+  heuristics, not proof; lowercase invented terms can still slip through.
 - **Admin UI.** The database side is applied and working; the pages are not.
 - **Billing.** Prices are on the page; no payment processing exists.
 

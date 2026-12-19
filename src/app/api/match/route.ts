@@ -67,7 +67,10 @@ export async function POST(request: NextRequest) {
       .update({ status: 'abandoned', last_error: 'Cancelled: you passed on this job' })
       .eq('match_id', id)
       .eq('status', 'queued');
-    if (cancelErr) console.error('queued application cancel failed', cancelErr.message);
+    if (cancelErr) {
+      console.error('queued application cancel failed', cancelErr.message);
+      return NextResponse.json({ error: 'Passed, but a waiting application could not be cancelled. Try Pass again.' }, { status: 500 });
+    }
   }
 
   return NextResponse.json({ ok: true });

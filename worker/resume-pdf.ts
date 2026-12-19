@@ -11,6 +11,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 /** The standard PDF fonts only cover Latin-1; replace what they cannot draw. */
 function latin1(s: string): string {
   return s
+    .normalize('NFC')
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/[\u2013\u2014]/g, '-')

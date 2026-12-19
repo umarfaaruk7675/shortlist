@@ -68,13 +68,22 @@ interface GhJob {
   metadata?: unknown; questions?: unknown;
 }
 
+/**
+ * The job array from a board response. A missing or malformed "jobs" field is
+ * a failed fetch, not an empty board: an empty board closes every posting.
+ */
+function listOf<T>(data: { jobs?: T[] } | null | undefined, provider: string, slug: string): T[] {
+  if (!data || !Array.isArray(data.jobs)) throw new AtsError(`${provider} ${slug}: response has no job list`, undefined, true);
+  return data.jobs;
+}
+
 export const greenhouse: Connector = {
   provider: 'greenhouse',
   async listJobs(slug) {
     const data = await getJson<{ jobs?: GhJob[] }>(
       `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(slug)}/jobs?content=true`
     );
-    return (data.jobs ?? []).map((j) =>
+    return listOf(data, 'greenhouse', slug).map((j) =>
       finalize({
         provider: 'greenhouse',
         atsJobId: String(j.id),
@@ -133,7 +142,9 @@ export const lever: Connector = {
     const data = await getJson<LvJob[]>(
       `https://api.lever.co/v0/postings/${encodeURIComponent(slug)}?mode=json`
     );
-    return (Array.isArray(data) ? data : []).map((j) => {
+    // A non-array body is not "no jobs": it must not close every posting.
+    if (!Array.isArray(data)) throw new AtsError(`lever ${slug}: response is not a job list`, undefined, true);
+    return data.map((j) => {
       // Lever splits requirements into `lists`; losing them would drop exactly
       // the section the match engine weighs most heavily.
       const listText = (j.lists ?? [])
@@ -179,7 +190,7 @@ export const ashby: Connector = {
       `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}?includeCompensation=true`
     );
     // Unlisted postings are meant to be reachable only by direct link.
-    return (data.jobs ?? []).filter((j) => j.isListed !== false).map((j) => {
+    return listOf(data, 'ashby', slug).filter((j) => j.isListed !== false).map((j) => {
       const tier = j.compensationTiers?.[0];
       return finalize({
         provider: 'ashby',

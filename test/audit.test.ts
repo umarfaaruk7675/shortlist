@@ -3,7 +3,7 @@
  * what the apply worker may answer, log, or send.
  */
 import { decide, pickYesNo, type Applicant, type FieldInfo } from '../worker/answers';
-import { redact } from '../worker/redact';
+import { publicDetail, redact } from '../worker/redact';
 import { validateNoNewTerms } from '../src/lib/tailor';
 import { safeNext } from '../src/lib/safe-next';
 import { unsupportedLetters, winAnsi } from '../src/lib/resume/pdf';
@@ -72,5 +72,24 @@ check('non-Latin letters are detected', unsupportedLetters('王小明 Łukasz').
 check('"US only (global team)" is not open to India', !jobFitsCountries('Remote - US only (global team)', true, ['India']));
 check('"Remote - Worldwide" is open to India', jobFitsCountries('Remote - Worldwide', true, ['India']));
 check('free-text country cannot inject regex', countryFilter(['Congo (DRC)'])!.startsWith('location.imatch."(^|[^a-z])(congo)([^a-z]|$)"'));
+
+// Second review round
+check('"I don\'t know" is not a No', pickYesNo(['Yes', "I don't know"], false) === null);
+const lowerUs = decide(field('Are you authorized to work in the us?', 'radio', ['Yes', 'No']), { ...base, jobCountry: 'India' });
+check('"in the us" is still the United States', lowerUs.action === 'stop');
+const bundled = decide(field('I agree to the Privacy Policy and Terms and Conditions', 'checkbox'), base);
+check('privacy bundled with terms is handed back', bundled.action === 'stop');
+check('bullet starting with a new tool fails', !validateNoNewTerms(orig, orig + '\n- Ansible playbooks for setup').ok);
+check('rewording verb at bullet start passes', validateNoNewTerms(orig, orig.replace('- Wrote Selenium', '- Developed Selenium')).ok);
+const metric = 'QA Engineer at Acme Corp, Jan 2022 - Present\n- Reduced latency by 100 ms';
+check('100 ms changed to 10 ms fails', !validateNoNewTerms(metric, metric.replace('100 ms', '10 ms')).ok);
+const two = 'Engineer at Acme, Jan 2022 - Dec 2023\nEngineer at Globex, Mar 2024 - Present';
+check('dates swapped between employers fails', !validateNoNewTerms(two, 'Engineer at Acme, Mar 2024 - Present\nEngineer at Globex, Jan 2022 - Dec 2023').ok);
+check('reordering whole dated lines passes', validateNoNewTerms(two, 'Engineer at Globex, Mar 2024 - Present\nEngineer at Acme, Jan 2022 - Dec 2023').ok);
+check('"/a/..//evil" is rejected', safeNext('/a/..//example.net') === '/dashboard');
+check('decomposed accent is composed, not dropped', winAnsi('Jose\u0301') === 'José');
+check('"Europe only (London office)" is open to Germany', jobFitsCountries('Remote - Europe only (London office)', true, ['Germany']));
+check('public log hides employer error text', publicDetail('The form rejected an answer: Ravi Kumar, 12 Main St') === 'details saved in the app');
+check('public log keeps own messages', publicDetail('Requires a cover letter') === 'Requires a cover letter');
 
 if (failed) { console.error(`${failed} audit check(s) failed`); process.exit(1); }
