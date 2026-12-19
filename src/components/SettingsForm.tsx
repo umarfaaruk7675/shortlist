@@ -13,6 +13,35 @@ export function SettingsForm({ initialResume, initialPrefs }: { initialResume: s
   const [p, setP] = useState<Prefs>(initialPrefs);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [msg, setMsg] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadNote, setUploadNote] = useState('');
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setUploadNote('');
+    setState('idle');
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const res = await fetch('/api/resume/parse', { method: 'POST', body });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error ?? 'Could not read that file');
+      setResume(data.text);
+      setUploadNote(
+        `Read ${data.characters.toLocaleString()} characters and recognised ${data.skillsDetected.length} skills: ` +
+        `${data.skillsDetected.slice(0, 12).join(', ')}${data.skillsDetected.length > 12 ? '…' : ''}. ` +
+        `Check the text below looks right, then save.`
+      );
+    } catch (err) {
+      setState('error');
+      setMsg(err instanceof Error ? err.message : 'Could not read that file');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  }
 
   const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
 
@@ -41,10 +70,19 @@ export function SettingsForm({ initialResume, initialPrefs }: { initialResume: s
       {state === 'saved' && <div className="msg ok">{msg}</div>}
 
       <div className="card" style={{ marginBottom: 15 }}>
-        <div className="ch"><h2>Your résumé</h2><span>PLAIN TEXT</span></div>
+        <div className="ch"><h2>Your résumé</h2><span>PDF · DOCX · TEXT</span></div>
         <div style={{ padding: 15 }}>
-          <div className="field">
-            <label htmlFor="resume">Paste your résumé</label>
+          <div className="uploader">
+            <label className="uploadbtn">
+              <input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" onChange={onFile} disabled={uploading} />
+              {uploading ? 'Reading…' : 'Upload a file'}
+            </label>
+            <span className="uploadhint">PDF, Word .docx or plain text, up to 5 MB — or paste below</span>
+          </div>
+          {uploadNote && <div className="msg ok" style={{ marginTop: 12 }}>{uploadNote}</div>}
+
+          <div className="field" style={{ marginTop: 14 }}>
+            <label htmlFor="resume">Résumé text</label>
             <textarea
               id="resume" value={resume} onChange={(e) => setResume(e.target.value)}
               placeholder="Paste the full text of your résumé — roles, dates, bullets and skills."

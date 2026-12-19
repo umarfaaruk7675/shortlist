@@ -1,7 +1,13 @@
 import Link from 'next/link';
 import { Motion } from '@/components/Motion';
+import { getPublicStats } from '@/lib/stats';
 
-export default function Landing() {
+export const revalidate = 600;
+
+export default async function Landing() {
+  const stats = await getPublicStats();
+  const n = (v: number) => v.toLocaleString('en-US');
+
   return (
     <>
       <Motion />
@@ -10,7 +16,8 @@ export default function Landing() {
           <div className="brand"><span className="mark">S</span> Shortlist</div>
           <nav>
             <a href="#how">How it works</a>
-            <a href="#honest">What it won&apos;t do</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#faq">Questions</a>
           </nav>
           <Link className="btn b-ink" href="/login">Start free</Link>
         </header>
@@ -108,6 +115,82 @@ export default function Landing() {
         </div>
       </div>
 
+      <div className="band alt" id="pricing">
+        <div className="wrap">
+          <h2>Pricing</h2>
+          <p className="lede">Start free. The limit is applications sent, not jobs you can see.</p>
+          <div className="tiers">
+            <div className="tier reveal">
+              <h3>Free</h3>
+              <p className="price">₹0<span>/month</span></p>
+              <ul>
+                <li>25 applications a month</li>
+                <li>Every job, every board</li>
+                <li>Match scoring and gap detection</li>
+                <li>Résumé tailoring</li>
+              </ul>
+              <Link className="btn b-out wide" href="/login">Start free</Link>
+            </div>
+            <div className="tier featured reveal">
+              <span className="badge">Most useful</span>
+              <h3>Pro</h3>
+              <p className="price">₹499<span>/month</span></p>
+              <ul>
+                <li>600 applications a month</li>
+                <li>Everything in Free</li>
+                <li>Priority scoring runs</li>
+                <li>Application history and replies</li>
+              </ul>
+              <Link className="btn b-acc wide" href="/login">Start free, upgrade later</Link>
+            </div>
+            <div className="tier reveal">
+              <h3>Power</h3>
+              <p className="price">₹1,299<span>/month</span></p>
+              <ul>
+                <li>1,500 applications a month</li>
+                <li>Everything in Pro</li>
+                <li>Multiple résumé profiles</li>
+                <li>Earliest access to new boards</li>
+              </ul>
+              <Link className="btn b-out wide" href="/login">Start free, upgrade later</Link>
+            </div>
+          </div>
+          <p className="statnote">No card to start. Billing is not live yet — every account is on Free today.</p>
+        </div>
+      </div>
+
+      <div className="band" id="faq">
+        <div className="wrap">
+          <h2>Questions</h2>
+          <div className="faq">
+            <details className="reveal">
+              <summary>Where do the jobs come from?</summary>
+              <p>Straight from employers&apos; own career pages, through the public job-board APIs that Greenhouse, Lever and Ashby publish so those pages can render. Nothing is scraped and no job board sits in between, which is why every apply link goes to the employer rather than an aggregator.</p>
+            </details>
+            <details className="reveal">
+              <summary>Will it lie on my résumé to get me more interviews?</summary>
+              <p>No, and that is enforced in code rather than promised. After a résumé is tailored it is re-read and compared against your original. If any skill appears that you never claimed, the rewrite is thrown away and your résumé is sent as written. A résumé claiming Kubernetes fails the first screening call anyway.</p>
+            </details>
+            <details className="reveal">
+              <summary>What does the match score actually mean?</summary>
+              <p>It weighs hard requirements you can evidence (55%), nice-to-haves (15%), how well the job title matches your background (20%), and years of experience against the stated bar (10%). No model is involved, so the same job and résumé always give the same score, and you can see which keywords were covered and which were missing.</p>
+            </details>
+            <details className="reveal">
+              <summary>Can it apply to anything automatically?</summary>
+              <p>Not yet. Discovery, scoring and tailoring work today; the part that fills in an employer&apos;s form and presses submit is still being built. Until it ships, Shortlist finds and ranks the jobs and you click apply.</p>
+            </details>
+            <details className="reveal">
+              <summary>What happens when a form asks something odd?</summary>
+              <p>It stops. An unmet hard requirement, a question with no honest answer in your résumé, or a human-verification step all hold the application for you to decide. It will not guess on your behalf and it will not try to defeat a bot check.</p>
+            </details>
+            <details className="reveal">
+              <summary>Is my résumé used to train anything?</summary>
+              <p>No. It is stored against your account, readable only by you — enforced by row-level security in the database, not by application code. It is sent to a language model only to tailor it for a specific job, and only if you leave tailoring on.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+
       <div className="foot">
         <div className="wrap">
           <h2>Your next role is already posted</h2>
@@ -115,6 +198,24 @@ export default function Landing() {
           <Link className="btn b-acc" href="/login">Start free</Link>
         </div>
       </div>
+
+      <footer className="sitefoot">
+        <div className="wrap">
+          <div className="footrow">
+            <div className="brand"><span className="mark">S</span> Shortlist</div>
+            <nav>
+              <a href="#how">How it works</a>
+              <a href="#pricing">Pricing</a>
+              <a href="#faq">Questions</a>
+              <a href="#honest">What it won&apos;t do</a>
+            </nav>
+          </div>
+          <p className="footnote">
+            Shortlist reads public job-board APIs published by employers. It is not affiliated with
+            Greenhouse, Lever or Ashby. It does not promise interviews, offers or sponsorship.
+          </p>
+        </div>
+      </footer>
     </>
   );
 }

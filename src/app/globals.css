@@ -327,3 +327,107 @@ textarea{min-height:132px;resize:vertical;line-height:1.5}
   .feat:hover, .step:hover, .b-acc:hover, .b-ink:hover{ transform:none !important }
   .feat:hover .fi{ transform:none !important }
 }
+
+.linkish{
+  font:inherit; font-size:13px; color:var(--accent); background:none; border:none;
+  padding:0; cursor:pointer; text-decoration:underline; text-underline-offset:2px;
+}
+.linkish:hover{ color:var(--accent-dk) }
+
+/* --- jobs browser --- */
+.jobsearch{ display:grid; grid-template-columns:1fr 150px auto auto; gap:9px; align-items:center }
+.jobsearch .chk{ display:flex; align-items:center; gap:7px; font-size:13px; color:var(--soft); white-space:nowrap }
+.jobsearch .chk input{ width:auto }
+@media(max-width:760px){
+  .jobsearch{ grid-template-columns:1fr; }
+}
+.pager{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:13px 15px; border-top:1px solid var(--line); background:#FCFCFC;
+}
+.pagenum{ font-size:12px; color:var(--faint) }
+
+/* --- résumé uploader --- */
+.uploader{ display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.uploadbtn{
+  display:inline-flex; align-items:center; gap:8px; font-size:13.5px; font-weight:550;
+  padding:9px 16px; border-radius:9px; cursor:pointer;
+  border:1px dashed var(--accent); color:var(--accent-dk); background:var(--accent-tint);
+  transition:.15s; margin:0;
+}
+.uploadbtn:hover{ background:#E9E0FD; border-style:solid }
+.uploadbtn input{ display:none }
+.uploadhint{ font-size:12px; color:var(--faint) }
+
+/* ===========================================================================
+   Landing: stats, pricing, FAQ, footer
+   =========================================================================== */
+
+.statband{ border-top:1px solid var(--line); background:var(--card); padding:34px 0 30px }
+.statrow{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px }
+@media(max-width:760px){ .statrow{ grid-template-columns:repeat(2,1fr); gap:22px } }
+.statcell{ text-align:center }
+.statcell b{
+  display:block; font-size:clamp(25px,3.3vw,36px); font-weight:650;
+  letter-spacing:-.035em; font-variant-numeric:tabular-nums; line-height:1.05;
+}
+.statcell span{ display:block; margin-top:5px; font-size:12.5px; color:var(--mute); line-height:1.4 }
+.statnote{ text-align:center; margin-top:22px; font-size:11.5px; color:var(--faint) }
+
+/* --- pricing --- */
+.tiers{ display:grid; grid-template-columns:repeat(3,1fr); gap:15px; margin-top:38px; align-items:start }
+@media(max-width:880px){ .tiers{ grid-template-columns:1fr; max-width:420px; margin-inline:auto } }
+.tier{
+  position:relative; border:1px solid var(--line); border-radius:14px; padding:24px 22px;
+  background:var(--card); transition:transform .3s cubic-bezier(.22,.8,.3,1), box-shadow .3s;
+}
+.tier:hover{ transform:translate3d(0,-4px,0); box-shadow:0 24px 44px -30px rgba(13,13,13,.3) }
+.tier.featured{ border-color:var(--accent); box-shadow:0 20px 44px -30px rgba(110,61,235,.5) }
+.tier .badge{
+  position:absolute; top:-10px; left:22px; font-size:10.5px; font-weight:650; letter-spacing:.04em;
+  text-transform:uppercase; background:var(--accent); color:#fff; padding:3px 10px; border-radius:999px;
+}
+.tier h3{ font-size:14px; font-weight:620; letter-spacing:.02em; text-transform:uppercase; color:var(--mute) }
+.price{ font-size:34px; font-weight:650; letter-spacing:-.035em; margin:8px 0 18px }
+.price span{ font-size:14px; font-weight:500; color:var(--faint); letter-spacing:-.01em }
+.tier ul{ list-style:none; margin:0 0 20px; padding:0 }
+.tier li{
+  position:relative; padding-left:22px; margin-bottom:9px; font-size:13.5px;
+  line-height:1.5; color:var(--soft);
+}
+.tier li::before{
+  content:"✓"; position:absolute; left:0; top:0; color:var(--ok-dk); font-weight:700; font-size:12px;
+}
+
+/* --- FAQ --- */
+.faq{ max-width:720px; margin:34px auto 0 }
+.faq details{
+  border:1px solid var(--line); border-radius:11px; background:var(--card);
+  margin-bottom:9px; overflow:hidden; transition:border-color .2s;
+}
+.faq details[open]{ border-color:#DCD0FA }
+.faq summary{
+  cursor:pointer; list-style:none; padding:15px 18px; font-size:14.5px; font-weight:570;
+  letter-spacing:-.012em; display:flex; justify-content:space-between; align-items:center; gap:14px;
+}
+.faq summary::-webkit-details-marker{ display:none }
+.faq summary::after{
+  content:"+"; font-size:19px; font-weight:400; color:var(--faint);
+  transition:transform .25s cubic-bezier(.22,.8,.3,1); line-height:1;
+}
+.faq details[open] summary::after{ transform:rotate(45deg); color:var(--accent) }
+.faq summary:hover{ color:var(--accent-dk) }
+.faq details p{
+  padding:0 18px 17px; font-size:13.5px; line-height:1.65; color:var(--mute); margin:0;
+}
+
+/* --- footer --- */
+.sitefoot{ border-top:1px solid var(--line); background:var(--card); padding:30px 0 38px }
+.footrow{
+  display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap;
+  padding-bottom:18px; border-bottom:1px solid var(--line);
+}
+.footrow nav{ display:flex; gap:22px; flex-wrap:wrap }
+.footrow nav a{ font-size:13px; color:var(--mute); text-decoration:none }
+.footrow nav a:hover{ color:var(--ink) }
+.footnote{ margin-top:17px; font-size:11.5px; color:var(--faint); line-height:1.6; max-width:62ch }

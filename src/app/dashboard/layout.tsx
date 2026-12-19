@@ -24,6 +24,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <Link href="/" style={{ textDecoration: 'none' }}><Brand /></Link>
         <div className="dl">Pipeline</div>
         <Link className="di" href="/dashboard"><b>Dashboard</b><span>Your matches</span></Link>
+        <Link className="di" href="/dashboard/jobs"><b>Browse jobs</b><span>All open roles</span></Link>
         <Link className="di" href="/dashboard/applications"><b>Applications</b><span>{sent ?? 0} sent · {queued ?? 0} queued</span></Link>
         <div className="dl">You</div>
         <Link className="di" href="/dashboard/settings"><b>Résumé &amp; filters</b><span>{held ?? 0} held</span></Link>
