@@ -73,6 +73,20 @@ export default async function Landing() {
         </div>
       </div>
 
+      {stats && (
+        <div className="statband">
+          <div className="wrap">
+            <div className="statrow">
+              <div className="statcell reveal"><b>{n(stats.jobs)}</b><span>open roles, live right now</span></div>
+              <div className="statcell reveal"><b>{n(stats.boards)}</b><span>company career pages watched</span></div>
+              <div className="statcell reveal"><b>{n(stats.freshThisWeek)}</b><span>posted in the last 7 days</span></div>
+              <div className="statcell reveal"><b>{n(stats.remote)}</b><span>open to remote</span></div>
+            </div>
+            <p className="statnote">Counted from the live database when this page loaded, not a figure frozen at launch.</p>
+          </div>
+        </div>
+      )}
+
       <div className="band">
         <div className="wrap">
           <h2 className="reveal">Most tools spray applications. This one reads first.</h2>
