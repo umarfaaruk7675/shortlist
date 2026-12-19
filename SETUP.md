@@ -75,6 +75,8 @@ Add these under GitHub > repo > Settings > Secrets and variables > Actions.
 | `SUPABASE_URL` | Same as `NEXT_PUBLIC_SUPABASE_URL` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Same as in Vercel. Never paste it anywhere public |
 | `GROQ_API_KEY` (optional) | For resume tailoring, same as in Vercel |
+| `RESEND_API_KEY` (optional) | Resend key for summary emails. Sends to anyone only after you verify a domain in Resend |
+| `EMAIL_FROM` (with Resend) | e.g. `Shortlist <alerts@yourdomain.com>` on that verified domain |
 | `SMTP_USER` (optional) | Gmail address that sends the summary emails |
 | `SMTP_PASS` (optional) | That account's 16-character app password (Google Account > Security > 2-Step Verification > App passwords) |
 

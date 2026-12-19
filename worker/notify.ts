@@ -2,9 +2,9 @@
  * After each worker run, one summary email per user: what was sent, and what
  * was held back for them and why. One email per run, never one per job.
  *
- * Sent over SMTP, so any provider works. The simplest free setup is a Gmail
- * account with an app password (SMTP_USER + SMTP_PASS; host defaults to
- * Gmail). With no SMTP settings, nothing is sent and the run carries on.
+ * Sent over SMTP. RESEND_API_KEY uses Resend (set EMAIL_FROM to an address on
+ * a domain verified there); otherwise SMTP_USER + SMTP_PASS, Gmail by default.
+ * With neither, nothing is sent and the run carries on.
  */
 
 import nodemailer, { type Transporter } from 'nodemailer';
@@ -96,6 +96,14 @@ export function digestText(d: Digest, appUrl: string): string {
 }
 
 export function mailer(): Transporter | null {
+  // Resend: SMTP with the API key as the password.
+  const resend = process.env.RESEND_API_KEY;
+  if (resend) {
+    return nodemailer.createTransport({
+      host: 'smtp.resend.com', port: 465, secure: true,
+      auth: { user: 'resend', pass: resend },
+    });
+  }
   const user = process.env.SMTP_USER;
   const pass = process.env.SMTP_PASS;
   if (!user || !pass) return null;
@@ -108,11 +116,21 @@ export function mailer(): Transporter | null {
   });
 }
 
+/**
+ * Sender address. With Resend it must be on a domain verified in Resend;
+ * onboarding@resend.dev only delivers to the Resend account's own email.
+ */
+function sender(): string {
+  if (process.env.EMAIL_FROM) return process.env.EMAIL_FROM;
+  if (process.env.RESEND_API_KEY) return 'Shortlist <onboarding@resend.dev>';
+  return `Shortlist <${process.env.SMTP_USER}>`;
+}
+
 export async function sendDigest(t: Transporter, d: Digest, appUrl: string): Promise<boolean> {
   const notable = d.items.filter((i) => i.status === 'submitted' || i.status === 'needs_human');
   if (!notable.length || !d.to) return false;
   const digest = { ...d, items: notable };
-  const from = process.env.EMAIL_FROM || `Shortlist <${process.env.SMTP_USER}>`;
+  const from = sender();
   await t.sendMail({ from, to: d.to, subject: digestSubject(digest), html: digestHtml(digest, appUrl), text: digestText(digest, appUrl) });
   return true;
 }

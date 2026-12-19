@@ -72,8 +72,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          # Summary email after each live run (optional): a Gmail address and
-          # its 16-character app password. EMAIL_FROM overrides the sender.
+          # Summary email after each live run (optional): RESEND_API_KEY, or a
+          # Gmail address and app password. EMAIL_FROM sets the sender.
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
