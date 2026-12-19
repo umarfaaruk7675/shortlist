@@ -20,6 +20,7 @@
     "mammoth": "^1.13.1",
     "motion": "^15.0.3",
     "next": "^16.5.3",
+    "nodemailer": "^10.6.8",
     "pdf-lib": "^1.17.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
     "playwright": "^1.66.1",

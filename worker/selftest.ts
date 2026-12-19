@@ -8,6 +8,8 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { applyOnPage } from './form';
 import type { Applicant } from './answers';
+import nodemailer from 'nodemailer';
+import { digestHtml, digestSubject, sendDigest, type Digest } from './notify';
 
 const applicant: Applicant = {
   firstName: 'Ada', lastName: 'Lovelace', fullName: 'Ada Lovelace', email: 'ada@example.com', phone: '+91 90000 00000',
@@ -95,6 +97,23 @@ async function main() {
     await browser.close();
     server.close();
   }
+  // 6. summary email renders and sends (to an in-memory transport)
+  const digest: Digest = {
+    to: 'ada@example.com', name: 'Ada Lovelace',
+    items: [
+      { status: 'submitted', title: 'Senior QA Automation Engineer', company: 'Linear', location: 'Remote', url: 'https://jobs.ashbyhq.com/linear/1', score: 91, resumeNote: 'reworded by groq' },
+      { status: 'submitted', title: 'SDET, Platform', company: 'Stripe', location: 'Bengaluru, India', url: 'https://boards.greenhouse.io/stripe/jobs/1', score: 86, resumeNote: 'sent as written' },
+      { status: 'needs_human', title: 'Test Automation Lead', company: 'Razorpay', location: 'Bengaluru', url: 'https://jobs.lever.co/razorpay/1', score: 82, reason: 'No honest answer on file for "Notice period in days"' },
+    ],
+  };
+  const html = digestHtml(digest, 'https://shortlist.example.com');
+  await writeFile(path.join('worker-output', 'email-preview.html'), html);
+  check('email subject counts both groups', digestSubject(digest) === 'Shortlist applied to 2 jobs for you, 1 needs you');
+  check('email lists every job and the hold reason', ['Linear', 'Stripe', 'Razorpay', 'Notice period'].every((w) => html.includes(w)));
+  check('email escapes job text', !digestHtml({ ...digest, items: [{ ...digest.items[0]!, title: '<script>x</script>' }] }, '').includes('<script>x'));
+  const sent = await sendDigest(nodemailer.createTransport({ jsonTransport: true }), digest, 'https://shortlist.example.com');
+  check('email is handed to the mail transport', sent === true);
+
   if (failed) { console.error(`${failed} worker check(s) failed`); process.exit(1); }
 }
 

@@ -18,7 +18,7 @@
  * that ran the worker; the GitHub workflow does not upload them.
  *
  * Env: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, optional
- * APPLY_LIVE=1, WORKER_ID, WORKER_BATCH_SIZE, an LLM key for tailoring, and
+ * APPLY_LIVE=1, SMTP_USER + SMTP_PASS (summary emails), APP_URL, WORKER_ID, WORKER_BATCH_SIZE, an LLM key for tailoring, and
  * CHROME_PATH to use an installed Chrome instead of Playwright's.
  */
 
@@ -29,6 +29,7 @@ import { chromium } from 'playwright';
 import { applyOnPage, type Outcome } from './form';
 import { splitName, type Applicant } from './answers';
 import { resumePdf } from './resume-pdf';
+import { mailer, sendDigest, type Digest } from './notify';
 import { analyzeJd, computeCoverage, estimateYears, inventoryResume } from '../src/lib/match/keywords';
 import { buildTailorPrompt, validateFactsPreserved, validateNoFabrication } from '../src/lib/tailor';
 import { completeOrNull } from '../src/lib/llm';
@@ -85,7 +86,10 @@ async function load(supabase: SupabaseClient, app: AppRow) {
     supabase.from('user_preferences').select('tailor').eq('user_id', app.user_id).maybeSingle(),
     supabase.auth.admin.getUserById(app.user_id),
   ]);
-  return { job, profile, resume, prefs, email: auth?.user?.email ?? profile?.email ?? '' };
+  const { data: match } = app.match_id
+    ? await supabase.from('matches').select('score').eq('id', app.match_id).maybeSingle()
+    : { data: null };
+  return { job, profile, resume, prefs, score: (match?.score as number | undefined) ?? null, email: auth?.user?.email ?? profile?.email ?? '' };
 }
 
 /** Reword the resume for this job, or return the original if anything is off. */
@@ -133,12 +137,14 @@ async function main() {
 
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined });
   const report: unknown[] = [];
+  const digests = new Map<string, Digest>();
 
   try {
     for (const app of batch) {
       const started = Date.now();
       let outcome: Outcome;
-      const { job, profile, resume, prefs, email } = await load(supabase, app);
+      const { job, profile, resume, prefs, email, score } = await load(supabase, app);
+      let resumeNote: string | undefined;
       const company = (job?.companies as { name?: string } | null)?.name ?? 'Unknown';
 
       if (!job || job.closed_at) {
@@ -178,9 +184,19 @@ async function main() {
           await context.close();
         }
         console.log(`  resume: ${cv.note}`);
+        resumeNote = cv.note;
       }
 
       await record(supabase, app, outcome);
+
+      if (LIVE && (outcome.status === 'submitted' || outcome.status === 'needs_human') && job && email) {
+        const d: Digest = digests.get(app.user_id) ?? { to: email, name: profile?.full_name ?? '', items: [] };
+        d.items.push({
+          status: outcome.status, title: job.title, company, location: job.location, url: job.apply_url, score,
+          reason: outcome.status === 'needs_human' ? outcome.reason : undefined, resumeNote,
+        });
+        digests.set(app.user_id, d);
+      }
       const line = { application: app.id, job: job?.title, company, url: job?.apply_url, outcome: outcome.status, ms: Date.now() - started,
         detail: 'reason' in outcome ? outcome.reason : 'error' in outcome ? outcome.error : 'stops' in outcome ? outcome.stops : undefined,
         answers: outcome.answers };
@@ -195,6 +211,19 @@ async function main() {
   } finally {
     await browser.close();
     await writeFile(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
+  }
+
+  // One summary email per user for this run.
+  const t = mailer();
+  if (!digests.size) return;
+  if (!t) { console.log('No SMTP settings; skipping summary emails.'); return; }
+  const appUrl = process.env.APP_URL ?? '';
+  for (const [userId, d] of digests) {
+    try {
+      if (await sendDigest(t, d, appUrl)) console.log(`emailed summary to user ${userId.slice(0, 8)} (${d.items.length} item(s))`);
+    } catch (err) {
+      console.error(`summary email failed for user ${userId.slice(0, 8)}:`, err instanceof Error ? err.message : err);
+    }
   }
 }
 

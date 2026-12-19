@@ -75,6 +75,8 @@ Add these under GitHub > repo > Settings > Secrets and variables > Actions.
 | `SUPABASE_URL` | Same as `NEXT_PUBLIC_SUPABASE_URL` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Same as in Vercel. Never paste it anywhere public |
 | `GROQ_API_KEY` (optional) | For resume tailoring, same as in Vercel |
+| `SMTP_USER` (optional) | Gmail address that sends the summary emails |
+| `SMTP_PASS` (optional) | That account's 16-character app password (Google Account > Security > 2-Step Verification > App passwords) |
 
 **Variable**
 
@@ -87,6 +89,10 @@ Add these under GitHub > repo > Settings > Secrets and variables > Actions.
   run: it fills each queued form and logs what it would answer (labels only,
   never personal details), and submits nothing. Run it a few times from the
   Actions tab ("Run workflow"), read the log, then set `APPLY_LIVE` to `1`.
+
+After each live run, every user with something sent or held gets one summary
+email listing each job, its match score, and why anything was held. Without
+`SMTP_USER` and `SMTP_PASS` no email is sent.
 
 To watch the worker fill forms with screenshots, run it on your own machine:
 

@@ -190,6 +190,7 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
               <li>Only when you meet every hard requirement</li>
               <li>Never more than {p.dailyCap} a day, best matches first</li>
               <li>Only in your countries, or remote and open to you</li>
+              <li>You get one email after each run with every job sent</li>
             </ul>
             <AnimatePresence initial={false}>
               {p.autoApply && (

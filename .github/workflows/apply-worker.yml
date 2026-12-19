@@ -9,6 +9,7 @@
 #   SUPABASE_SERVICE_ROLE_KEY   service role key (never put this anywhere public)
 # Optional secret for resume tailoring, same as in Vercel: GROQ_API_KEY
 # (or GEMINI_API_KEY / OPENROUTER_API_KEY / ANTHROPIC_API_KEY).
+# Optional secrets for the summary email: SMTP_USER, SMTP_PASS (Gmail app password).
 # Repository variable: APPLY_LIVE = 1 to submit for real.
 #
 # Logs on a public repo are public, so the worker never prints personal
@@ -71,4 +72,10 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Summary email after each live run (optional): a Gmail address and
+          # its 16-character app password. EMAIL_FROM overrides the sender.
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          APP_URL: ${{ secrets.APP_URL }}
         run: npm run worker
