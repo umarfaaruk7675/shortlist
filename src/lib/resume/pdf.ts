@@ -31,7 +31,7 @@ export async function renderResumePdf(raw: ResumeData): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${winAnsi(d.fullName)} - Resume`);
   doc.setAuthor(winAnsi(d.fullName));
-  doc.setCreator('Shortlist');
+  doc.setCreator('Shortliz');
 
   const classic = d.style !== 'modern';
   const font = await doc.embedFont(classic ? StandardFonts.TimesRoman : StandardFonts.Helvetica);

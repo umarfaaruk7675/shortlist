@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * A resume built in Shortlist's builder. Stored on the resume row as
+ * A resume built in Shortliz's builder. Stored on the resume row as
  * parsed.builder, so the same data renders the PDF the user downloads and the
  * PDF the apply worker uploads.
  */

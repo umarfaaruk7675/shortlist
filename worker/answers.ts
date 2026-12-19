@@ -145,7 +145,7 @@ export function decide(field: FieldInfo, a: Applicant): Decision {
     return { action: 'stop', why: `Requires a demographic answer: "${field.label}"` };
   }
   if (v === 'consent') {
-    // Agreed to at sign-up: Shortlist submits on the user's behalf, which
+    // Agreed to at sign-up: Shortliz submits on the user's behalf, which
     // includes accepting an employer's standard privacy notice.
     if (field.kind === 'checkbox') return req ? { action: 'check', why: 'privacy acknowledgement' } : { action: 'skip', why: 'optional consent' };
     const yes = pickOption(field.options, 'Yes') ?? pickOption(field.options, 'I agree') ?? pickOption(field.options, 'agree');

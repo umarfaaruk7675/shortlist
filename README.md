@@ -1,4 +1,4 @@
-# Shortlist
+# Shortliz
 
 Reads each job description, scores it against your real experience, re-words your
 résumé so an applicant tracking system can read it, and applies on your behalf.
@@ -18,7 +18,7 @@ for icons.
 ## Why this exists
 
 Most auto-apply tools match on job titles and fire off hundreds of identical
-applications. That wastes the applicant's time and the employer's. Shortlist is
+applications. That wastes the applicant's time and the employer's. Shortliz is
 built on the opposite assumption: that **reading the posting properly** is the
 part that matters, and that an application should only go out when it has a
 genuine chance.
@@ -59,7 +59,7 @@ Vercel Cron ──► /api/cron/match
 ### Why the ATS APIs and not scraping
 
 Greenhouse, Lever and Ashby each publish a documented, keyless JSON endpoint so
-employers' own careers pages can render. Shortlist reads those and nothing else:
+employers' own careers pages can render. Shortliz reads those and nothing else:
 no logins, no cookies, no HTML scraping, no private postings.
 
 Note the asymmetry that shapes this project: **reading jobs is free, submitting

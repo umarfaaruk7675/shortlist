@@ -51,7 +51,7 @@ export default async function OnboardingPage() {
       <div className="app">
         <div className="ob-top">
           <div className="ob-top-in">
-            <Link href="/" aria-label="Shortlist home"><Brand /></Link>
+            <Link href="/" aria-label="ShortlizAI home"><Brand /></Link>
             <span>{user.email}</span>
           </div>
         </div>

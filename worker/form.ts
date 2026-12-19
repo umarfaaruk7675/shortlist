@@ -172,7 +172,7 @@ export async function applyOnPage(
 ): Promise<Outcome> {
   const provider = opts.provider ?? providerOf(applyUrl);
   if (provider === 'other') {
-    return { status: 'needs_human', reason: 'This employer uses a form Shortlist cannot fill yet. Apply from the job card.', answers: [] };
+    return { status: 'needs_human', reason: 'This employer uses a form Shortliz cannot fill yet. Apply from the job card.', answers: [] };
   }
 
   try {

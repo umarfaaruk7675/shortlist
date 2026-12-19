@@ -13,7 +13,7 @@ import type { AtsProvider, FormField, JobDetail, NormalizedJob } from './types';
 import { finalize, mapGreenhouseQuestions } from './normalize';
 import { toPlainText } from '../match/keywords';
 
-const UA = 'Shortlist/0.1 (+job aggregation; contact: ops@shortlist.app)';
+const UA = 'Shortliz/0.1 (+job aggregation; contact: support@shortlizai.com)';
 // Lever's biggest boards (jobgether returns ~3,700 postings in one response)
 // need longer than a typical API call before the request is worth abandoning.
 const TIMEOUT_MS = 30_000;

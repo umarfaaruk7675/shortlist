@@ -11,7 +11,7 @@ export const STASH_KEY = 'shortlist:resume-draft';
 /**
  * Resume drop zone in the hero.
  *
- * Lets someone see what Shortlist makes of their resume before they create an
+ * Lets someone see what Shortliz makes of their resume before they create an
  * account. The parsed text is held in sessionStorage and picked up by
  * onboarding after sign-up, so nothing has to be uploaded twice.
  *

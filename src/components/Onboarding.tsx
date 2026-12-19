@@ -477,7 +477,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                   </AnimatePresence>
 
                   <p className="fine" style={{ marginTop: 14 }}>
-                    Shortlist never answers a veteran, gender, race or disability question for you.
+                    Shortliz never answers a veteran, gender, race or disability question for you.
                   </p>
                 </>
               )}
