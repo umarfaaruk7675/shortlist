@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getUser } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +31,7 @@ function short(iso: string | null) {
 export default async function Tracker({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const { view = 'pipeline' } = await searchParams;
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getUser();
 
   const [{ data: apps }, { data: saved }] = await Promise.all([
     supabase

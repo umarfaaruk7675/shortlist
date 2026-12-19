@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 'use client';
 
 import { useState, useTransition } from 'react';
@@ -52,7 +53,10 @@ export function MatchCard({ m, index, threshold }: { m: MatchCardData; index: nu
     <article className={`jcard ${TONE[index % TONE.length]}`}>
       <div className="jcard-top">
         <span className="jcard-place">{m.remote ? 'Remote' : m.place || '—'}</span>
-        <span className={`jcard-ring${m.score >= threshold ? ' hi' : ''}`}>
+        <span
+          className={`jcard-ring${m.score >= threshold ? ' hi' : ''}`}
+          style={{ '--p': Math.max(0, Math.min(100, m.score)) } as CSSProperties}
+        >
           <b>{m.score}%</b>
           <small>match</small>
         </span>

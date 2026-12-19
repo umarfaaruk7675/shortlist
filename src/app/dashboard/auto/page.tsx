@@ -1,11 +1,11 @@
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getUser } from '@/lib/supabase/server';
 import { AutoApplyForm, type PrefSeed } from '@/components/AutoApplyForm';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AutoApply() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getUser();
   const { data: p } = await supabase.from('user_preferences').select('*').eq('user_id', user!.id).maybeSingle();
 
   const seed: PrefSeed = {

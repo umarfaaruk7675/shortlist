@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getUser } from '@/lib/supabase/server';
 import { Brand } from '@/components/Brand';
 import { Onboarding, type OnboardingSeed } from '@/components/Onboarding';
 
@@ -13,7 +13,7 @@ interface WorkAuth {
 
 export default async function OnboardingPage() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getUser();
   if (!user) redirect('/login');
 
   // Seed from whatever is already saved, so coming back here edits rather

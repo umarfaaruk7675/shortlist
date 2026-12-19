@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getUser } from '@/lib/supabase/server';
 import { Brand } from '@/components/Brand';
 import { DashNav } from '@/components/DashNav';
 
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getUser();
   // Middleware already redirects, but a layout that renders user data must
   // never depend on middleware alone having run.
   if (!user) redirect('/login');

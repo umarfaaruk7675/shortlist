@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getUser } from '@/lib/supabase/server';
 import { MatchCard, type MatchCardData } from '@/components/MatchCard';
 
 export const dynamic = 'force-dynamic';
@@ -45,7 +45,7 @@ export default async function Jobs({
   const from = (page - 1) * PAGE_SIZE;
 
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getUser();
 
   let query = supabase
     .from('jobs')

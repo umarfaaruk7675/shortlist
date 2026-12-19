@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getUser } from '@/lib/supabase/server';
 import { MatchCard, type MatchCardData } from '@/components/MatchCard';
 
 export const dynamic = 'force-dynamic';
@@ -54,7 +54,7 @@ function short(iso: string | null) {
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { status = 'all' } = await searchParams;
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getUser();
 
   const [{ data: matches }, { data: prefs }, { data: apps }, { count: resumeCount }] = await Promise.all([
     supabase

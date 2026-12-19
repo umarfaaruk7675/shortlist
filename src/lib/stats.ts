@@ -1,3 +1,4 @@
+import { unstable_cache } from 'next/cache';
 import { createAdminClient } from './supabase/admin';
 
 export interface PublicStats {
@@ -15,7 +16,7 @@ export interface PublicStats {
  * marketing page should be the real ones, and these are recomputed on every
  * request rather than hardcoded and left to rot.
  */
-export async function getPublicStats(): Promise<PublicStats | null> {
+async function loadPublicStats(): Promise<PublicStats | null> {
   try {
     const supabase = createAdminClient();
     const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
@@ -40,3 +41,6 @@ export async function getPublicStats(): Promise<PublicStats | null> {
     return null;
   }
 }
+
+/** Cached for 10 minutes: four count queries on every visit is what made the landing page slow. */
+export const getPublicStats = unstable_cache(loadPublicStats, ['public-stats'], { revalidate: 600 });

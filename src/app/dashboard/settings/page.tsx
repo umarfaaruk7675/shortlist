@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getUser } from '@/lib/supabase/server';
 import { ResumePanel } from '@/components/ResumePanel';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +16,7 @@ function yn(v: boolean | null) {
 
 export default async function Profile() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getUser();
 
   const [{ data: profile }, { data: resume }] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user!.id).maybeSingle(),
