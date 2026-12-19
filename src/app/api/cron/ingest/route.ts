@@ -21,25 +21,54 @@ export async function GET(request: NextRequest) {
   const supabase = createAdminClient();
   const started = Date.now();
 
-  const { data: known } = await supabase.from('companies').select('id, provider, board_slug, name');
+  // Leave headroom under Vercel's 300s ceiling so the run can always finish
+  // writing and return a summary rather than being killed mid-upsert.
+  const TIME_BUDGET_MS = 240_000;
+  const MAX_BOARDS_PER_RUN = 400;
+
+  // Rotation: stalest first, never-polled before everything. Over successive
+  // runs the whole catalogue cycles instead of refreshing the same head.
+  const { data: known } = await supabase
+    .from('companies')
+    .select('id, provider, board_slug, name')
+    .eq('active', true)
+    .order('last_polled_at', { ascending: true, nullsFirst: true })
+    .limit(MAX_BOARDS_PER_RUN);
+
   let boards = (known ?? []).map((c) => ({
     id: c.id as string, provider: c.provider as 'greenhouse' | 'lever' | 'ashby',
     slug: c.board_slug as string, name: c.name as string,
   }));
 
-  // First run: seed the catalogue.
-  if (boards.length === 0) {
-    const { data: inserted, error } = await supabase
+  // Keep the catalogue in step with the seed list on every run, so boards
+  // added to the file appear without a manual migration. ignoreDuplicates
+  // means an existing row keeps its poll history and failure count.
+  let seeded = 0;
+  for (let i = 0; i < SEED_BOARDS.length; i += 500) {
+    const chunk = SEED_BOARDS.slice(i, i + 500).map((b) => ({
+      name: b.name, provider: b.provider, board_slug: b.slug,
+    }));
+    const { data, error } = await supabase
       .from('companies')
-      .upsert(
-        SEED_BOARDS.map((b) => ({ name: b.name, provider: b.provider, board_slug: b.slug })),
-        { onConflict: 'provider,board_slug' }
-      )
-      .select('id, provider, board_slug, name');
+      .upsert(chunk, { onConflict: 'provider,board_slug', ignoreDuplicates: true })
+      .select('id');
     if (error) {
-      return NextResponse.json({ error: 'could not seed companies', detail: error.message }, { status: 500 });
+      console.error('seed chunk failed', error.message);
+      break;
     }
-    boards = (inserted ?? []).map((c) => ({
+    seeded += data?.length ?? 0;
+  }
+
+  // Re-read the rotation if seeding just introduced boards; the first query
+  // ran before they existed and would otherwise skip them for a whole cycle.
+  if (seeded > 0) {
+    const { data: refreshed } = await supabase
+      .from('companies')
+      .select('id, provider, board_slug, name')
+      .eq('active', true)
+      .order('last_polled_at', { ascending: true, nullsFirst: true })
+      .limit(MAX_BOARDS_PER_RUN);
+    boards = (refreshed ?? []).map((c) => ({
       id: c.id as string, provider: c.provider as 'greenhouse' | 'lever' | 'ashby',
       slug: c.board_slug as string, name: c.name as string,
     }));
@@ -49,15 +78,47 @@ export async function GET(request: NextRequest) {
   const failures: Array<{ board: string; error: string; retryable: boolean }> = [];
   const CONCURRENCY = 4;
 
+  let processed = 0;
+  let stoppedEarly = false;
+
   for (let i = 0; i < boards.length; i += CONCURRENCY) {
+    if (Date.now() - started > TIME_BUDGET_MS) {
+      stoppedEarly = true;
+      break;
+    }
     const group = boards.slice(i, i + CONCURRENCY);
     const results = await Promise.all(
       group.map(async (b) => ({ board: b, result: await listJobsSafe(b.provider, b.slug) }))
     );
 
+    // Stamp every board in this group as polled, successful or not. A board
+    // that always fails must still advance through the rotation, or it blocks
+    // the queue forever at the head of the stalest-first ordering.
+    processed += group.length;
+    await Promise.all(
+      results.map(({ board, result }) =>
+        supabase
+          .from('companies')
+          .update(
+            result.error
+              ? { last_polled_at: new Date().toISOString() }
+              : { last_polled_at: new Date().toISOString(), consecutive_failures: 0 }
+          )
+          .eq('id', board.id)
+      )
+    );
+
     for (const { board, result } of results) {
       if (result.error) {
         failures.push({ board: `${board.provider}/${board.slug}`, error: result.error, retryable: result.retryable });
+        // Non-retryable means the board is gone, not merely busy. Count those
+        // so retire_dead_boards() can eventually deactivate it.
+        if (!result.retryable) {
+          await supabase.rpc('increment_board_failure', { p_company_id: board.id }).then(
+            () => undefined,
+            () => undefined
+          );
+        }
         continue;
       }
       if (!result.jobs.length) continue;
@@ -103,11 +164,21 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  const { count: remaining } = await supabase
+    .from('companies')
+    .select('*', { count: 'exact', head: true })
+    .eq('active', true)
+    .or(`last_polled_at.is.null,last_polled_at.lt.${new Date(started).toISOString()}`);
+
   return NextResponse.json({
     ok: true,
-    boards: boards.length,
+    newBoardsSeeded: seeded,
+    boardsPolled: processed,
     jobsUpserted: upserted,
-    failures,
+    stoppedEarly,
+    boardsStillStale: remaining ?? null,
+    failures: failures.slice(0, 20),
+    failureCount: failures.length,
     ms: Date.now() - started,
   });
 }
