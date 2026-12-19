@@ -95,34 +95,45 @@ export function digestText(d: Digest, appUrl: string): string {
   ].filter(Boolean).join('\n');
 }
 
-export function mailer(): Transporter | null {
-  // Resend: SMTP with the API key as the password.
-  const resend = process.env.RESEND_API_KEY;
-  if (resend) {
-    return nodemailer.createTransport({
-      host: 'smtp.resend.com', port: 465, secure: true,
-      auth: { user: 'resend', pass: resend },
-    });
-  }
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-  if (!user || !pass) return null;
-  const port = Number(process.env.SMTP_PORT) || 465;
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port,
-    secure: port === 465,
-    auth: { user, pass },
-  });
+/**
+ * Which way to send. Resend can only reach other people once a domain is
+ * verified there (EMAIL_FROM on that domain), so without EMAIL_FROM a Gmail
+ * account is preferred when one is set up; Resend alone then reaches only
+ * the Resend account's own inbox.
+ */
+function provider(): 'resend' | 'smtp' | null {
+  const resend = !!process.env.RESEND_API_KEY;
+  const smtp = !!(process.env.SMTP_USER && process.env.SMTP_PASS);
+  if (resend && process.env.EMAIL_FROM) return 'resend';
+  if (smtp) return 'smtp';
+  if (resend) return 'resend';
+  return null;
 }
 
-/**
- * Sender address. With Resend it must be on a domain verified in Resend;
- * onboarding@resend.dev only delivers to the Resend account's own email.
- */
+export function mailer(): Transporter | null {
+  const p = provider();
+  if (p === 'resend') {
+    return nodemailer.createTransport({
+      host: 'smtp.resend.com', port: 465, secure: true,
+      auth: { user: 'resend', pass: process.env.RESEND_API_KEY! },
+    });
+  }
+  if (p === 'smtp') {
+    const port = Number(process.env.SMTP_PORT) || 465;
+    return nodemailer.createTransport({
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port,
+      secure: port === 465,
+      auth: { user: process.env.SMTP_USER!, pass: process.env.SMTP_PASS! },
+    });
+  }
+  return null;
+}
+
 function sender(): string {
-  if (process.env.EMAIL_FROM) return process.env.EMAIL_FROM;
-  if (process.env.RESEND_API_KEY) return 'Shortlist <onboarding@resend.dev>';
+  const p = provider();
+  if (p === 'resend') return process.env.EMAIL_FROM || 'Shortlist <onboarding@resend.dev>';
+  // Gmail rewrites any other From address to the account itself.
   return `Shortlist <${process.env.SMTP_USER}>`;
 }
 
