@@ -22,8 +22,6 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    # Secrets and variables live in this GitHub environment.
-    environment: Configure auto job apply
     timeout-minutes: 15
     steps:
       - name: Check secrets
