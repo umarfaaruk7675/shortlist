@@ -1,0 +1,82 @@
+# Sends queued applications to employers, every 2 hours.
+#
+# SAFETY: it only submits when the repository variable APPLY_LIVE is "1".
+# Until then every run is a dry run: it fills each queued form and logs what
+# it would answer, and submits nothing. Check a few dry runs before going live.
+#
+# Needs repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL                your Supabase project URL
+#   SUPABASE_SERVICE_ROLE_KEY   service role key (never put this anywhere public)
+# Optional secret for resume tailoring, same as in Vercel: GROQ_API_KEY
+# (or GEMINI_API_KEY / OPENROUTER_API_KEY / ANTHROPIC_API_KEY).
+# Optional secrets for the summary email: SMTP_USER, SMTP_PASS (Gmail app password).
+# Repository variable: APPLY_LIVE = 1 to submit for real.
+#
+# Logs on a public repo are public, so the worker never prints personal
+# details, and screenshots are not uploaded.
+
+name: Apply worker
+
+on:
+  schedule:
+    - cron: '41 */2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: apply-worker
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::warning::SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set; skipping."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/checkout@v4
+        if: env.SKIP != '1'
+
+      - uses: actions/setup-node@v4
+        if: env.SKIP != '1'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        if: env.SKIP != '1'
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Self-test the form filler
+        if: env.SKIP != '1'
+        run: npm run test:worker
+
+      - name: Run worker
+        if: env.SKIP != '1'
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          APPLY_LIVE: ${{ vars.APPLY_LIVE }}
+          WORKER_ID: gha-${{ github.run_id }}
+          WORKER_BATCH_SIZE: 10
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Summary email after each live run (optional): RESEND_API_KEY, or a
+          # Gmail address and app password. EMAIL_FROM sets the sender.
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: npm run worker

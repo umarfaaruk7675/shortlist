@@ -1,0 +1,242 @@
+/**
+ * Shortlist apply worker.
+ *
+ * Drains the applications queue: for each queued application it builds the
+ * applicant's answers, renders their resume (tailored when allowed and when
+ * the no-invention check passes), fills the employer's form in a real browser
+ * and records the outcome.
+ *
+ * Runs outside Vercel because it needs a browser. The included GitHub Actions
+ * workflow (.github/workflows/apply-worker.yml) runs it every two hours; it
+ * also runs on any machine with `npm run worker`.
+ *
+ * Safety switch: nothing is submitted unless APPLY_LIVE=1. Without it the
+ * worker runs a dry run: it reads queued applications without claiming them,
+ * fills each form, saves a screenshot and a report locally, and changes nothing.
+ *
+ * Screenshots and report.json hold personal data. They stay on the machine
+ * that ran the worker; the GitHub workflow does not upload them.
+ *
+ * Env: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, optional
+ * APPLY_LIVE=1, SMTP_USER + SMTP_PASS (summary emails), APP_URL, WORKER_ID, WORKER_BATCH_SIZE, an LLM key for tailoring, and
+ * CHROME_PATH to use an installed Chrome instead of Playwright's.
+ */
+
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { chromium } from 'playwright';
+import { applyOnPage, type Outcome } from './form';
+import { splitName, type Applicant } from './answers';
+import { resumePdf } from './resume-pdf';
+import { mailer, sendDigest, type Digest } from './notify';
+import { analyzeJd, computeCoverage, estimateYears, inventoryResume } from '../src/lib/match/keywords';
+import { buildTailorPrompt, validateFactsPreserved, validateNoFabrication } from '../src/lib/tailor';
+import { completeOrNull } from '../src/lib/llm';
+import { countriesIn } from '../src/lib/geo';
+import { renderResumePdf } from '../src/lib/resume/pdf';
+import { resumeDataSchema } from '../src/lib/resume/schema';
+
+const LIVE = process.env.APPLY_LIVE === '1';
+const WORKER_ID = process.env.WORKER_ID || `worker-${process.pid}`;
+const BATCH = Math.max(1, Math.min(20, Number(process.env.WORKER_BATCH_SIZE) || 5));
+const OUT = path.resolve(process.env.WORKER_OUT || 'worker-output');
+
+interface AppRow {
+  id: string;
+  user_id: string;
+  job_id: string;
+  match_id: string | null;
+  attempts: number;
+}
+
+function db(): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error('Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+async function nextBatch(supabase: SupabaseClient): Promise<AppRow[]> {
+  if (LIVE) {
+    await supabase.rpc('requeue_stale_claims');
+    const { data, error } = await supabase.rpc('claim_applications', { p_worker_id: WORKER_ID, p_batch_size: BATCH });
+    if (error) throw new Error(`claim failed: ${error.message}`);
+    return (data ?? []) as AppRow[];
+  }
+  // Dry run: look, do not touch.
+  const { data, error } = await supabase
+    .from('applications')
+    .select('id, user_id, job_id, match_id, attempts')
+    .eq('status', 'queued')
+    .order('queued_at')
+    .limit(BATCH);
+  if (error) throw new Error(`queue read failed: ${error.message}`);
+  return (data ?? []) as AppRow[];
+}
+
+interface WorkAuth {
+  countries?: { country: string; authorized: boolean | null; needsSponsorship: boolean | null }[];
+  answers?: Record<string, string>;
+}
+
+async function load(supabase: SupabaseClient, app: AppRow) {
+  const [{ data: job }, { data: profile }, { data: resume }, { data: prefs }, { data: auth }] = await Promise.all([
+    supabase.from('jobs').select('title, apply_url, location, country, description_text, closed_at, companies(name)').eq('id', app.job_id).maybeSingle(),
+    supabase.from('profiles').select('*').eq('id', app.user_id).maybeSingle(),
+    supabase.from('resumes').select('id, parsed_text, label, parsed').eq('user_id', app.user_id).eq('is_default', true).maybeSingle(),
+    supabase.from('user_preferences').select('tailor').eq('user_id', app.user_id).maybeSingle(),
+    supabase.auth.admin.getUserById(app.user_id),
+  ]);
+  const { data: match } = app.match_id
+    ? await supabase.from('matches').select('score').eq('id', app.match_id).maybeSingle()
+    : { data: null };
+  return { job, profile, resume, prefs, score: (match?.score as number | undefined) ?? null, email: auth?.user?.email ?? profile?.email ?? '' };
+}
+
+/** Reword the resume for this job, or return the original if anything is off. */
+async function tailored(original: string, jobTitle: string, company: string, description: string | null, mode: string) {
+  if (mode !== 'reword' || !description) return { text: original, note: 'sent as written' };
+  const jd = analyzeJd(description, jobTitle);
+  const inventory = inventoryResume(original);
+  const coverage = computeCoverage(jd, inventory, { resumeTitleText: '', candidateYears: estimateYears(original) });
+  const res = await completeOrNull(buildTailorPrompt({ resumeText: original, inventory, jd, coverage, jobTitle, companyName: company, mode: 'reword' }), { maxTokens: 3000 });
+  if (!res?.text || res.text.length < 200) return { text: original, note: 'sent as written (no model available)' };
+  const fab = validateNoFabrication(inventory, res.text);
+  const facts = validateFactsPreserved(original, res.text);
+  if (!fab.ok || !facts.ok) {
+    return { text: original, note: `rewrite discarded (${[...fab.invented, ...facts.missing].slice(0, 4).join(', ')})` };
+  }
+  return { text: res.text, note: `reworded by ${res.provider}` };
+}
+
+async function record(supabase: SupabaseClient, app: AppRow, outcome: Outcome) {
+  if (!LIVE) return;
+  const answers = Object.fromEntries(outcome.answers.filter((a) => a.action !== 'skip').map((a) => [a.label, a.value ?? a.action]));
+  const now = new Date().toISOString();
+  const patch =
+    outcome.status === 'submitted'
+      ? { status: 'submitted', submitted_at: now, confirmation_ref: outcome.ref.slice(0, 500), answers, last_error: null, needs_human_reason: null }
+      : outcome.status === 'needs_human'
+        ? { status: 'needs_human', needs_human_reason: outcome.reason, answers }
+        : outcome.status === 'failed'
+          ? { status: outcome.retry && app.attempts < 3 ? 'queued' : 'failed', last_error: outcome.error.slice(0, 500), answers }
+          : null;
+  if (!patch) return;
+  const { error } = await supabase.from('applications').update({ ...patch, claimed_at: null, claimed_by: null }).eq('id', app.id);
+  if (error) console.error(`could not record ${app.id}:`, error.message);
+  if (outcome.status === 'submitted' && app.match_id) {
+    await supabase.from('matches').update({ status: 'applied' }).eq('id', app.match_id);
+  }
+}
+
+async function main() {
+  const supabase = db();
+  await mkdir(OUT, { recursive: true });
+  const batch = await nextBatch(supabase);
+  console.log(`${LIVE ? 'LIVE' : 'DRY RUN'} · ${batch.length} application(s) · ${WORKER_ID}`);
+  if (!batch.length) return;
+
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined });
+  const report: unknown[] = [];
+  const digests = new Map<string, Digest>();
+
+  try {
+    for (const app of batch) {
+      const started = Date.now();
+      let outcome: Outcome;
+      const { job, profile, resume, prefs, email, score } = await load(supabase, app);
+      let resumeNote: string | undefined;
+      const company = (job?.companies as { name?: string } | null)?.name ?? 'Unknown';
+
+      if (!job || job.closed_at) {
+        outcome = { status: 'failed', error: 'The job has closed.', retry: false, answers: [] };
+      } else if (!resume?.parsed_text) {
+        outcome = { status: 'needs_human', reason: 'No resume on file.', answers: [] };
+      } else if (!email) {
+        outcome = { status: 'needs_human', reason: 'No email address on the account.', answers: [] };
+      } else {
+        const wa = (profile?.work_auth ?? {}) as WorkAuth;
+        const name = splitName(profile?.full_name ?? '');
+        const jobCountry = job.country && countriesIn(job.country).size ? [...countriesIn(job.country)][0]! : [...countriesIn(job.location)][0] ?? null;
+        const applicant: Applicant = {
+          firstName: name.first, lastName: name.last, fullName: profile?.full_name ?? '',
+          email, phone: profile?.phone ?? '',
+          city: profile?.city ?? '', state: profile?.state ?? '', country: profile?.country ?? '',
+          postalCode: profile?.postal_code ?? '', addressLine: profile?.address_line ?? '',
+          linkedinUrl: profile?.linkedin_url ?? '', websiteUrl: profile?.website_url ?? '',
+          expectedSalary: profile?.expected_salary ?? '',
+          workCountries: wa.countries ?? [], answers: wa.answers ?? {}, jobCountry,
+        };
+
+        const cv = await tailored(resume.parsed_text, job.title, company, job.description_text, prefs?.tailor ?? 'reword');
+        const fileName = `${(applicant.fullName || 'Resume').replace(/[^\p{L}\p{N} ]/gu, '').trim().replace(/\s+/g, '_')}_Resume.pdf`;
+        const dir = path.join(OUT, app.id);
+        await mkdir(dir, { recursive: true });
+        const resumePath = path.join(dir, fileName);
+        // A resume made in the builder uploads exactly as the user saw it,
+        // unless tailoring changed the wording, in which case the plain
+        // rendering of the reworded text is sent.
+        const built = resumeDataSchema.safeParse((resume.parsed as { builder?: unknown } | null)?.builder);
+        const pdf = built.success && cv.text === resume.parsed_text
+          ? await renderResumePdf(built.data)
+          : await resumePdf(cv.text, applicant.fullName);
+        await writeFile(resumePath, pdf);
+
+        const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+        const page = await context.newPage();
+        try {
+          outcome = await applyOnPage(page, job.apply_url, applicant, resumePath, { submit: LIVE, screenshot: path.join(dir, 'form.png') });
+        } catch (err) {
+          outcome = { status: 'failed', error: err instanceof Error ? err.message.split('\n')[0]! : String(err), retry: true, answers: [] };
+        } finally {
+          await context.close();
+        }
+        console.log(`  resume: ${cv.note}`);
+        resumeNote = cv.note;
+      }
+
+      await record(supabase, app, outcome);
+
+      if (LIVE && (outcome.status === 'submitted' || outcome.status === 'needs_human') && job && email) {
+        const d: Digest = digests.get(app.user_id) ?? { to: email, name: profile?.full_name ?? '', items: [] };
+        d.items.push({
+          status: outcome.status, title: job.title, company, location: job.location, url: job.apply_url, score,
+          reason: outcome.status === 'needs_human' ? outcome.reason : undefined, resumeNote,
+        });
+        digests.set(app.user_id, d);
+      }
+      const line = { application: app.id, job: job?.title, company, url: job?.apply_url, outcome: outcome.status, ms: Date.now() - started,
+        detail: 'reason' in outcome ? outcome.reason : 'error' in outcome ? outcome.error : 'stops' in outcome ? outcome.stops : undefined,
+        answers: outcome.answers };
+      report.push(line);
+      // Logs can be public (GitHub Actions on a public repo): print the job and
+      // the outcome, never the applicant's answers or personal details.
+      console.log(`- ${app.id.slice(0, 8)} · ${company} · ${job?.title ?? 'unknown job'}: ${outcome.status}${line.detail ? ` (${JSON.stringify(line.detail)})` : ''}`);
+      if (!LIVE) {
+        for (const a of outcome.answers) console.log(`    ${a.action.padEnd(6)} ${a.label.slice(0, 70)}  [${a.why}]`);
+      }
+    }
+  } finally {
+    await browser.close();
+    await writeFile(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
+  }
+
+  // One summary email per user for this run.
+  const t = mailer();
+  if (!digests.size) return;
+  if (!t) { console.log('No SMTP settings; skipping summary emails.'); return; }
+  const appUrl = process.env.APP_URL ?? '';
+  for (const [userId, d] of digests) {
+    try {
+      if (await sendDigest(t, d, appUrl)) console.log(`emailed summary to user ${userId.slice(0, 8)} (${d.items.length} item(s))`);
+    } catch (err) {
+      console.error(`summary email failed for user ${userId.slice(0, 8)}:`, err instanceof Error ? err.message : err);
+    }
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

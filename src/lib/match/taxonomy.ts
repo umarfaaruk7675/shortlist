@@ -1,0 +1,158 @@
+/**
+ * Skill taxonomy.
+ *
+ * Why this exists: ATS keyword search is mostly literal. A resume that says
+ * "Selenium WebDriver" can miss a filter looking for "Selenium", and one that
+ * says "CI/CD" can miss "continuous integration". So we keep a canonical form
+ * plus the surface variants, and when we tailor we emit the variant the job
+ * description itself used.
+ *
+ * `canonical` is our internal key. `variants` are accepted spellings found in
+ * either document. `emitAs` is omitted because the correct output is always
+ * "whatever the JD wrote" — see keywords.ts.
+ */
+
+export interface SkillEntry {
+  canonical: string;
+  variants: string[];
+  /** Broad grouping, used to explain a score to the user. */
+  family:
+    | 'language'
+    | 'framework'
+    | 'testing'
+    | 'cloud'
+    | 'data'
+    | 'devops'
+    | 'database'
+    | 'practice'
+    | 'tool'
+    | 'soft';
+}
+
+export const SKILLS: SkillEntry[] = [
+  // languages
+  { canonical: 'javascript', variants: ['javascript', 'js', 'ecmascript'], family: 'language' },
+  { canonical: 'typescript', variants: ['typescript', 'ts'], family: 'language' },
+  { canonical: 'python', variants: ['python', 'python3'], family: 'language' },
+  { canonical: 'java', variants: ['java', 'core java', 'java se'], family: 'language' },
+  { canonical: 'c#', variants: ['c#', 'csharp', 'c sharp', '.net'], family: 'language' },
+  { canonical: 'sql', variants: ['sql', 'ansi sql'], family: 'language' },
+  { canonical: 'go', variants: ['golang', 'go lang'], family: 'language' },
+  { canonical: 'ruby', variants: ['ruby'], family: 'language' },
+  { canonical: 'bash', variants: ['bash', 'shell scripting', 'shell script'], family: 'language' },
+
+  // test automation — the densest area for QA roles
+  { canonical: 'selenium', variants: ['selenium', 'selenium webdriver', 'webdriver'], family: 'testing' },
+  { canonical: 'playwright', variants: ['playwright'], family: 'testing' },
+  { canonical: 'cypress', variants: ['cypress', 'cypress.io'], family: 'testing' },
+  { canonical: 'appium', variants: ['appium'], family: 'testing' },
+  { canonical: 'testng', variants: ['testng', 'test ng'], family: 'testing' },
+  { canonical: 'junit', variants: ['junit'], family: 'testing' },
+  { canonical: 'pytest', variants: ['pytest', 'py.test'], family: 'testing' },
+  { canonical: 'jest', variants: ['jest'], family: 'testing' },
+  { canonical: 'mocha', variants: ['mocha'], family: 'testing' },
+  { canonical: 'cucumber', variants: ['cucumber', 'gherkin', 'bdd framework'], family: 'testing' },
+  { canonical: 'postman', variants: ['postman'], family: 'testing' },
+  { canonical: 'rest assured', variants: ['rest assured', 'restassured'], family: 'testing' },
+  { canonical: 'jmeter', variants: ['jmeter', 'apache jmeter'], family: 'testing' },
+  { canonical: 'k6', variants: ['k6', 'grafana k6'], family: 'testing' },
+  { canonical: 'api testing', variants: ['api testing', 'rest api testing', 'api automation', 'rest api test'], family: 'testing' },
+  { canonical: 'manual testing', variants: ['manual testing', 'manual qa'], family: 'testing' },
+  { canonical: 'regression testing', variants: ['regression testing', 'regression suite'], family: 'testing' },
+  { canonical: 'test case design', variants: ['test case design', 'test case writing', 'test cases'], family: 'testing' },
+  { canonical: 'test plan', variants: ['test plan', 'test strategy'], family: 'testing' },
+  { canonical: 'defect tracking', variants: ['defect tracking', 'bug tracking', 'defect management'], family: 'testing' },
+  { canonical: 'performance testing', variants: ['performance testing', 'load testing', 'stress testing'], family: 'testing' },
+  { canonical: 'accessibility testing', variants: ['accessibility testing', 'a11y testing', 'wcag'], family: 'testing' },
+  { canonical: 'page object model', variants: ['page object model', 'pom', 'page objects'], family: 'testing' },
+
+  // frameworks
+  { canonical: 'react', variants: ['react', 'react.js', 'reactjs'], family: 'framework' },
+  { canonical: 'next.js', variants: ['next.js', 'nextjs'], family: 'framework' },
+  { canonical: 'node.js', variants: ['node.js', 'nodejs', 'node'], family: 'framework' },
+  { canonical: 'spring boot', variants: ['spring boot', 'springboot', 'spring'], family: 'framework' },
+  { canonical: 'django', variants: ['django'], family: 'framework' },
+  { canonical: 'fastapi', variants: ['fastapi'], family: 'framework' },
+  { canonical: 'flask', variants: ['flask'], family: 'framework' },
+
+  // cloud / devops
+  { canonical: 'aws', variants: ['aws', 'amazon web services'], family: 'cloud' },
+  { canonical: 'azure', variants: ['azure', 'microsoft azure'], family: 'cloud' },
+  { canonical: 'gcp', variants: ['gcp', 'google cloud', 'google cloud platform'], family: 'cloud' },
+  { canonical: 'docker', variants: ['docker', 'containerization'], family: 'devops' },
+  { canonical: 'kubernetes', variants: ['kubernetes', 'k8s'], family: 'devops' },
+  { canonical: 'ci/cd', variants: ['ci/cd', 'cicd', 'ci cd', 'continuous integration', 'continuous delivery', 'continuous deployment'], family: 'devops' },
+  { canonical: 'jenkins', variants: ['jenkins'], family: 'devops' },
+  { canonical: 'github actions', variants: ['github actions', 'gh actions'], family: 'devops' },
+  { canonical: 'gitlab ci', variants: ['gitlab ci', 'gitlab-ci'], family: 'devops' },
+  { canonical: 'terraform', variants: ['terraform'], family: 'devops' },
+  { canonical: 'git', variants: ['git', 'version control'], family: 'tool' },
+
+  // data
+  { canonical: 'spark', variants: ['spark', 'apache spark', 'pyspark'], family: 'data' },
+  { canonical: 'pandas', variants: ['pandas'], family: 'data' },
+  { canonical: 'numpy', variants: ['numpy'], family: 'data' },
+  { canonical: 'tableau', variants: ['tableau'], family: 'data' },
+  { canonical: 'power bi', variants: ['power bi', 'powerbi'], family: 'data' },
+  { canonical: 'airflow', variants: ['airflow', 'apache airflow'], family: 'data' },
+  { canonical: 'etl', variants: ['etl', 'elt', 'data pipeline', 'data pipelines'], family: 'data' },
+  { canonical: 'machine learning', variants: ['machine learning', 'ml'], family: 'data' },
+
+  // databases
+  { canonical: 'postgresql', variants: ['postgresql', 'postgres'], family: 'database' },
+  { canonical: 'mysql', variants: ['mysql'], family: 'database' },
+  { canonical: 'mongodb', variants: ['mongodb', 'mongo'], family: 'database' },
+  { canonical: 'sql server', variants: ['sql server', 'mssql', 't-sql', 'tsql'], family: 'database' },
+  { canonical: 'redis', variants: ['redis'], family: 'database' },
+
+  // practices / tools
+  { canonical: 'agile', variants: ['agile', 'scrum', 'kanban', 'sprint'], family: 'practice' },
+  { canonical: 'jira', variants: ['jira', 'atlassian jira'], family: 'tool' },
+  { canonical: 'confluence', variants: ['confluence'], family: 'tool' },
+  { canonical: 'rest api', variants: ['rest api', 'restful api', 'rest apis', 'restful'], family: 'practice' },
+  { canonical: 'graphql', variants: ['graphql'], family: 'practice' },
+  { canonical: 'microservices', variants: ['microservices', 'microservice architecture'], family: 'practice' },
+  { canonical: 'tdd', variants: ['tdd', 'test driven development', 'test-driven development'], family: 'practice' },
+  { canonical: 'code review', variants: ['code review', 'peer review'], family: 'practice' },
+];
+
+/**
+ * Resumes and job descriptions inflect the same word differently: a JD asks for
+ * "API testing", a resume says "automated REST API tests". Treating those as
+ * different skills produces a gap that is not real, and a real gap is the one
+ * thing this system must never get wrong — it is what we show the user as a
+ * reason to hold an application back. So we expand each variant into its
+ * common surface forms.
+ */
+function morphs(variant: string): string[] {
+  const out = new Set<string>([variant]);
+  if (/\btesting\b/.test(variant)) {
+    out.add(variant.replace(/\btesting\b/, 'test'));
+    out.add(variant.replace(/\btesting\b/, 'tests'));
+  }
+  if (/\btest\b/.test(variant)) {
+    out.add(variant.replace(/\btest\b/, 'tests'));
+    out.add(variant.replace(/\btest\b/, 'testing'));
+  }
+  if (/\bapis?\b/.test(variant)) {
+    out.add(variant.replace(/\bapis\b/, 'api'));
+    out.add(variant.replace(/\bapi\b/, 'apis'));
+  }
+  if (/\bpipelines?\b/.test(variant)) {
+    out.add(variant.replace(/\bpipelines\b/, 'pipeline'));
+    out.add(variant.replace(/\bpipeline\b/, 'pipelines'));
+  }
+  return [...out];
+}
+
+/** variant -> canonical, built once. Longest variants first so "selenium webdriver" wins over "selenium". */
+export const VARIANT_INDEX: Array<{ variant: string; canonical: string; family: SkillEntry['family'] }> =
+  Array.from(
+    new Map(
+      SKILLS.flatMap((s) =>
+        s.variants.flatMap(morphs).map((v) => [`${v}::${s.canonical}`, { variant: v, canonical: s.canonical, family: s.family }] as const)
+      )
+    ).values()
+  ).sort((a, b) => b.variant.length - a.variant.length);
+
+export const CANONICAL_INDEX = new Map(SKILLS.map((s) => [s.canonical, s]));

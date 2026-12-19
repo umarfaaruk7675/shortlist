@@ -1,0 +1,120 @@
+/**
+ * Runs the form filler against local fixture forms in a real browser.
+ * `CHROME_PATH=/path/to/chrome npx tsx worker/selftest.ts`
+ */
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { applyOnPage } from './form';
+import type { Applicant } from './answers';
+import nodemailer from 'nodemailer';
+import { digestHtml, digestSubject, sendDigest, type Digest } from './notify';
+
+const applicant: Applicant = {
+  firstName: 'Ada', lastName: 'Lovelace', fullName: 'Ada Lovelace', email: 'ada@example.com', phone: '+91 90000 00000',
+  city: 'Hyderabad', state: 'Telangana', country: 'India', postalCode: '500001', addressLine: '1 Main Road',
+  linkedinUrl: 'https://www.linkedin.com/in/ada', websiteUrl: '', expectedSalary: '',
+  workCountries: [{ country: 'India', authorized: true, needsSponsorship: false }], answers: {}, jobCountry: 'India',
+};
+
+let failed = 0;
+const check = (name: string, ok: boolean) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) failed++; };
+
+async function main() {
+  const base = await readFile(path.join('test', 'fixtures', 'greenhouse-form.html'), 'utf8');
+  const pages: Record<string, string> = {
+    '/clean': base,
+    '/with-question': base.replace('<!--WHY-->', '<div class="field"><label for="why">Why do you want to work here? *</label><textarea id="why" required></textarea></div>'),
+    '/login': '<form><label>Email <input type="email"></label><label>Password <input type="password"></label></form>',
+  };
+  const server = createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(pages[req.url ?? ''] ?? 'not found'); });
+  await new Promise<void>((r) => server.listen(0, r));
+  const port = (server.address() as { port: number }).port;
+  const url = (p: string) => `http://127.0.0.1:${port}${p}`;
+
+  await mkdir('worker-output', { recursive: true });
+  const resumePath = path.resolve('worker-output', 'selftest.pdf');
+  const { resumePdf } = await import('./resume-pdf');
+  await writeFile(resumePath, await resumePdf('ADA LOVELACE\nSKILLS\n- Python, Selenium, CI/CD\nEXPERIENCE\nQA Engineer, Acme 2021 - 2024\n• Built regression suites', 'Ada Lovelace'));
+
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined });
+  try {
+    // 1. dry run fills everything and reports no stops
+    let page = await browser.newPage();
+    const dry = await applyOnPage(page, url('/clean'), applicant, resumePath, { submit: false, provider: 'greenhouse' });
+    const vals = await page.evaluate(() => ({
+      first: (document.getElementById('first_name') as HTMLInputElement).value,
+      last: (document.getElementById('last_name') as HTMLInputElement).value,
+      email: (document.getElementById('email') as HTMLInputElement).value,
+      li: (document.getElementById('li') as HTMLInputElement).value,
+      auth: (document.getElementById('auth') as HTMLSelectElement).selectedOptions[0]?.text,
+      spons: (document.querySelector('input[name=spons]:checked') as HTMLInputElement | null)?.value,
+      gender: (document.getElementById('gender') as HTMLSelectElement).value,
+      vet: (document.getElementById('vet') as HTMLSelectElement).selectedOptions[0]?.text,
+      priv: (document.getElementById('priv') as HTMLInputElement).checked,
+      files: (document.getElementById('resume') as HTMLInputElement).files?.length,
+      hear: (document.getElementById('hear') as HTMLInputElement).value,
+    }));
+    check('dry run has no stops', dry.status === 'dry_run' && dry.stops.length === 0);
+    check('names filled', vals.first === 'Ada' && vals.last === 'Lovelace');
+    check('email and LinkedIn filled', vals.email === 'ada@example.com' && vals.li.includes('linkedin.com'));
+    check('work authorisation answered Yes', vals.auth === 'Yes');
+    check('sponsorship answered No', vals.spons === 'n');
+    check('optional gender left blank', vals.gender === '');
+    check('required veteran question declined', vals.vet === "I don't wish to answer");
+    check('privacy box ticked', vals.priv === true);
+    check('resume uploaded to hidden input', vals.files === 1);
+    check('how-did-you-hear answered', vals.hear === 'Company website');
+    await page.close();
+
+    // 2. live submit succeeds and detects confirmation
+    page = await browser.newPage();
+    const live = await applyOnPage(page, url('/clean'), applicant, resumePath, { submit: true, provider: 'greenhouse' });
+    check('submits and sees confirmation', live.status === 'submitted');
+    await page.close();
+
+    // 3. a required open question stops before submitting
+    page = await browser.newPage();
+    const held = await applyOnPage(page, url('/with-question'), applicant, resumePath, { submit: true, provider: 'greenhouse' });
+    check('unanswerable required question holds the application', held.status === 'needs_human' && /Why do you want/.test(held.status === 'needs_human' ? held.reason : ''));
+    const stillThere = await page.locator('#application-form').count();
+    check('held form was not submitted', stillThere === 1);
+    await page.close();
+
+    // 4. login walls hand back to the user
+    page = await browser.newPage();
+    const login = await applyOnPage(page, url('/login'), applicant, resumePath, { submit: true, provider: 'lever' });
+    check('login wall needs the user', login.status === 'needs_human');
+    await page.close();
+
+    // 5. unsupported hosts are never attempted
+    page = await browser.newPage();
+    const other = await applyOnPage(page, 'https://example.myworkdayjobs.com/job/1', applicant, resumePath, { submit: true });
+    check('unsupported ATS is handed back', other.status === 'needs_human');
+    await page.close();
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  // 6. summary email renders and sends (to an in-memory transport)
+  const digest: Digest = {
+    to: 'ada@example.com', name: 'Ada Lovelace',
+    items: [
+      { status: 'submitted', title: 'Senior QA Automation Engineer', company: 'Linear', location: 'Remote', url: 'https://jobs.ashbyhq.com/linear/1', score: 91, resumeNote: 'reworded by groq' },
+      { status: 'submitted', title: 'SDET, Platform', company: 'Stripe', location: 'Bengaluru, India', url: 'https://boards.greenhouse.io/stripe/jobs/1', score: 86, resumeNote: 'sent as written' },
+      { status: 'needs_human', title: 'Test Automation Lead', company: 'Razorpay', location: 'Bengaluru', url: 'https://jobs.lever.co/razorpay/1', score: 82, reason: 'No honest answer on file for "Notice period in days"' },
+    ],
+  };
+  const html = digestHtml(digest, 'https://shortlist.example.com');
+  await writeFile(path.join('worker-output', 'email-preview.html'), html);
+  check('email subject counts both groups', digestSubject(digest) === 'Shortlist applied to 2 jobs for you, 1 needs you');
+  check('email lists every job and the hold reason', ['Linear', 'Stripe', 'Razorpay', 'Notice period'].every((w) => html.includes(w)));
+  check('email escapes job text', !digestHtml({ ...digest, items: [{ ...digest.items[0]!, title: '<script>x</script>' }] }, '').includes('<script>x'));
+  const sent = await sendDigest(nodemailer.createTransport({ jsonTransport: true }), digest, 'https://shortlist.example.com');
+  check('email is handed to the mail transport', sent === true);
+
+  if (failed) { console.error(`${failed} worker check(s) failed`); process.exit(1); }
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
