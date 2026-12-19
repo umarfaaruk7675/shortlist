@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Menu, X } from 'lucide-react';
-import { Logo } from '@/components/Brand';
+import { Logo, Wordmark } from '@/components/Brand';
 import { EASE } from '@/components/motion';
 
 const LINKS = [
@@ -51,9 +51,9 @@ export function SiteNav() {
       transition={{ duration: 0.7, ease: EASE }}
     >
       <nav className={`nav-pill${lifted || open ? ' lifted' : ''}`} aria-label="Main">
-        <Link className="brandlink" href="/" aria-label="Shortlist home">
+        <Link className="brandlink" href="/" aria-label="Shortliz home">
           <Logo size={22} />
-          <span>Shortlist</span>
+          <Wordmark />
         </Link>
 
         <div className="nav-links" onMouseLeave={() => setHover(null)}>

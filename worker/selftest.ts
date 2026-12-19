@@ -106,12 +106,12 @@ async function main() {
       { status: 'needs_human', title: 'Test Automation Lead', company: 'Razorpay', location: 'Bengaluru', url: 'https://jobs.lever.co/razorpay/1', score: 82, reason: 'No honest answer on file for "Notice period in days"' },
     ],
   };
-  const html = digestHtml(digest, 'https://shortlist.example.com');
+  const html = digestHtml(digest, 'https://shortlizai.example.com');
   await writeFile(path.join('worker-output', 'email-preview.html'), html);
-  check('email subject counts both groups', digestSubject(digest) === 'Shortlist applied to 2 jobs for you, 1 needs you');
+  check('email subject counts both groups', digestSubject(digest) === 'Shortliz applied to 2 jobs for you, 1 needs you');
   check('email lists every job and the hold reason', ['Linear', 'Stripe', 'Razorpay', 'Notice period'].every((w) => html.includes(w)));
   check('email escapes job text', !digestHtml({ ...digest, items: [{ ...digest.items[0]!, title: '<script>x</script>' }] }, '').includes('<script>x'));
-  const sent = await sendDigest(nodemailer.createTransport({ jsonTransport: true }), digest, 'https://shortlist.example.com');
+  const sent = await sendDigest(nodemailer.createTransport({ jsonTransport: true }), digest, 'https://shortlizai.example.com');
   check('email is handed to the mail transport', sent === true);
 
   if (failed) { console.error(`${failed} worker check(s) failed`); process.exit(1); }

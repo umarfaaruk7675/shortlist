@@ -72,7 +72,7 @@ export function ResumePanel({ initial, skills }: { initial: string; skills: stri
 
       {skills.length > 0 && (
         <div className="field">
-          <span className="label">Recognised skills <span className="opt">the only ones Shortlist may claim for you</span></span>
+          <span className="label">Recognised skills <span className="opt">the only ones Shortliz may claim for you</span></span>
           <div className="chips">
             {skills.map((s) => <span className="kw kw-y" key={s}>{s}</span>)}
           </div>

@@ -5,10 +5,13 @@ import { MotionProvider } from '@/components/motion';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Shortlist | apply to the jobs that actually fit',
+  title: 'Shortliz | apply to the jobs that actually fit',
   description:
-    'Shortlist reads each job description, scores it against your real experience, and rewrites your resume so an ATS can read it, without ever inventing a skill.',
+    'Shortliz reads each job description, scores it against your real experience, and rewrites your resume so an ATS can read it, without ever inventing a skill.',
   robots: { index: true, follow: true },
+  metadataBase: new URL('https://shortlizai.com'),
+  applicationName: 'Shortliz',
+  openGraph: { siteName: 'Shortliz', type: 'website' },
   icons: { icon: '/icon.svg' },
 };
 

@@ -48,7 +48,7 @@ export function HeroShot() {
 
       <motion.div className="shot" style={{ rotateX, scale, y }}>
         <div className="shot-bar" aria-hidden="true">
-          <i /><i /><i /><span>shortlist.app/dashboard</span>
+          <i /><i /><i /><span>shortlizai.com/dashboard</span>
         </div>
         <div className="shot-body">
           <aside className="shot-side" aria-hidden="true">

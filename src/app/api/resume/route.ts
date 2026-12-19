@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       skillsDetected: inventory.size,
-      message: `Saved. ${inventory.size} skills recognised in your resume — these are the only ones Shortlist may claim for you.`,
+      message: `Saved. ${inventory.size} skills recognised in your resume — these are the only ones Shortliz may claim for you.`,
     });
   }
 
@@ -101,6 +101,6 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     skillsDetected: inventory.size,
-    message: `Saved. ${inventory.size} skills recognised in your resume — these are the only ones Shortlist may claim for you.`,
+    message: `Saved. ${inventory.size} skills recognised in your resume — these are the only ones Shortliz may claim for you.`,
   });
 }

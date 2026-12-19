@@ -1,5 +1,5 @@
 /**
- * Shortlist apply worker.
+ * Shortliz apply worker.
  *
  * Drains the applications queue: for each queued application it builds the
  * applicant's answers, renders their resume (tailored when allowed and when

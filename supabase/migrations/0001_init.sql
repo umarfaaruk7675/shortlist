@@ -1,4 +1,4 @@
--- Shortlist — initial schema
+-- Shortliz — initial schema
 -- Multi-tenant job discovery + auto-apply.
 --
 -- Design notes:

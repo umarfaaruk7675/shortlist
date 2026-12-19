@@ -31,9 +31,9 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export function digestSubject(d: Digest): string {
   const sent = d.items.filter((i) => i.status === 'submitted').length;
   const held = d.items.filter((i) => i.status === 'needs_human').length;
-  if (sent && held) return `Shortlist applied to ${sent} job${sent > 1 ? 's' : ''} for you, ${held} need${held > 1 ? '' : 's'} you`;
-  if (sent) return `Shortlist applied to ${sent} job${sent > 1 ? 's' : ''} for you`;
-  return `${held} application${held > 1 ? 's' : ''} need${held > 1 ? '' : 's'} you on Shortlist`;
+  if (sent && held) return `Shortliz applied to ${sent} job${sent > 1 ? 's' : ''} for you, ${held} need${held > 1 ? '' : 's'} you`;
+  if (sent) return `Shortliz applied to ${sent} job${sent > 1 ? 's' : ''} for you`;
+  return `${held} application${held > 1 ? 's' : ''} need${held > 1 ? '' : 's'} you on Shortliz`;
 }
 
 function row(i: DigestItem) {
@@ -67,12 +67,12 @@ export function digestHtml(d: Digest, appUrl: string): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f7f8;padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e9e9ec;border-radius:16px;padding:28px">
   <tr><td>
-    <div style="font-size:16px;font-weight:700;color:#0b0b10;letter-spacing:-.02em">Shortlist</div>
+    <div style="font-size:16px;font-weight:700;color:#0b0b10;letter-spacing:-.02em">Shortliz</div>
     <h1 style="font-size:22px;line-height:1.25;color:#0b0b10;margin:18px 0 6px;letter-spacing:-.03em">Hi ${first}, here is what happened.</h1>
     <p style="font-size:14px;color:#52525b;margin:0 0 6px">${sent.length} sent · ${held.length} waiting for you · ${esc(when)} IST</p>
   </td></tr>
   ${sent.length ? `<tr><td style="padding-top:18px"><div style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#059669">Applied for you</div></td></tr>${sent.map((i) => row(i)).join('')}` : ''}
-  ${held.length ? `<tr><td style="padding-top:22px"><div style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#c2410c">Needs you</div><div style="font-size:13px;color:#71717a;margin-top:4px">Shortlist stopped instead of guessing. Open each one and finish it yourself.</div></td></tr>${held.map((i) => row(i)).join('')}` : ''}
+  ${held.length ? `<tr><td style="padding-top:22px"><div style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#c2410c">Needs you</div><div style="font-size:13px;color:#71717a;margin-top:4px">Shortliz stopped instead of guessing. Open each one and finish it yourself.</div></td></tr>${held.map((i) => row(i)).join('')}` : ''}
   <tr><td style="padding-top:22px;border-top:1px solid #f2f2f4">
     ${tracker ? `<a href="${esc(tracker)}" style="display:inline-block;background:#0b0b10;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:999px">Open your tracker</a>` : ''}
     <p style="font-size:12px;color:#a1a1aa;line-height:1.6;margin:18px 0 0">Only experience from your own resume was used. Demographic questions were left for you.
@@ -132,9 +132,9 @@ export function mailer(): Transporter | null {
 
 function sender(): string {
   const p = provider();
-  if (p === 'resend') return process.env.EMAIL_FROM || 'Shortlist <onboarding@resend.dev>';
+  if (p === 'resend') return process.env.EMAIL_FROM || 'Shortliz <onboarding@resend.dev>';
   // Gmail rewrites any other From address to the account itself.
-  return `Shortlist <${process.env.SMTP_USER}>`;
+  return `Shortliz <${process.env.SMTP_USER}>`;
 }
 
 export async function sendDigest(t: Transporter, d: Digest, appUrl: string): Promise<boolean> {

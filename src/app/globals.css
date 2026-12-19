@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Shortlist design system
+   Shortliz design system
    One stylesheet, no framework. Motion lives in components (motion/react);
    this file only sets the resting state of every element.
    ========================================================================== */
@@ -232,6 +232,8 @@ textarea.input { height: auto; padding: 12px 14px; line-height: 1.55; resize: ve
 }
 .nav-pill.lifted { background: rgba(255, 255, 255, .78); border-color: rgba(233, 233, 236, .9); box-shadow: var(--shadow); backdrop-filter: saturate(1.6) blur(16px); }
 .brandlink { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; font-weight: 660; letter-spacing: -.025em; font-size: 16.5px; color: var(--ink); }
+.wordmark { white-space: nowrap; }
+.wordmark-ai { margin-left: 1px; background: linear-gradient(120deg, var(--accent), var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .nav-links { display: flex; gap: 4px; }
 .nav-links a { position: relative; padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 520; color: var(--soft); text-decoration: none; }
 .nav-links a:hover { color: var(--ink); }

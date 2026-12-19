@@ -5,7 +5,7 @@
 # backup.
 #
 # Needs two repository secrets (Settings > Secrets and variables > Actions):
-#   APP_URL      your live site, e.g. https://shortlist.vercel.app (no trailing slash)
+#   APP_URL      your live site, e.g. https://shortlizai.com (no trailing slash)
 #   CRON_SECRET  the same value as CRON_SECRET in Vercel
 
 name: Refresh jobs

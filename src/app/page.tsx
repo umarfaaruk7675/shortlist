@@ -5,7 +5,7 @@ import { HeroShot } from '@/components/HeroShot';
 import { HowItWorks } from '@/components/HowItWorks';
 import { Pricing } from '@/components/Pricing';
 import { Faq } from '@/components/Faq';
-import { Logo } from '@/components/Brand';
+import { Logo, Wordmark } from '@/components/Brand';
 import { SiteNav } from '@/components/SiteNav';
 import { CountUp, FadeIn, Rise, Stagger, StaggerItem } from '@/components/motion';
 import { getPublicStats } from '@/lib/stats';
@@ -75,7 +75,7 @@ export default async function Landing() {
           </Rise>
           <Rise delay={0.16}>
             <p className="lede">
-              Shortlist reads {stats && stats.boards > 0 ? stats.boards.toLocaleString('en-US') : 'over a thousand'} company
+              Shortliz reads {stats && stats.boards > 0 ? stats.boards.toLocaleString('en-US') : 'over a thousand'} company
               career pages every day, scores each new role against your real experience, and shows you its reasoning.
             </p>
           </Rise>
@@ -172,7 +172,7 @@ export default async function Landing() {
       <FadeIn>
         <section className="closer">
           <h2 className="h2">Your next role is already posted.</h2>
-          <p>Upload your resume once and let Shortlist find the roles that actually fit.</p>
+          <p>Upload your resume once and let Shortliz find the roles that actually fit.</p>
           <Link className="btn btn-ghost btn-lg" href="/login?mode=signup">Get started free <ArrowRight className="arrow" /></Link>
         </section>
       </FadeIn>
@@ -181,7 +181,7 @@ export default async function Landing() {
         <div className="container">
           <div className="foot-grid">
             <div className="foot-brand">
-              <Link className="brandlink" href="/"><Logo size={22} /><span>Shortlist</span></Link>
+              <Link className="brandlink" href="/"><Logo size={22} /><Wordmark /></Link>
               <p>An honest agent for job applications. It reads the posting, scores it against what you have actually done, and tells you when it cannot help.</p>
             </div>
             <div className="foot-col">
@@ -203,8 +203,8 @@ export default async function Landing() {
             </div>
           </div>
           <div className="foot-note">
-            <span>© {new Date().getFullYear()} Shortlist</span>
-            <span>Not affiliated with Greenhouse, Lever or Ashby. Shortlist does not promise interviews or offers.</span>
+            <span>© {new Date().getFullYear()} Shortliz</span>
+            <span>Not affiliated with Greenhouse, Lever or Ashby. Shortliz does not promise interviews or offers.</span>
           </div>
         </div>
       </footer>

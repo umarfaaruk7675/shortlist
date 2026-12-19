@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, CircleCheck, Eye, EyeOff, MailCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { Logo } from '@/components/Brand';
+import { Logo, Wordmark } from '@/components/Brand';
 import { EASE, Rise } from '@/components/motion';
 
 type Mode = 'signin' | 'signup' | 'magic';
@@ -233,7 +233,7 @@ function LoginForm() {
       </div>
 
       <p className="auth-fine">
-        By continuing you agree that, when you turn on Auto apply, Shortlist may submit applications
+        By continuing you agree that, when you turn on Auto apply, Shortliz may submit applications
         on your behalf, including accepting employers&apos; standard privacy notices, using only
         experience already present in the resume you give it.
       </p>
@@ -245,7 +245,7 @@ export default function Login() {
   return (
     <div className="auth">
       <aside className="auth-art">
-        <Link href="/" className="brandlink"><Logo size={22} /><span>Shortlist</span></Link>
+        <Link href="/" className="brandlink"><Logo size={22} /><Wordmark /></Link>
         <div className="auth-copy">
           <Rise><div className="kicker">Built by someone who needed it</div></Rise>
           <Rise delay={0.08}><h2>Be first to every job that <em>actually</em> fits you.</h2></Rise>
