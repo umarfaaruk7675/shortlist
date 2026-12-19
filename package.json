@@ -6,9 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx test/keywords.test.ts && tsx test/tailor.test.ts && tsx test/geo.test.ts && tsx test/resume.test.ts",
+    "test": "tsx test/keywords.test.ts && tsx test/tailor.test.ts && tsx test/geo.test.ts && tsx test/resume.test.ts && tsx test/audit.test.ts",
     "worker": "tsx worker/apply.ts",
     "test:worker": "tsx worker/selftest.ts"
   },
@@ -32,6 +32,8 @@
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
     "playwright": "^1.66.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"

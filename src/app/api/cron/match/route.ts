@@ -24,9 +24,17 @@ export async function GET(request: NextRequest) {
   const supabase = createAdminClient();
   const started = Date.now();
 
-  const { data: users, error: userErr } = await supabase.from('user_preferences').select(PREF_COLUMNS).returns<PrefRow[]>();
-  if (userErr) return NextResponse.json({ error: userErr.message }, { status: 500 });
-  if (!users?.length) return NextResponse.json({ ok: true, users: 0, matches: 0, ms: Date.now() - started });
+  // Paged by user_id: PostgREST caps one response, and an unpaged read would
+  // silently skip every user past the cap, every day.
+  const users: PrefRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error: userErr } = await supabase
+      .from('user_preferences').select(PREF_COLUMNS).order('user_id').range(from, from + 999).returns<PrefRow[]>();
+    if (userErr) return NextResponse.json({ error: userErr.message }, { status: 500 });
+    users.push(...(page ?? []));
+    if (!page || page.length < 1000) break;
+  }
+  if (!users.length) return NextResponse.json({ ok: true, users: 0, matches: 0, ms: Date.now() - started });
 
   // One job pull shared by every user, rather than a query per user.
   //

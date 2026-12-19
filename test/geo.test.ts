@@ -3,6 +3,7 @@ import { countriesIn, jobFitsCountries, countryFilter } from '../src/lib/geo';
 let failed = 0;
 function check(name: string, ok: boolean) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`);
+  if (!ok) process.exitCode = 1;
   if (!ok) failed++;
 }
 

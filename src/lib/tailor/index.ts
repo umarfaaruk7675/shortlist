@@ -133,6 +133,82 @@ export function validateFactsPreserved(
   return { ok: missing.length === 0, missing };
 }
 
+const MONTH_YEAR = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(19|20)\d{2}\b/gi;
+
+/** Verbs a rewrite may put at the start of a bullet without the original using them. */
+const REWORD_VERBS = new Set([
+  'built', 'created', 'designed', 'developed', 'delivered', 'drove', 'implemented', 'improved', 'led',
+  'managed', 'owned', 'reduced', 'increased', 'automated', 'wrote', 'tested', 'maintained', 'migrated',
+  'optimized', 'optimised', 'launched', 'shipped', 'collaborated', 'worked', 'supported', 'analyzed',
+  'analysed', 'established', 'introduced', 'streamlined', 'resolved', 'mentored', 'coordinated',
+  'contributed', 'partnered', 'performed', 'conducted', 'executed', 'validated', 'verified', 'documented',
+  'prepared', 'trained', 'used', 'applied', 'handled', 'ran', 'set', 'helped', 'achieved', 'cut', 'raised',
+  'the', 'a', 'an', 'and', 'with', 'for', 'to', 'in', 'on', 'of', 'by', 'as', 'at', 'from', 'across',
+  'experienced', 'skilled', 'proficient', 'responsible', 'results', 'summary', 'experience', 'projects',
+  'education', 'skills', 'certifications', 'achievements', 'languages', 'profile', 'objective',
+]);
+
+const clean = (raw: string) => raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, '');
+
+/** Every word of a text, lowercased, as whole tokens ("100" is not "10"). */
+function allTokens(text: string): Set<string> {
+  return new Set(text.split(/\s+/).map((w) => clean(w).toLowerCase()).filter(Boolean));
+}
+
+/** Names, tools, numbers: tokens a rewrite may move but must never introduce. */
+function factTokens(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split('\n')) {
+    const words = line.split(/\s+/).filter(Boolean);
+    words.forEach((raw, i) => {
+      const w = clean(raw);
+      if (!w) return;
+      const sentenceStart = i === 0 || /[.!?:;•\-–]$/.test(words[i - 1]!);
+      const special = /\d|[+#/]|[a-z][A-Z]|^[A-Z]{2,}$/.test(w);
+      const capital = /^\p{Lu}/u.test(w);
+      // At the start of a bullet only a known rewording verb is exempt;
+      // "- Ansible ..." or "- Zorblax ..." still counts as a new term.
+      if (special || (capital && !(sentenceStart && REWORD_VERBS.has(w.toLowerCase())))) out.push(w.toLowerCase());
+    });
+  }
+  return out;
+}
+
+/** The facts on a dated line: its capitalised words, years and month-years. */
+function lineFacts(line: string): string[] {
+  const words = line.split(/\s+/).map(clean).filter(Boolean);
+  return words.filter((w) => /^\p{Lu}/u.test(w) || /^(19|20)\d{2}$/.test(w)).map((w) => w.toLowerCase());
+}
+
+/**
+ * The stricter guarantee the skill taxonomy alone cannot give: a rewrite may
+ * not introduce any name, tool, number or capitalised term the original lacks
+ * (whole tokens, so "10" is not found inside "100"), and every dated line
+ * (employer, title, dates) must survive intact on a single line, so dates
+ * cannot move between employers. Reordering whole lines is fine.
+ */
+export function validateNoNewTerms(
+  originalResume: string,
+  generatedResume: string
+): { ok: boolean; problems: string[] } {
+  const before = allTokens(originalResume);
+  const added = [...new Set(factTokens(generatedResume))].filter((t) => !before.has(t));
+
+  const dates = (t: string) => new Set((t.match(MONTH_YEAR) ?? []).map((d) => d.toLowerCase().replace(/\s+/g, ' ')));
+  const genDates = dates(generatedResume);
+  const lostDates = [...dates(originalResume)].filter((d) => !genDates.has(d));
+
+  const genLines = generatedResume.split('\n').map(allTokens);
+  const brokenLines: string[] = [];
+  for (const line of originalResume.split('\n')) {
+    if (!/\b(19|20)\d{2}\b/.test(line)) continue;
+    const facts = lineFacts(line);
+    if (!genLines.some((g) => facts.every((f) => g.has(f)))) brokenLines.push(line.trim().slice(0, 60));
+  }
+  const problems = [...added.map((t) => `added ${t}`), ...lostDates.map((d) => `changed ${d}`), ...brokenLines.map((l) => `altered "${l}"`)];
+  return { ok: problems.length === 0, problems };
+}
+
 /** Gaps shown to the user — the reason an application gets held rather than sent. */
 export function describeGaps(coverage: Coverage, jd: JdAnalysis): string[] {
   const gaps: string[] = [];

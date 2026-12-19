@@ -70,7 +70,7 @@ function main() {
 
   // assertions
   const must = new Set(jd.mustHave.map((k) => k.canonical));
-  const assert = (cond: boolean, msg: string) => console.log(cond ? `PASS  ${msg}` : `FAIL  ${msg}`);
+  const assert = (cond: boolean, msg: string) => { console.log(cond ? `PASS  ${msg}` : `FAIL  ${msg}`); if (!cond) process.exitCode = 1; };
 
   console.log('\n--- ASSERTIONS ---');
   assert(must.has('selenium'), 'Selenium picked up as must-have');

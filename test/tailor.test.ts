@@ -34,7 +34,7 @@ QA Intern | HextGen AI MedTech | Jan 2025 - Present
 `;
 
 const inv = inventoryResume(RESUME);
-const assert = (c: boolean, m: string) => console.log(c ? `PASS  ${m}` : `FAIL  ${m}`);
+const assert = (c: boolean, m: string) => { console.log(c ? `PASS  ${m}` : `FAIL  ${m}`); if (!c) process.exitCode = 1; };
 
 // Note: an earlier draft of this fixture said "using a page object model".
 // The source resume never mentions it, and the validator correctly rejected it

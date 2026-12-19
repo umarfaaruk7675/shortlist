@@ -49,7 +49,7 @@ export const PROVIDERS: Record<Exclude<ProviderName, 'none'>, ProviderConfig> = 
     envKey: 'CLOUDFLARE_API_TOKEN',
     defaultModel: '@cf/meta/llama-3.1-8b-instruct',
     dialect: 'openai',
-    note: 'Free daily allowance. Replace ACCOUNT_ID in the base URL.',
+    note: 'Free daily allowance. Needs CLOUDFLARE_ACCOUNT_ID as well as the token.',
   },
   anthropic: {
     baseUrl: 'https://api.anthropic.com/v1',
@@ -93,6 +93,7 @@ export function resolveProvider(): ProviderName {
     'groq', 'gemini', 'openrouter', 'cloudflare', 'anthropic',
   ];
   for (const name of order) {
+    if (name === 'cloudflare' && !process.env.CLOUDFLARE_ACCOUNT_ID) continue;
     if (process.env[PROVIDERS[name].envKey]) return name;
   }
   return 'none';
@@ -105,7 +106,8 @@ export function isConfigured(): boolean {
 async function callOpenAiCompatible(
   cfg: ProviderConfig, model: string, prompt: string, maxTokens: number, signal: AbortSignal
 ): Promise<string> {
-  const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+  const base = cfg.baseUrl.replace('ACCOUNT_ID', encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID ?? ''));
+  const res = await fetch(`${base}/chat/completions`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',

@@ -121,7 +121,7 @@ export default async function Landing() {
             <p className="lede">From thousands of postings to the handful worth your time, with every decision shown.</p>
           </FadeIn>
           <FadeIn delay={0.1}>
-            <HowItWorks boards={stats?.boards || 1392} jobs={stats?.jobs || 64000} />
+            <HowItWorks boards={stats?.boards ?? 1392} jobs={stats?.jobs ?? 64000} />
           </FadeIn>
         </div>
       </section>

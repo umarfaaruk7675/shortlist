@@ -1,7 +1,7 @@
 import { greenhouse, lever, ashby, listJobsSafe } from '../src/lib/ats/connectors';
 import { analyzeJd, inventoryResume, computeCoverage } from '../src/lib/match/keywords';
 
-const ok = (c: boolean, m: string) => console.log(c ? `PASS  ${m}` : `FAIL  ${m}`);
+const ok = (c: boolean, m: string) => { console.log(c ? `PASS  ${m}` : `FAIL  ${m}`); if (!c) process.exitCode = 1; };
 
 async function main() {
   // --- Greenhouse ---

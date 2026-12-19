@@ -64,9 +64,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       .from('matches')
       .select('id, score, status, saved, breakdown, jobs(title, location, is_remote, apply_url, posted_at, companies(name))')
       .eq('user_id', user!.id)
-      .neq('status', 'dismissed')
+      // Applied ones live in the tracker below; the feed is for deciding.
+      .not('status', 'in', '(dismissed,applied)')
       .order('score', { ascending: false })
-      .limit(60)
+      .limit(200)
       .returns<MatchRow[]>(),
     supabase.from('user_preferences').select('*').eq('user_id', user!.id).maybeSingle(),
     supabase
@@ -84,6 +85,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const wanted: string[] = prefs?.regions ?? [];
   const rows = (matches ?? [])
     .filter((m) => m.jobs && jobFitsCountries(m.jobs.location, m.jobs.is_remote, wanted))
+    .filter((m) => !prefs?.remote_only || m.jobs!.is_remote)
     .slice(0, 9);
   const threshold = prefs?.min_match_score ?? 80;
   const allApps = apps ?? [];

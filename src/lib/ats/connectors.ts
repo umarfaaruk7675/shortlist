@@ -9,7 +9,7 @@
  * adding a provider is one file and one entry in the registry.
  */
 
-import type { AtsProvider, FormField, JobDetail, NormalizedJob } from './types';
+import type { AtsProvider, JobDetail, NormalizedJob } from './types';
 import { finalize, mapGreenhouseQuestions } from './normalize';
 import { toPlainText } from '../match/keywords';
 
@@ -68,13 +68,22 @@ interface GhJob {
   metadata?: unknown; questions?: unknown;
 }
 
+/**
+ * The job array from a board response. A missing or malformed "jobs" field is
+ * a failed fetch, not an empty board: an empty board closes every posting.
+ */
+function listOf<T>(data: { jobs?: T[] } | null | undefined, provider: string, slug: string): T[] {
+  if (!data || !Array.isArray(data.jobs)) throw new AtsError(`${provider} ${slug}: response has no job list`, undefined, true);
+  return data.jobs;
+}
+
 export const greenhouse: Connector = {
   provider: 'greenhouse',
   async listJobs(slug) {
     const data = await getJson<{ jobs?: GhJob[] }>(
       `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(slug)}/jobs?content=true`
     );
-    return (data.jobs ?? []).map((j) =>
+    return listOf(data, 'greenhouse', slug).map((j) =>
       finalize({
         provider: 'greenhouse',
         atsJobId: String(j.id),
@@ -133,7 +142,9 @@ export const lever: Connector = {
     const data = await getJson<LvJob[]>(
       `https://api.lever.co/v0/postings/${encodeURIComponent(slug)}?mode=json`
     );
-    return (Array.isArray(data) ? data : []).map((j) => {
+    // A non-array body is not "no jobs": it must not close every posting.
+    if (!Array.isArray(data)) throw new AtsError(`lever ${slug}: response is not a job list`, undefined, true);
+    return data.map((j) => {
       // Lever splits requirements into `lists`; losing them would drop exactly
       // the section the match engine weighs most heavily.
       const listText = (j.lists ?? [])
@@ -167,7 +178,7 @@ export const lever: Connector = {
 interface AsJob {
   id: string; title: string; jobUrl?: string; applyUrl?: string; publishedAt?: string;
   location?: string; department?: string; team?: string; employmentType?: string;
-  isRemote?: boolean; descriptionHtml?: string; descriptionPlain?: string;
+  isRemote?: boolean; isListed?: boolean; workplaceType?: string; descriptionHtml?: string; descriptionPlain?: string;
   compensation?: { compensationTierSummary?: string };
   compensationTiers?: Array<{ minValue?: number; maxValue?: number; currency?: string }>;
 }
@@ -178,7 +189,8 @@ export const ashby: Connector = {
     const data = await getJson<{ jobs?: AsJob[] }>(
       `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}?includeCompensation=true`
     );
-    return (data.jobs ?? []).map((j) => {
+    // Unlisted postings are meant to be reachable only by direct link.
+    return listOf(data, 'ashby', slug).filter((j) => j.isListed !== false).map((j) => {
       const tier = j.compensationTiers?.[0];
       return finalize({
         provider: 'ashby',
@@ -189,7 +201,8 @@ export const ashby: Connector = {
         descriptionHtml: j.descriptionHtml ?? null,
         descriptionText: j.descriptionPlain ?? null,
         location: j.location ?? null,
-        workplaceType: j.isRemote ? 'Remote' : null,
+        // Ashby sets isRemote for hybrid roles too; workplaceType tells them apart.
+        workplaceType: j.workplaceType ?? (j.isRemote ? 'Remote' : null),
         department: j.department ?? j.team ?? null,
         employmentType: j.employmentType ?? null,
         salaryMin: tier?.minValue ?? null,

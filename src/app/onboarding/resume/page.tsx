@@ -2,12 +2,13 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { Brand } from '@/components/Brand';
+import { safeNext } from '@/lib/safe-next';
 import { ResumeBuilder } from '@/components/ResumeBuilder';
 import { emptyResume, resumeDataSchema, type ResumeData } from '@/lib/resume/schema';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ResumeBuilderPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+export default async function ResumeBuilderPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const { next } = await searchParams;
   const supabase = await createClient();
   const user = await getUser();
@@ -31,7 +32,7 @@ export default async function ResumeBuilderPage({ searchParams }: { searchParams
         website: profile?.website_url ?? '',
       });
 
-  const back = next && next.startsWith('/') && !next.startsWith('//') ? next : '/onboarding';
+  const back = safeNext(next, '/onboarding');
 
   return (
     <div className="app">

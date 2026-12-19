@@ -14,12 +14,24 @@ import { compact, dateRange, type ResumeData } from './schema';
 /** The standard fonts cover WinAnsi only; swap out what they cannot draw. */
 export function winAnsi(s: string): string {
   return s
+    .normalize('NFC')
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/[\u2013\u2014]/g, '-')
     .replace(/[\u25AA\u25E6\u2023\u2043]/g, '-')
     .replace(/\u20B9/g, 'INR ')
-    .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF\u2022\u20AC]/g, '');
+    .replace(/\u2026/g, '...')
+    // Tabs and line breaks cannot be measured by the standard fonts; wrapped
+    // text splits on whitespace anyway, and single-line fields want a space.
+    .replace(/[\t\n\r\v\f]+/g, ' ')
+    .replace(/[^\x20-\x7E\xA0-\xFF\u2022\u20AC]/g, '');
+}
+
+/** Letters the standard fonts cannot draw, which winAnsi would silently drop. */
+export function unsupportedLetters(s: string): string[] {
+  // Compose first ("Jose" + U+0301 becomes "José"); a mark that still stands
+  // alone afterwards would be dropped too.
+  return [...new Set([...s.normalize('NFC')].filter((ch) => /[\p{L}\p{M}]/u.test(ch) && ch.codePointAt(0)! > 0xff))];
 }
 
 const INK = rgb(0.07, 0.07, 0.09);

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, CircleCheck, Eye, EyeOff, MailCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { safeNext as toSafePath } from '@/lib/safe-next';
 import { Logo, Wordmark } from '@/components/Brand';
 import { EASE, Rise } from '@/components/motion';
 
@@ -15,6 +16,7 @@ type Mode = 'signin' | 'signup' | 'magic';
 const LINK_ERRORS: Record<string, string> = {
   missing_code: 'That sign-in link was incomplete. Request a new one below.',
   invalid_link: 'That sign-in link has expired or was already used. Request a new one below.',
+  signout_failed: 'We could not sign you out just now. Try again, or clear this site\'s cookies.',
 };
 
 function GoogleMark() {
@@ -39,12 +41,15 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
-  const [error, setError] = useState(LINK_ERRORS[params.get('error') ?? ''] ?? '');
+  const [error, setError] = useState(() => {
+    const code = params.get('error') ?? '';
+    return Object.hasOwn(LINK_ERRORS, code) ? LINK_ERRORS[code as keyof typeof LINK_ERRORS] : '';
+  });
   const [sent, setSent] = useState(false);
   const [showPw, setShowPw] = useState(false);
 
   /** Only same-site paths, so a crafted ?next= cannot bounce a fresh session offsite. */
-  const safeNext = next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard';
+  const safeNext = toSafePath(next);
 
   function switchTo(m: Mode) {
     setMode(m);

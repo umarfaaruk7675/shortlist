@@ -31,11 +31,13 @@ import { splitName, type Applicant } from './answers';
 import { resumePdf } from './resume-pdf';
 import { mailer, sendDigest, type Digest } from './notify';
 import { analyzeJd, computeCoverage, estimateYears, inventoryResume } from '../src/lib/match/keywords';
-import { buildTailorPrompt, validateFactsPreserved, validateNoFabrication } from '../src/lib/tailor';
+import { buildTailorPrompt, validateFactsPreserved, validateNoFabrication, validateNoNewTerms } from '../src/lib/tailor';
 import { completeOrNull } from '../src/lib/llm';
 import { countriesIn } from '../src/lib/geo';
-import { renderResumePdf } from '../src/lib/resume/pdf';
+import { renderResumePdf, unsupportedLetters } from '../src/lib/resume/pdf';
 import { resumeDataSchema } from '../src/lib/resume/schema';
+
+import { publicDetail, redact } from './redact';
 
 const LIVE = process.env.APPLY_LIVE === '1';
 const WORKER_ID = process.env.WORKER_ID || `worker-${process.pid}`;
@@ -81,17 +83,19 @@ interface WorkAuth {
 }
 
 async function load(supabase: SupabaseClient, app: AppRow) {
-  const [{ data: job }, { data: profile }, { data: resume }, { data: prefs }, { data: auth }] = await Promise.all([
+  const [{ data: job, error: jobErr }, { data: profile, error: profErr }, { data: resume, error: resErr }, { data: prefs }, { data: auth }] = await Promise.all([
     supabase.from('jobs').select('title, apply_url, location, country, description_text, closed_at, companies(name)').eq('id', app.job_id).maybeSingle(),
     supabase.from('profiles').select('*').eq('id', app.user_id).maybeSingle(),
     supabase.from('resumes').select('id, parsed_text, label, parsed').eq('user_id', app.user_id).eq('is_default', true).maybeSingle(),
-    supabase.from('user_preferences').select('tailor').eq('user_id', app.user_id).maybeSingle(),
+    supabase.from('user_preferences').select('tailor, auto_apply, excluded_companies').eq('user_id', app.user_id).maybeSingle(),
     supabase.auth.admin.getUserById(app.user_id),
   ]);
   const { data: match } = app.match_id
     ? await supabase.from('matches').select('score').eq('id', app.match_id).maybeSingle()
     : { data: null };
-  return { job, profile, resume, prefs, score: (match?.score as number | undefined) ?? null, email: auth?.user?.email ?? profile?.email ?? '' };
+  // A failed read is an outage, not a closed job or a missing resume.
+  const readError = jobErr ?? profErr ?? resErr ?? null;
+  return { readError, job, profile, resume, prefs, score: (match?.score as number | undefined) ?? null, email: auth?.user?.email ?? profile?.email ?? '' };
 }
 
 /** Reword the resume for this job, or return the original if anything is off. */
@@ -104,8 +108,10 @@ async function tailored(original: string, jobTitle: string, company: string, des
   if (!res?.text || res.text.length < 200) return { text: original, note: 'sent as written (no model available)' };
   const fab = validateNoFabrication(inventory, res.text);
   const facts = validateFactsPreserved(original, res.text);
-  if (!fab.ok || !facts.ok) {
-    return { text: original, note: `rewrite discarded (${[...fab.invented, ...facts.missing].slice(0, 4).join(', ')})` };
+  const terms = validateNoNewTerms(original, res.text);
+  if (!fab.ok || !facts.ok || !terms.ok) {
+    // Count only: the details can include resume content and logs are public.
+    return { text: original, note: `rewrite discarded (${fab.invented.length + facts.missing.length + terms.problems.length} check(s) failed); original sent` };
   }
   return { text: res.text, note: `reworded by ${res.provider}` };
 }
@@ -119,15 +125,56 @@ async function record(supabase: SupabaseClient, app: AppRow, outcome: Outcome) {
       ? { status: 'submitted', submitted_at: now, confirmation_ref: outcome.ref.slice(0, 500), answers, last_error: null, needs_human_reason: null }
       : outcome.status === 'needs_human'
         ? { status: 'needs_human', needs_human_reason: outcome.reason, answers }
-        : outcome.status === 'failed'
-          ? { status: outcome.retry && app.attempts < 3 ? 'queued' : 'failed', last_error: outcome.error.slice(0, 500), answers }
-          : null;
+        : outcome.status === 'cancelled'
+          ? { status: 'abandoned', last_error: outcome.reason.slice(0, 500), answers }
+          : outcome.status === 'failed'
+            ? { status: outcome.retry && app.attempts < 3 ? 'queued' : 'failed', last_error: outcome.error.slice(0, 500), answers }
+            : null;
   if (!patch) return;
-  const { error } = await supabase.from('applications').update({ ...patch, claimed_at: null, claimed_by: null }).eq('id', app.id);
-  if (error) console.error(`could not record ${app.id}:`, error.message);
-  if (outcome.status === 'submitted' && app.match_id) {
-    await supabase.from('matches').update({ status: 'applied' }).eq('id', app.match_id);
+  // Fenced to this worker's claim, and retried: losing the write after a real
+  // submission is what could make a later run apply twice.
+  let error: { message: string } | null = null;
+  for (let i = 0; i < 3; i++) {
+    const res = await supabase.from('applications')
+      .update({ ...patch, claimed_at: null, claimed_by: null })
+      .eq('id', app.id).eq('claimed_by', WORKER_ID)
+      .select('id');
+    error = res.error ?? (res.data?.length === 1 ? null : { message: 'claim no longer held' });
+    if (!error) break;
+    await new Promise((r) => setTimeout(r, 1_000 * (i + 1)));
   }
+  if (error) console.error(`could not record ${app.id.slice(0, 8)}:`, redact(error.message));
+  if (outcome.status === 'submitted' && app.match_id) {
+    await supabase.from('matches').update({ status: 'applied' }).eq('id', app.match_id).eq('user_id', app.user_id);
+  }
+}
+
+/**
+ * Re-read what the user wants right before submitting, and record the intent.
+ * confirmation_ref 'pending-submit' (and submit_attempted_at) tell the reaper
+ * and the daily cap that this row may already be with the employer.
+ * A failed read is 'retry', never a cancellation the user did not ask for.
+ */
+async function stillWanted(supabase: SupabaseClient, app: AppRow, company: string): Promise<'go' | 'cancel' | 'retry'> {
+  const [{ data: prefs, error: pErr }, { data: match, error: mErr }] = await Promise.all([
+    supabase.from('user_preferences').select('auto_apply, excluded_companies').eq('user_id', app.user_id).maybeSingle(),
+    app.match_id
+      ? supabase.from('matches').select('status').eq('id', app.match_id).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (pErr || mErr) return 'retry';
+  if (!prefs?.auto_apply) return 'cancel';
+  if (match && ['dismissed', 'skipped'].includes(match.status as string)) return 'cancel';
+  const excluded = ((prefs.excluded_companies as string[] | null) ?? []).map((x) => x.trim().toLowerCase());
+  if (excluded.includes(company.trim().toLowerCase())) return 'cancel';
+  // Exactly one row must still be ours: zero means the claim was lost (the
+  // reaper took it back) and submitting now could apply twice.
+  const { data: marked, error } = await supabase.from('applications')
+    .update({ confirmation_ref: 'pending-submit', submit_attempted_at: new Date().toISOString() })
+    .eq('id', app.id).eq('claimed_by', WORKER_ID).eq('status', 'running')
+    .select('id');
+  if (error || marked?.length !== 1) return 'retry';
+  return 'go';
 }
 
 async function main() {
@@ -145,16 +192,22 @@ async function main() {
     for (const app of batch) {
       const started = Date.now();
       let outcome: Outcome;
-      const { job, profile, resume, prefs, email, score } = await load(supabase, app);
+      const { readError, job, profile, resume, prefs, email, score } = await load(supabase, app);
       let resumeNote: string | undefined;
       const company = (job?.companies as { name?: string } | null)?.name ?? 'Unknown';
 
-      if (!job || job.closed_at) {
+      if (readError) {
+        outcome = { status: 'failed', error: 'Could not read the application data; will retry.', retry: true, answers: [] };
+      } else if (!job || job.closed_at) {
         outcome = { status: 'failed', error: 'The job has closed.', retry: false, answers: [] };
       } else if (!resume?.parsed_text) {
         outcome = { status: 'needs_human', reason: 'No resume on file.', answers: [] };
       } else if (!email) {
         outcome = { status: 'needs_human', reason: 'No email address on the account.', answers: [] };
+      } else if (unsupportedLetters(`${resume.parsed_text} ${profile?.full_name ?? ''}`).length) {
+        // The PDF fonts would silently drop these letters; never upload a resume
+        // with parts of the name or text missing.
+        outcome = { status: 'needs_human', reason: 'Your resume has letters the PDF font cannot show (for example non-Latin script), so it was not sent. Apply with your own PDF.', answers: [] };
       } else {
         const wa = (profile?.work_auth ?? {}) as WorkAuth;
         const name = splitName(profile?.full_name ?? '');
@@ -185,10 +238,22 @@ async function main() {
 
         const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
         const page = await context.newPage();
+        // Set once the submit intent is recorded: from then on an error means
+        // "may have been sent", which goes to the user instead of a retry.
+        let intentRecorded = false;
         try {
-          outcome = await applyOnPage(page, job.apply_url, applicant, resumePath, { submit: LIVE, screenshot: path.join(dir, 'form.png') });
+          outcome = await applyOnPage(page, job.apply_url, applicant, resumePath, {
+            submit: LIVE, screenshot: path.join(dir, 'form.png'),
+            beforeSubmit: async () => {
+              const gate = await stillWanted(supabase, app, company);
+              if (gate === 'go') intentRecorded = true;
+              return gate;
+            },
+          });
         } catch (err) {
-          outcome = { status: 'failed', error: err instanceof Error ? err.message.split('\n')[0]! : String(err), retry: true, answers: [] };
+          outcome = intentRecorded
+            ? { status: 'needs_human', reason: 'Something went wrong right after submitting. Check your email or the employer site to see whether it went through.', answers: [] }
+            : { status: 'failed', error: err instanceof Error ? err.message.split('\n')[0]! : String(err), retry: true, answers: [] };
         } finally {
           await context.close();
         }
@@ -212,7 +277,7 @@ async function main() {
       report.push(line);
       // Logs can be public (GitHub Actions on a public repo): print the job and
       // the outcome, never the applicant's answers or personal details.
-      console.log(`- ${app.id.slice(0, 8)} · ${company} · ${job?.title ?? 'unknown job'}: ${outcome.status}${line.detail ? ` (${JSON.stringify(line.detail)})` : ''}`);
+      console.log(`- ${app.id.slice(0, 8)} · ${company} · ${job?.title ?? 'unknown job'}: ${outcome.status}${line.detail ? ` (${publicDetail(line.detail as string | string[])})` : ''}`);
       if (!LIVE) {
         for (const a of outcome.answers) console.log(`    ${a.action.padEnd(6)} ${a.label.slice(0, 70)}  [${a.why}]`);
       }
@@ -231,12 +296,12 @@ async function main() {
     try {
       if (await sendDigest(t, d, appUrl)) console.log(`emailed summary to user ${userId.slice(0, 8)} (${d.items.length} item(s))`);
     } catch (err) {
-      console.error(`summary email failed for user ${userId.slice(0, 8)}:`, err instanceof Error ? err.message : err);
+      console.error(`summary email failed for user ${userId.slice(0, 8)}:`, redact(err instanceof Error ? err.message : String(err)));
     }
   }
 }
 
 main().catch((err) => {
-  console.error(err);
+  console.error(redact(err instanceof Error ? err.message : String(err)));
   process.exit(1);
 });
