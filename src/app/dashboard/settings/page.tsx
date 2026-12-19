@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { PencilLine } from 'lucide-react';
+import { FileText, PencilLine } from 'lucide-react';
 import { FadeIn } from '@/components/motion';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { ResumePanel } from '@/components/ResumePanel';
@@ -47,7 +47,10 @@ export default async function Profile() {
           <h1>Profile</h1>
           <p>Your resume and the details used to fill in application forms.</p>
         </div>
-        <Link className="btn btn-ghost btn-sm" href="/onboarding"><PencilLine /> Edit details</Link>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link className="btn btn-ghost btn-sm" href="/onboarding/resume?next=/dashboard/settings"><FileText /> Resume builder</Link>
+          <Link className="btn btn-ghost btn-sm" href="/onboarding"><PencilLine /> Edit details</Link>
+        </div>
       </div>
 
       <div className="split">

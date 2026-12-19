@@ -750,3 +750,43 @@ textarea.input { height: auto; padding: 12px 14px; line-height: 1.55; resize: ve
 .auto-rules li::before { content: ""; position: absolute; left: 4px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); opacity: .5; }
 .auto-note { display: flex; gap: 8px; margin-top: 14px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--accent-tint); color: var(--accent-dk); font-size: 13px; line-height: 1.5; overflow: hidden; }
 .auto-note svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+
+/* resume builder */
+.rb-top { max-width: 1240px; }
+.rb { max-width: 1240px; margin: 0 auto; padding: 32px 24px 80px; }
+.rb-head h1 { font-size: clamp(26px, 3.2vw, 34px); letter-spacing: -.035em; font-weight: 640; line-height: 1.1; }
+.rb-head .lede { margin: 10px 0 26px; font-size: 15px; }
+.rb-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 20px; align-items: start; }
+.rb-form { display: flex; flex-direction: column; gap: 14px; }
+.rb-sec .card-head h2 { display: flex; align-items: center; }
+.rb-entry { border: 1px solid var(--line); border-radius: var(--r); background: #fcfcfd; padding: 16px 16px 2px; margin-bottom: 12px; }
+.rb-entry-head { display: flex; justify-content: space-between; align-items: center; margin: -4px 0 10px; }
+.rb-entry-head b { font-size: 14px; font-weight: 620; }
+.rb-three { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 0 12px; }
+.rb-four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 12px; }
+.rb-lines { font-family: var(--sans) !important; font-size: 14px !important; line-height: 1.55; }
+.rb-skill { display: grid; grid-template-columns: 170px 1fr auto; gap: 8px; margin-bottom: 8px; }
+.rb-cert { display: grid; grid-template-columns: 1.6fr 1fr 90px auto; gap: 8px; margin-bottom: 8px; }
+.rb-side { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 12px; }
+.rb-preview { overflow: hidden; }
+.rb-preview-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--line-2); }
+.rb-preview-bar .seg button { height: 32px; padding: 0 14px; font-size: 13px; }
+.rb-frame { display: block; width: 100%; height: min(72vh, 640px); border: 0; background: #e9e9ec; }
+.rb-empty { display: grid; place-items: center; height: 420px; color: var(--mute); font-size: 14px; background: #fafafa; }
+.rb-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.rb-actions .btn { flex: 1 1 auto; }
+.build-cta { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 16px 18px; border-radius: var(--r); border: 1px solid var(--accent-line); background: linear-gradient(100deg, var(--accent-tint), #fff4f8); }
+.build-cta div { flex: 1; }
+.build-cta b { display: block; font-size: 14.5px; font-weight: 620; }
+.build-cta span { font-size: 13px; color: var(--soft); }
+@media (max-width: 980px) {
+  .rb-grid { grid-template-columns: 1fr; }
+  .rb-side { position: static; }
+  .rb-four { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 720px) {
+  .rb-three { grid-template-columns: 1fr 1fr; }
+  .rb-skill { grid-template-columns: 1fr; }
+  .rb-cert { grid-template-columns: 1fr 1fr; }
+  .build-cta { flex-direction: column; align-items: flex-start; }
+}

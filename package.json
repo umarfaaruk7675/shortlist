@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx test/keywords.test.ts && tsx test/tailor.test.ts && tsx test/geo.test.ts",
+    "test": "tsx test/keywords.test.ts && tsx test/tailor.test.ts && tsx test/geo.test.ts && tsx test/resume.test.ts",
     "worker": "tsx worker/apply.ts",
     "test:worker": "tsx worker/selftest.ts"
   },

@@ -1,0 +1,47 @@
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { createClient, getUser } from '@/lib/supabase/server';
+import { Brand } from '@/components/Brand';
+import { ResumeBuilder } from '@/components/ResumeBuilder';
+import { emptyResume, resumeDataSchema, type ResumeData } from '@/lib/resume/schema';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ResumeBuilderPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const { next } = await searchParams;
+  const supabase = await createClient();
+  const user = await getUser();
+  if (!user) redirect('/login?next=/onboarding/resume');
+
+  const [{ data: profile }, { data: resume }] = await Promise.all([
+    supabase.from('profiles').select('full_name, phone, city, state, country, linkedin_url, website_url').eq('id', user.id).maybeSingle(),
+    supabase.from('resumes').select('parsed').eq('user_id', user.id).eq('is_default', true).maybeSingle(),
+  ]);
+
+  // Edit the saved builder resume if there is one; otherwise start from the profile.
+  const saved = resumeDataSchema.safeParse((resume?.parsed as { builder?: unknown } | null)?.builder);
+  const initial: ResumeData = saved.success
+    ? saved.data
+    : emptyResume({
+        fullName: profile?.full_name ?? '',
+        email: user.email ?? '',
+        phone: profile?.phone ?? '',
+        location: [profile?.city, profile?.state, profile?.country].filter(Boolean).join(', '),
+        linkedin: profile?.linkedin_url ?? '',
+        website: profile?.website_url ?? '',
+      });
+
+  const back = next && next.startsWith('/') && !next.startsWith('//') ? next : '/onboarding';
+
+  return (
+    <div className="app">
+      <div className="ob-top">
+        <div className="ob-top-in rb-top">
+          <Link href="/" aria-label="Shortlist home"><Brand /></Link>
+          <Link className="btn btn-quiet btn-sm" href={back}>Back</Link>
+        </div>
+      </div>
+      <ResumeBuilder initial={initial} userKey={user.id} next={back} />
+    </div>
+  );
+}

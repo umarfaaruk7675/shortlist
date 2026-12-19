@@ -34,6 +34,8 @@ import { analyzeJd, computeCoverage, estimateYears, inventoryResume } from '../s
 import { buildTailorPrompt, validateFactsPreserved, validateNoFabrication } from '../src/lib/tailor';
 import { completeOrNull } from '../src/lib/llm';
 import { countriesIn } from '../src/lib/geo';
+import { renderResumePdf } from '../src/lib/resume/pdf';
+import { resumeDataSchema } from '../src/lib/resume/schema';
 
 const LIVE = process.env.APPLY_LIVE === '1';
 const WORKER_ID = process.env.WORKER_ID || `worker-${process.pid}`;
@@ -82,7 +84,7 @@ async function load(supabase: SupabaseClient, app: AppRow) {
   const [{ data: job }, { data: profile }, { data: resume }, { data: prefs }, { data: auth }] = await Promise.all([
     supabase.from('jobs').select('title, apply_url, location, country, description_text, closed_at, companies(name)').eq('id', app.job_id).maybeSingle(),
     supabase.from('profiles').select('*').eq('id', app.user_id).maybeSingle(),
-    supabase.from('resumes').select('id, parsed_text, label').eq('user_id', app.user_id).eq('is_default', true).maybeSingle(),
+    supabase.from('resumes').select('id, parsed_text, label, parsed').eq('user_id', app.user_id).eq('is_default', true).maybeSingle(),
     supabase.from('user_preferences').select('tailor').eq('user_id', app.user_id).maybeSingle(),
     supabase.auth.admin.getUserById(app.user_id),
   ]);
@@ -172,7 +174,14 @@ async function main() {
         const dir = path.join(OUT, app.id);
         await mkdir(dir, { recursive: true });
         const resumePath = path.join(dir, fileName);
-        await writeFile(resumePath, await resumePdf(cv.text, applicant.fullName));
+        // A resume made in the builder uploads exactly as the user saw it,
+        // unless tailoring changed the wording, in which case the plain
+        // rendering of the reworded text is sent.
+        const built = resumeDataSchema.safeParse((resume.parsed as { builder?: unknown } | null)?.builder);
+        const pdf = built.success && cv.text === resume.parsed_text
+          ? await renderResumePdf(built.data)
+          : await resumePdf(cv.text, applicant.fullName);
+        await writeFile(resumePath, pdf);
 
         const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
         const page = await context.newPage();

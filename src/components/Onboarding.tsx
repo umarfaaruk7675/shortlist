@@ -3,7 +3,8 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, ArrowRight, ChevronRight, FileCheck2, Upload, X } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, ArrowRight, ChevronRight, FileCheck2, PenLine, Upload, X } from 'lucide-react';
 import { COUNTRIES, AUTH_BASIS } from '@/lib/countries';
 import { STASH_KEY } from '@/components/HeroUpload';
 import { EASE } from '@/components/motion';
@@ -283,6 +284,22 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                       </div>
                       <button type="button" onClick={() => { setResumeText(''); setSkills([]); setFileName(''); }} aria-label="Remove resume"><X /></button>
                     </motion.div>
+                  )}
+
+                  {!resumeText && (
+                    <div className="build-cta">
+                      <div>
+                        <b>{seed.hasResume ? 'Your resume is saved.' : 'No resume yet?'}</b>
+                        <span>
+                          {seed.hasResume
+                            ? 'Continue with it, upload a new file above, or edit it in the builder.'
+                            : 'Answer a few questions and we build a clean, ATS-friendly resume you can also download.'}
+                        </span>
+                      </div>
+                      <Link className="btn btn-primary btn-sm" href="/onboarding/resume?next=/onboarding">
+                        <PenLine /> {seed.hasResume ? 'Open builder' : 'Build my resume'}
+                      </Link>
+                    </div>
                   )}
 
                   <input
