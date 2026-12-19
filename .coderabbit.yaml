@@ -1,0 +1,46 @@
+# CodeRabbit review settings for Shortliz
+# https://docs.coderabbit.ai/reference/configuration
+language: en-US
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+    # main plus the one-off full-audit branch
+    base_branches:
+      - main
+      - audit-base
+  path_filters:
+    - "!package-lock.json"
+    - "!**/*.pdf"
+    - "!test/fixtures/**"
+  path_instructions:
+    - path: "worker/**"
+      instructions: >-
+        This worker submits real job applications on a user's behalf through
+        Playwright and runs on a public GitHub Actions repo. Be strict: flag any
+        path that could submit without APPLY_LIVE=1, exceed a user's daily cap,
+        answer EEO/consent questions wrongly, or print personal data, resumes,
+        emails or secrets to logs.
+    - path: "src/app/api/**"
+      instructions: >-
+        Next.js route handlers. Check auth on every handler, that the Supabase
+        service-role client is never reachable from user input without an
+        ownership check, input validation with zod, and that CRON routes verify
+        CRON_SECRET.
+    - path: "supabase/**"
+      instructions: >-
+        SQL schema and RLS policies. Flag tables without RLS, policies that let
+        a user read or write another user's rows, and functions that should be
+        SECURITY INVOKER.
+    - path: "src/lib/geo.ts"
+      instructions: >-
+        Country matching for job locations. Look for false positives (a job in
+        another country shown to a user) and regex built from user input.
+chat:
+  auto_reply: true
