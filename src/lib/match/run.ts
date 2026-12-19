@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { scoreBatch, type ScorableJob, type UserCriteria } from './pipeline';
+import { jobFitsCountries } from '../geo';
 
 export interface PrefRow {
   user_id: string;
@@ -69,75 +70,85 @@ export async function scoreAndStore(
   const { data: seen } = await supabase.from('matches').select('job_id').eq('user_id', u.user_id);
   const seenIds = new Set((seen ?? []).map((m) => m.job_id as string));
   const fresh = jobs.filter((j) => !seenIds.has(j.id));
-  if (!fresh.length) return { matches: 0, queued: 0 };
+  const scored = fresh.length ? scoreBatch(fresh, resume.parsed_text, resume.label ?? '', criteriaOf(u)).slice(0, 200) : [];
 
-  const scored = scoreBatch(fresh, resume.parsed_text, resume.label ?? '', criteriaOf(u)).slice(0, 200);
-  if (!scored.length) return { matches: 0, queued: 0 };
-
-  const { data: saved, error: matchErr } = await supabase
-    .from('matches')
-    .upsert(
-      scored.map((m) => ({
-        user_id: u.user_id,
-        job_id: m.jobId,
-        score: m.score,
-        gaps: m.gaps,
-        breakdown: {
-          covered: m.coverage.covered.map((k) => k.surface),
-          missing: [...m.coverage.missingMust, ...m.coverage.missingNice].map((k) => k.surface),
-          ...m.coverage.breakdown,
-        },
-        status: m.gaps.length > 0 ? 'held' : m.autoApplyEligible ? 'new' : 'skipped',
-      })),
-      { onConflict: 'user_id,job_id', ignoreDuplicates: true }
-    )
-    .select('id, job_id, status');
-
-  if (matchErr) throw new Error(`match write failed: ${matchErr.message}`);
-
-  let queued = 0;
-  if (u.auto_apply && saved?.length) {
-    const eligible = new Map(scored.filter((m) => m.autoApplyEligible).map((m) => [m.jobId, m.score]));
-
-    // Submissions per day are capped at claim time in the database. Queueing
-    // is capped too, so a user with a cap of 20 never wakes up to 300 queued
-    // rows; best scores go first.
-    const since = new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString();
-    const { count: today } = await supabase
-      .from('applications')
-      .select('*', { count: 'exact', head: true })
-      .eq('user_id', u.user_id)
-      .gte('queued_at', since);
-    const room = Math.max(0, (u.daily_cap ?? 20) - (today ?? 0));
-
-    const toQueue = saved
-      .filter((m) => m.status === 'new' && eligible.has(m.job_id as string))
-      .sort((a, b) => (eligible.get(b.job_id as string) ?? 0) - (eligible.get(a.job_id as string) ?? 0))
-      .slice(0, room);
-
-    if (toQueue.length) {
-      const { data: rows, error } = await supabase
-        .from('applications')
-        .upsert(
-          toQueue.map((m) => ({
-            user_id: u.user_id,
-            job_id: m.job_id,
-            match_id: m.id,
-            resume_id: resume.id,
-            status: 'queued' as const,
-          })),
-          { onConflict: 'user_id,job_id', ignoreDuplicates: true }
-        )
-        .select('id');
-      if (error) console.error(`enqueue failed for ${u.user_id}`, error.message);
-      queued = rows?.length ?? 0;
-      if (queued) {
-        await supabase.from('matches').update({ status: 'queued' }).in('id', toQueue.map((m) => m.id));
-      }
-    }
+  let stored = 0;
+  if (scored.length) {
+    const { data: saved, error: matchErr } = await supabase
+      .from('matches')
+      .upsert(
+        scored.map((m) => ({
+          user_id: u.user_id,
+          job_id: m.jobId,
+          score: m.score,
+          gaps: m.gaps,
+          breakdown: {
+            covered: m.coverage.covered.map((k) => k.surface),
+            missing: [...m.coverage.missingMust, ...m.coverage.missingNice].map((k) => k.surface),
+            ...m.coverage.breakdown,
+          },
+          // 'new' means it cleared every auto-apply gate when scored.
+          status: m.gaps.length > 0 ? 'held' : m.autoApplyEligible ? 'new' : 'skipped',
+        })),
+        { onConflict: 'user_id,job_id', ignoreDuplicates: true }
+      )
+      .select('id');
+    if (matchErr) throw new Error(`match write failed: ${matchErr.message}`);
+    stored = saved?.length ?? 0;
   }
 
-  return { matches: saved?.length ?? 0, queued };
+  const queued = u.auto_apply ? await queueEligible(supabase, u, resume.id as string) : 0;
+  return { matches: stored, queued };
+}
+
+/**
+ * Queue the user's best eligible matches, old and new, up to what is left of
+ * today's cap. Covers matches scored before auto apply was switched on.
+ * Submissions are capped again at claim time in the database.
+ */
+async function queueEligible(supabase: SupabaseClient, u: PrefRow, resumeId: string): Promise<number> {
+  const since = new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString();
+  const { count: today } = await supabase
+    .from('applications')
+    .select('*', { count: 'exact', head: true })
+    .eq('user_id', u.user_id)
+    .gte('queued_at', since);
+  const room = Math.max(0, (u.daily_cap ?? 20) - (today ?? 0));
+  if (!room) return 0;
+
+  const { data: candidates } = await supabase
+    .from('matches')
+    .select('id, job_id, score, jobs(location, is_remote, posted_at, closed_at)')
+    .eq('user_id', u.user_id)
+    .eq('status', 'new')
+    .gte('score', u.min_match_score ?? 80)
+    .order('score', { ascending: false })
+    .limit(200);
+
+  const maxAge = (u.max_job_age_days ?? 7) * 86_400_000;
+  const regions = u.regions ?? [];
+  const pick = (candidates ?? []).filter((m) => {
+    const j = m.jobs as unknown as { location: string | null; is_remote: boolean; posted_at: string | null; closed_at: string | null } | null;
+    if (!j || j.closed_at) return false;
+    if (u.remote_only && !j.is_remote) return false;
+    if (j.posted_at && Date.now() - new Date(j.posted_at).getTime() > maxAge) return false;
+    return jobFitsCountries(j.location, j.is_remote, regions);
+  }).slice(0, room);
+  if (!pick.length) return 0;
+
+  const { data: rows, error } = await supabase
+    .from('applications')
+    .upsert(
+      pick.map((m) => ({ user_id: u.user_id, job_id: m.job_id, match_id: m.id, resume_id: resumeId, status: 'queued' as const })),
+      { onConflict: 'user_id,job_id', ignoreDuplicates: true }
+    )
+    .select('id');
+  if (error) {
+    console.error(`enqueue failed for ${u.user_id}`, error.message);
+    return 0;
+  }
+  await supabase.from('matches').update({ status: 'queued' }).in('id', pick.map((m) => m.id));
+  return rows?.length ?? 0;
 }
 
 /** PostgREST or() splits on commas and parentheses; keep titles safe inside it. */
@@ -155,7 +166,7 @@ export async function scoreUserNow(supabase: SupabaseClient, userId: string): Pr
   if (!u) return { matches: 0, queued: 0 };
 
   const titles = (u.titles ?? []).map(safeTerm).filter(Boolean);
-  if (!titles.length) return { matches: 0, queued: 0 };
+  if (!titles.length) return scoreAndStore(supabase, u, []);
 
   const days = u.max_job_age_days ?? 7;
   const { data, error } = await supabase
