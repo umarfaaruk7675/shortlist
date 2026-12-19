@@ -2,7 +2,12 @@ import Link from 'next/link';
 import { Motion } from '@/components/Motion';
 import { getPublicStats } from '@/lib/stats';
 
-export const revalidate = 600;
+// Rendered per request, not prerendered at build. The stats band is meant to
+// show the catalogue as it is right now; baked at build time it froze at
+// whatever the numbers were when the deploy ran — and when the build-time
+// fetch failed, it silently shipped a page with no stats at all and no
+// runtime log to explain it.
+export const dynamic = 'force-dynamic';
 
 export default async function Landing() {
   const stats = await getPublicStats();
