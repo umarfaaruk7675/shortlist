@@ -9,7 +9,9 @@ export const runtime = 'nodejs';
 
 const bodySchema = z.object({
   resume: resumeSchema,
-  preferences: preferencesSchema,
+  // Optional: the Profile page saves only a résumé, while setup and the
+  // filters page save both. Leaving it out must not wipe existing filters.
+  preferences: preferencesSchema.optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -59,6 +61,14 @@ export async function POST(request: NextRequest) {
   if (resumeErr) {
     console.error('resume save failed', resumeErr.message);
     return NextResponse.json({ error: 'Could not save your résumé' }, { status: 500 });
+  }
+
+  if (!preferences) {
+    return NextResponse.json({
+      ok: true,
+      skillsDetected: inventory.size,
+      message: `Saved. ${inventory.size} skills recognised in your résumé — these are the only ones Shortlist may claim for you.`,
+    });
   }
 
   const { error: prefErr } = await supabase

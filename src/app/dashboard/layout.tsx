@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { Brand } from '@/components/Brand';
+import { DashNav } from '@/components/DashNav';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,29 +13,40 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // never depend on middleware alone having run.
   if (!user) redirect('/login');
 
-  const [{ count: queued }, { count: held }, { count: sent }] = await Promise.all([
-    supabase.from('applications').select('*', { count: 'exact', head: true }).eq('status', 'queued'),
-    supabase.from('matches').select('*', { count: 'exact', head: true }).eq('status', 'held'),
-    supabase.from('applications').select('*', { count: 'exact', head: true }).eq('status', 'submitted'),
-  ]);
+  const { data: prefs } = await supabase
+    .from('user_preferences')
+    .select('onboarded_at, daily_cap')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  // A half-set-up account has nothing to show, so send it to setup first.
+  if (!prefs?.onboarded_at) redirect('/onboarding');
+
+  const since = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+  const { count: todayCount } = await supabase
+    .from('applications')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'submitted')
+    .gte('submitted_at', since);
+
+  const cap = prefs.daily_cap ?? 20;
+  const left = Math.max(0, cap - (todayCount ?? 0));
 
   return (
-    <div className="app">
-      <aside className="side">
-        <Link href="/" style={{ textDecoration: 'none' }}><Brand /></Link>
-        <div className="dl">Pipeline</div>
-        <Link className="di" href="/dashboard"><b>Dashboard</b><span>Your matches</span></Link>
-        <Link className="di" href="/dashboard/jobs"><b>Browse jobs</b><span>All open roles</span></Link>
-        <Link className="di" href="/dashboard/applications"><b>Applications</b><span>{sent ?? 0} sent · {queued ?? 0} queued</span></Link>
-        <div className="dl">You</div>
-        <Link className="di" href="/dashboard/settings"><b>Résumé &amp; filters</b><span>{held ?? 0} held</span></Link>
-        <div style={{ marginTop: 22, padding: '0 6px' }}>
-          <form action="/auth/signout" method="post">
-            <button className="mini" type="submit" style={{ width: '100%' }}>Sign out</button>
-          </form>
+    <div className="shell">
+      <header className="topnav">
+        <div className="topnav-in">
+          <Link href="/" className="topnav-brand"><Brand /></Link>
+          <DashNav />
+          <div className="topnav-right">
+            <span className="quota" title="Applications left in today's cap">{left} left today</span>
+            <form action="/auth/signout" method="post">
+              <button className="mini" type="submit">Sign out</button>
+            </form>
+          </div>
         </div>
-      </aside>
-      <main className="main">{children}</main>
+      </header>
+      <main className="shell-main">{children}</main>
     </div>
   );
 }

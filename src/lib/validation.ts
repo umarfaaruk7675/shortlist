@@ -47,3 +47,34 @@ export function parse<T extends z.ZodTypeAny>(
   const first = result.error.issues[0];
   return { ok: false, error: first ? `${first.path.join('.') || 'input'}: ${first.message}` : 'invalid input' };
 }
+
+/**
+ * Onboarding collects, once, the answers every application form asks for.
+ * Each country the user will work in carries its own authorisation answers,
+ * because "authorised in India" says nothing about Germany.
+ */
+export const workCountrySchema = z.object({
+  country: z.string().trim().min(1).max(60),
+  authorized: z.boolean().nullable().default(null),
+  needsSponsorship: z.boolean().nullable().default(null),
+  basis: z.string().trim().max(60).default(''),
+});
+
+export const onboardingSchema = z.object({
+  resumeText: z.string().trim().max(60_000).optional(),
+  fullName: z.string().trim().max(120).default(''),
+  phone: z.string().trim().max(40).default(''),
+  addressLine: z.string().trim().max(160).default(''),
+  city: z.string().trim().max(80).default(''),
+  state: z.string().trim().max(80).default(''),
+  postalCode: z.string().trim().max(24).default(''),
+  country: z.string().trim().max(60).default(''),
+  expectedSalary: z.string().trim().max(40).default(''),
+  citizenship: z.array(z.string().trim().min(1).max(60)).max(10).default([]),
+  workCountries: z.array(workCountrySchema).max(10).default([]),
+  // Free-form yes/no/prefer-not answers to the questions boards keep asking.
+  answers: z.record(z.string().max(40), z.string().max(40)).default({}),
+  titles: z.array(z.string().trim().min(1).max(80)).max(12).default([]),
+  levels: z.array(z.enum(['internship', 'entry', 'mid', 'experienced'])).max(4).default([]),
+  remoteOnly: z.boolean().default(false),
+});
