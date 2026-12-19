@@ -233,7 +233,8 @@ function LoginForm() {
       </div>
 
       <p className="auth-fine">
-        By continuing you agree that Shortlist may prepare applications on your behalf using only
+        By continuing you agree that, when you turn on Auto apply, Shortlist may submit applications
+        on your behalf, including accepting employers&apos; standard privacy notices, using only
         experience already present in the resume you give it.
       </p>
     </div>

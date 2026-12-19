@@ -26,6 +26,7 @@ export interface OnboardingSeed {
   postalCode: string;
   country: string;
   expectedSalary: string;
+  linkedinUrl: string;
   citizenship: string[];
   workCountries: WorkCountry[];
   answers: Record<string, string>;
@@ -82,6 +83,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
     postalCode: seed.postalCode,
     country: seed.country,
     expectedSalary: seed.expectedSalary,
+    linkedinUrl: seed.linkedinUrl,
   });
   const [citizenship, setCitizenship] = useState<string[]>(seed.citizenship);
   const [workCountries, setWorkCountries] = useState<WorkCountry[]>(seed.workCountries);
@@ -355,6 +357,12 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                         value={f.expectedSalary} onChange={set('expectedSalary')} placeholder="₹12,00,000" />
                     </div>
                   </div>
+
+                  <div className="field">
+                    <label className="label" htmlFor="ob-li">LinkedIn profile <span className="opt">optional, most forms ask</span></label>
+                    <input id="ob-li" type="url" autoComplete="url" className="input"
+                      value={f.linkedinUrl} onChange={set('linkedinUrl')} placeholder="https://www.linkedin.com/in/your-name" />
+                  </div>
                 </>
               )}
 
@@ -535,7 +543,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
               </button>
             ) : (
               <button className="btn btn-accent" type="button" disabled={busy || titles.length === 0} onClick={finish}>
-                {busy ? 'Saving…' : 'Finish setup'} {!busy && <ArrowRight className="arrow" />}
+                {busy ? 'Finding your matches…' : 'Finish setup'} {!busy && <ArrowRight className="arrow" />}
               </button>
             )}
           </div>

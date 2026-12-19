@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { scoreUserSoon } from '@/lib/match/run';
 import { parse, preferencesSchema } from '@/lib/validation';
 import { rateLimit } from '@/lib/ratelimit';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 const bodySchema = preferencesSchema.extend({
   levels: z.array(z.enum(['internship', 'entry', 'mid', 'experienced'])).max(4).default([]),
@@ -51,5 +54,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Could not save your filters' }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true });
+  // Score right away so matches show up now, not at tomorrow's run.
+  const scored = await scoreUserSoon(createAdminClient(), user.id);
+  return NextResponse.json({ ok: true, matches: scored?.matches ?? null });
 }

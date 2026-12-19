@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { scoreUserSoon } from '@/lib/match/run';
 import { parse, onboardingSchema } from '@/lib/validation';
 import { rateLimit } from '@/lib/ratelimit';
 import { inventoryResume } from '@/lib/match/keywords';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 /**
  * Setup writes three rows: the profile (who you are and where), the resume
@@ -47,6 +50,7 @@ export async function POST(request: NextRequest) {
     country: d.country || null,
     location: placeParts.length ? placeParts.join(', ') : null,
     expected_salary: d.expectedSalary || null,
+    linkedin_url: d.linkedinUrl || null,
     work_auth: { citizenship: d.citizenship, countries: d.workCountries, answers: d.answers },
     updated_at: new Date().toISOString(),
   });
@@ -97,5 +101,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Details saved, but your targets did not' }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, skills });
+  // Score right away so matches show up now, not at tomorrow's run.
+  const scored = await scoreUserSoon(createAdminClient(), user.id);
+  return NextResponse.json({ ok: true, matches: scored?.matches ?? null, skills });
 }

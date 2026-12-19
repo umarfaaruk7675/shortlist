@@ -52,7 +52,7 @@ Vercel Cron ──► /api/cron/match
                         └─ applications table, status 'queued'
                         │
                         ▼
-              apply worker (separate process — see Limitations)
+              apply worker (worker/apply.ts, Playwright, runs on GitHub Actions)
                  claim_applications()  FOR UPDATE SKIP LOCKED
 ```
 
@@ -219,12 +219,19 @@ You can always trigger a run by hand with the curl commands above.
 - Auth, onboarding, dashboard, match feed, application history, settings, cron routes.
 - Résumé upload from PDF, Word .docx or plain text, plus paste-as-text.
 
+- Apply worker (`worker/`): claims queued applications, renders the resume as
+  a plain PDF (tailored only when the no-invention check passes), fills the
+  employer's Greenhouse, Lever or Ashby form by its labels and submits.
+  Demographic questions are left blank or declined, a login wall or visible
+  human check hands the application back, and so does any required question
+  without an honest answer. `npm run test:worker` runs it against fixture
+  forms in a real browser. Not yet run against live employer forms at scale.
+- Instant scoring after onboarding and after any resume or filter change.
+- Country-aware feed (`src/lib/geo.ts`): jobs in the user's countries plus
+  remote roles open to them.
+
 **Scaffolded but NOT implemented:**
 
-- **The apply worker.** `claim_applications()` exists and is tested; the browser
-  automation that fills and submits an employer's form does not. Nothing is
-  currently submitted to any employer. This is the largest remaining piece and
-  cannot run on Vercel — it needs a long-lived process with a real browser.
 - **LLM tailoring is wired but unproven.** The prompt, the closed-vocabulary
   constraint and both validators are written and unit-tested; no live model call
   has been made.

@@ -36,6 +36,7 @@ export default async function OnboardingPage() {
     postalCode: profile?.postal_code ?? '',
     country: profile?.country ?? '',
     expectedSalary: profile?.expected_salary ?? '',
+    linkedinUrl: profile?.linkedin_url ?? '',
     citizenship: wa.citizenship ?? [],
     workCountries: wa.countries ?? [],
     answers: wa.answers ?? {},

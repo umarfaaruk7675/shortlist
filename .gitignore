@@ -11,3 +11,4 @@ next-env.d.ts
 .vercel
 coverage/
 worker/node_modules/
+worker-output/

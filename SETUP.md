@@ -58,3 +58,40 @@ curl -i https://YOUR-URL/api/cron/ingest
 # should ingest jobs
 curl -H "Authorization: Bearer $CRON_SECRET" https://YOUR-URL/api/cron/ingest
 ```
+
+## GitHub Actions: fresher jobs and the apply worker
+
+Vercel's free plan runs each cron once a day. Two workflows in
+`.github/workflows` do the frequent work instead, for free on a public repo.
+
+Add these under GitHub > repo > Settings > Secrets and variables > Actions.
+
+**Secrets**
+
+| Name | Value |
+| --- | --- |
+| `APP_URL` | Your live site, e.g. `https://your-app.vercel.app`, no trailing slash |
+| `CRON_SECRET` | Same value as `CRON_SECRET` in Vercel |
+| `SUPABASE_URL` | Same as `NEXT_PUBLIC_SUPABASE_URL` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Same as in Vercel. Never paste it anywhere public |
+| `GROQ_API_KEY` (optional) | For resume tailoring, same as in Vercel |
+
+**Variable**
+
+| Name | Value |
+| --- | --- |
+| `APPLY_LIVE` | Leave unset for dry runs. Set to `1` to submit for real |
+
+- **Refresh jobs** runs every 4 hours: new jobs, then scoring for every user.
+- **Apply worker** runs every 2 hours. Without `APPLY_LIVE=1` it is a dry
+  run: it fills each queued form and logs what it would answer (labels only,
+  never personal details), and submits nothing. Run it a few times from the
+  Actions tab ("Run workflow"), read the log, then set `APPLY_LIVE` to `1`.
+
+To watch the worker fill forms with screenshots, run it on your own machine:
+
+```bash
+npx playwright install chromium
+NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run worker
+# screenshots and report.json land in worker-output/ (personal data, keep private)
+```

@@ -35,6 +35,7 @@ export default async function Profile() {
     ['Email', profile?.email || user?.email || '\u2014'],
     ['Phone', profile?.phone || '\u2014'],
     ['Address', [profile?.address_line, profile?.city, profile?.state, profile?.postal_code, profile?.country].filter(Boolean).join(', ') || '\u2014'],
+    ['LinkedIn', profile?.linkedin_url || '\u2014'],
     ['Expected salary', profile?.expected_salary || '\u2014'],
     ['Citizenship', (wa.citizenship ?? []).join(', ') || '\u2014'],
   ];

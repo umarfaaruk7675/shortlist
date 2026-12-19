@@ -201,8 +201,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </FadeIn>
 
       <p className="page-note">
-        Automatic submitting is still being built. Every Apply button opens the employer&apos;s own
-        posting, and this table fills in once submitting is live.
+        With Auto apply on, matching roles are sent every two hours and show up here. Every Apply
+        button opens the employer&apos;s own posting if you would rather send one yourself.
       </p>
     </>
   );

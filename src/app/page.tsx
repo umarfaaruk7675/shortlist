@@ -22,7 +22,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'Does it apply to jobs automatically?',
-    'Not yet. Finding, scoring and tailoring run today. The worker that fills in an employer\u2019s form and presses submit is still being built, so for now Shortlist finds and ranks the roles and the final click is yours.',
+    'Yes, once you switch on Auto apply. Roles that clear your score and every hard requirement are filled in and sent on the employer\u2019s own Greenhouse, Lever or Ashby form, up to your daily cap. If a form needs a login, a human check, or an answer that is not in your profile, it stops and leaves that one for you.',
   ],
   [
     'Will it lie on my resume?',

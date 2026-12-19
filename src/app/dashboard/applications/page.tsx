@@ -124,8 +124,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
                   {rows.length === 0 && (
                     <tr>
                       <td colSpan={5} className="empty-row">
-                        Nothing applied for yet. Automatic submitting is still being built, so for now
-                        the last step is yours from each job card.
+                        Nothing here yet. Turn on Auto apply in Filters, or apply from any job card.
                       </td>
                     </tr>
                   )}
@@ -137,6 +136,11 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
                       <td>
                         <span className={`badge b-${r.status}`}>{r.status.replace('_', ' ')}</span>
                         {r.needs_human_reason && <span className="why">{r.needs_human_reason}</span>}
+                        {(r.status === 'needs_human' || r.status === 'failed') && r.jobs?.apply_url && (
+                          <a className="link" style={{ display: 'inline-block', marginTop: 6, fontSize: 12.5 }} href={r.jobs.apply_url} target="_blank" rel="noopener noreferrer nofollow">
+                            Apply yourself &rarr;
+                          </a>
+                        )}
                         {r.last_error && <span className="why">{r.last_error.slice(0, 70)}</span>}
                       </td>
                       <td className="dim">{short(r.submitted_at ?? r.queued_at)}</td>

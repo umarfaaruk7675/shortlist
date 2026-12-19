@@ -70,6 +70,8 @@ export const onboardingSchema = z.object({
   postalCode: z.string().trim().max(24).default(''),
   country: z.string().trim().max(60).default(''),
   expectedSalary: z.string().trim().max(40).default(''),
+  linkedinUrl: z.string().trim().max(300).default('')
+    .refine((v) => v === '' || /^https?:\/\/([a-z]+\.)?linkedin\.com\//i.test(v), 'Use your full LinkedIn profile link'),
   citizenship: z.array(z.string().trim().min(1).max(60)).max(10).default([]),
   workCountries: z.array(workCountrySchema).max(10).default([]),
   // Free-form yes/no/prefer-not answers to the questions boards keep asking.

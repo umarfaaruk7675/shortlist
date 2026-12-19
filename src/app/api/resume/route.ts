@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { rescoreAfterResumeChange } from '@/lib/match/run';
 import { parse, resumeSchema, preferencesSchema } from '@/lib/validation';
 import { rateLimit } from '@/lib/ratelimit';
 import { inventoryResume } from '@/lib/match/keywords';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 const bodySchema = z.object({
   resume: resumeSchema,
@@ -64,6 +67,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (!preferences) {
+    await rescoreAfterResumeChange(createAdminClient(), user.id);
     return NextResponse.json({
       ok: true,
       skillsDetected: inventory.size,
@@ -91,6 +95,8 @@ export async function POST(request: NextRequest) {
     console.error('preferences save failed', prefErr.message);
     return NextResponse.json({ error: 'Resume saved, but filters did not' }, { status: 500 });
   }
+
+  await rescoreAfterResumeChange(createAdminClient(), user.id);
 
   return NextResponse.json({
     ok: true,

@@ -83,7 +83,9 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
         body: JSON.stringify(p),
       });
       const json = await res.json().catch(() => ({}));
-      setMsg(res.ok ? { ok: true, text: 'Saved. The next run uses these.' } : { ok: false, text: json.error ?? 'Could not save.' });
+      setMsg(res.ok
+        ? { ok: true, text: typeof json.matches === 'number' && json.matches > 0 ? `Saved. ${json.matches} new matches found.` : 'Saved. New jobs are checked every few hours.' }
+        : { ok: false, text: json.error ?? 'Could not save.' });
       if (res.ok) router.refresh();
     } catch {
       setMsg({ ok: false, text: 'Save failed. Check your connection.' });
@@ -197,8 +199,9 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                 >
-                  <Info /> Matching roles are lined up in your Tracker after each daily run. Sending them to
-                  employers is still being built, so for now open each one and apply from the job card.
+                  <Info /> After each run, matching roles are filled in and sent on Greenhouse, Lever and Ashby
+                  forms. Anything it cannot answer honestly, or a form that needs a login or a human check,
+                  lands in your Tracker under Needs you.
                 </motion.p>
               )}
             </AnimatePresence>
@@ -261,8 +264,9 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
         <FadeIn className="card" delay={0.12}>
           <div className="card-head"><h2>Daily runs</h2></div>
           <div className="card-body">
-            <div className="runrow"><b>Job ingest</b><span>01:20 UTC</span></div>
-            <div className="runrow"><b>Scoring</b><span>01:50 UTC</span></div>
+            <div className="runrow"><b>New jobs and scoring</b><span>every 4 hours</span></div>
+            <div className="runrow"><b>Sending applications</b><span>every 2 hours</span></div>
+            <div className="runrow"><b>After you save</b><span>instantly</span></div>
           </div>
         </FadeIn>
       </div>
@@ -281,7 +285,7 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
           )}
         </AnimatePresence>
         <button className="btn btn-primary" type="button" onClick={save} disabled={busy}>
-          {busy ? 'Saving…' : 'Save filters'}
+          {busy ? 'Saving and scoring…' : 'Save filters'}
         </button>
       </div>
     </div>
