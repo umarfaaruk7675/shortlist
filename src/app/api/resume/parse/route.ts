@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
   if (!file) return NextResponse.json({ error: 'No file received' }, { status: 400 });
 
   if (file.size > MAX_BYTES) {
-    return NextResponse.json({ error: 'That file is over 5 MB. A résumé should be far smaller.' }, { status: 413 });
+    return NextResponse.json({ error: 'That file is over 5 MB. A resume should be far smaller.' }, { status: 413 });
   }
 
   // Trust the extension as much as the browser-reported type: some systems
@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          'Only ' + text.length + ' characters came out of that file. A scanned or image-only PDF has no selectable text — paste your résumé instead.',
+          'Only ' + text.length + ' characters came out of that file. A scanned or image-only PDF has no selectable text — paste your resume instead.',
       },
       { status: 422 }
     );

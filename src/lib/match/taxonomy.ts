@@ -1,7 +1,7 @@
 /**
  * Skill taxonomy.
  *
- * Why this exists: ATS keyword search is mostly literal. A résumé that says
+ * Why this exists: ATS keyword search is mostly literal. A resume that says
  * "Selenium WebDriver" can miss a filter looking for "Selenium", and one that
  * says "CI/CD" can miss "continuous integration". So we keep a canonical form
  * plus the surface variants, and when we tailor we emit the variant the job
@@ -117,8 +117,8 @@ export const SKILLS: SkillEntry[] = [
 ];
 
 /**
- * Résumés and job descriptions inflect the same word differently: a JD asks for
- * "API testing", a résumé says "automated REST API tests". Treating those as
+ * Resumes and job descriptions inflect the same word differently: a JD asks for
+ * "API testing", a resume says "automated REST API tests". Treating those as
  * different skills produces a gap that is not real, and a real gap is the one
  * thing this system must never get wrong — it is what we show the user as a
  * reason to hold an application back. So we expand each variant into its

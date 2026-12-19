@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 300;
 
 /**
- * Score recent jobs for every user who has a résumé.
+ * Score recent jobs for every user who has a resume.
  *
  * Writes matches, and enqueues applications only for users who turned
  * auto-apply on AND whose match cleared every gate in the pipeline. The daily

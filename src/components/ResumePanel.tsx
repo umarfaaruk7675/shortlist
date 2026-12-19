@@ -75,20 +75,20 @@ export function ResumePanel({ initial, skills }: { initial: string; skills: stri
         </>
       )}
 
-      <label className="ob-lab">Résumé text</label>
+      <label className="ob-lab">Resume text</label>
       <textarea
         className="ob-in resarea"
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={16}
-        placeholder="Paste your résumé here, or upload a file above."
+        placeholder="Paste your resume here, or upload a file above."
       />
       <p className="ob-fine">{text.length.toLocaleString()} characters. Matching reads this text, not the file&apos;s layout.</p>
 
       <div className="autosave" style={{ position: 'static', padding: 0, border: 0, background: 'none' }}>
         {msg && <span className={`msg ${msg.ok ? 'ok' : 'err'}`}>{msg.text}</span>}
         <button className="btn-pill solid" type="button" onClick={save} disabled={busy || text.trim().length < 120}>
-          {busy ? 'Saving…' : 'Save résumé'}
+          {busy ? 'Saving…' : 'Save resume'}
         </button>
       </div>
     </div>

@@ -58,7 +58,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  // résumé
+  // resume
   const [resumeText, setResumeText] = useState('');
   const [fileName, setFileName] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
@@ -86,7 +86,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
   const [remoteOnly, setRemoteOnly] = useState(seed.remoteOnly);
   const [showMore, setShowMore] = useState(false);
 
-  // A résumé stashed by the landing-page drop zone follows the user in.
+  // A resume stashed by the landing-page drop zone follows the user in.
   useEffect(() => {
     try {
       const stash = sessionStorage.getItem('shortlist:resume-draft');
@@ -187,15 +187,15 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
         <div className="ob-body">
           <div className="ob-rail">
             <div className="ob-railrow">
-              <span className="ob-raillabel">Résumé</span>
+              <span className="ob-raillabel">Resume</span>
               <span className={`ob-pill ob-pill-${resumeState}`}>
                 {resumeState === 'done' ? 'done' : resumeState === 'reading' ? 'reading' : 'waiting'}
               </span>
             </div>
             <p className="ob-railp">
               {resumeState === 'done'
-                ? `We read your résumé and recognised ${skills.length || 'your'} skills. Only these can be claimed on your behalf.`
-                : 'Upload your résumé and we pull out your skills, roles and dates. Nothing is invented.'}
+                ? `We read your resume and recognised ${skills.length || 'your'} skills. Only these can be claimed on your behalf.`
+                : 'Upload your resume and we pull out your skills, roles and dates. Nothing is invented.'}
             </p>
             <h4 className="ob-railh">Why we ask</h4>
             <p className="ob-railp">
@@ -216,8 +216,8 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
           <div className="ob-main">
             {step === 0 && (
               <>
-                <div className="ob-eyebrow">Résumé</div>
-                <h2 className="ob-h2">Upload your résumé.</h2>
+                <div className="ob-eyebrow">Resume</div>
+                <h2 className="ob-h2">Upload your resume.</h2>
                 <p className="ob-lede">
                   We pull out your experience and skills. You can check them before anything is sent.
                 </p>
@@ -239,7 +239,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') fileRef.current?.click(); }}
                   >
                     <div className="dz-icon">↑</div>
-                    <div className="dz-title">{parsing ? 'Reading your résumé…' : 'Drop your résumé here, or browse'}</div>
+                    <div className="dz-title">{parsing ? 'Reading your resume…' : 'Drop your resume here, or browse'}</div>
                     <div className="dz-sub">PDF, Word .docx or plain text · up to 5 MB</div>
                   </div>
                 )}
@@ -248,14 +248,14 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                   <div className="ob-file">
                     <span className="ob-fileicon">✓</span>
                     <span className="ob-filemeta">
-                      <b>{fileName || 'Your résumé'}</b>
+                      <b>{fileName || 'Your resume'}</b>
                       <span>{resumeText.length.toLocaleString()} characters · {skills.length} skills recognised</span>
                     </span>
                     <button
                       className="ob-x"
                       type="button"
                       onClick={() => { setResumeText(''); setSkills([]); setFileName(''); }}
-                      aria-label="Remove résumé"
+                      aria-label="Remove resume"
                     >×</button>
                   </div>
                 )}
@@ -284,7 +284,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                 <div className="fld">
                   <label className="ob-lab" htmlFor="ob-name">Full name</label>
                   <input id="ob-name" type="text" autoComplete="name" className="ob-in"
-                    value={f.fullName} onChange={set('fullName')} placeholder="As it appears on your résumé" />
+                    value={f.fullName} onChange={set('fullName')} placeholder="As it appears on your resume" />
                 </div>
 
                 <div className="fld">

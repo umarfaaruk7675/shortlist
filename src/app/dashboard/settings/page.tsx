@@ -46,7 +46,7 @@ export default async function Profile() {
 
       <div className="autowrap">
         <div className="card autopanel">
-          <div className="ch"><h2>Your résumé</h2><span>{skills.length} SKILLS</span></div>
+          <div className="ch"><h2>Your resume</h2><span>{skills.length} SKILLS</span></div>
           <ResumePanel initial={resume?.parsed_text ?? ''} skills={skills} />
         </div>
 

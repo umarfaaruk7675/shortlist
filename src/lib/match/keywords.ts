@@ -1,18 +1,18 @@
 /**
  * JD parsing and keyword coverage.
  *
- * The product promise is "an ATS-friendly résumé with the right keywords for
+ * The product promise is "an ATS-friendly resume with the right keywords for
  * this job". That breaks into three honest steps:
  *
  *   1. Read the JD and work out what it actually demands, separating hard
  *      requirements from nice-to-haves. Weighting matters: a keyword in the
  *      requirements block is worth more than the same word in the boilerplate
  *      about company culture.
- *   2. Read the résumé and build an inventory of what the candidate can
+ *   2. Read the resume and build an inventory of what the candidate can
  *      genuinely claim, with evidence of where each claim comes from.
  *   3. Diff them. The overlap is what we are allowed to emphasise. The
  *      shortfall is a gap we surface to the user — never something we write
- *      into the résumé.
+ *      into the resume.
  *
  * Step 3 is the line that keeps this tool honest: tailoring re-words and
  * re-orders real experience so an ATS can see it. It never invents a skill.
@@ -51,7 +51,7 @@ export interface ResumeSkill {
   canonical: string;
   surface: string;
   family: SkillEntry['family'];
-  /** The line(s) of the résumé that back this claim. */
+  /** The line(s) of the resume that back this claim. */
   evidence: string[];
 }
 
@@ -322,7 +322,7 @@ export function analyzeJd(jdText: string, jobTitle: string): JdAnalysis {
 }
 
 // --------------------------------------------------------------------------
-// résumé inventory
+// resume inventory
 // --------------------------------------------------------------------------
 
 export function inventoryResume(resumeText: string): Map<string, ResumeSkill> {
@@ -407,7 +407,7 @@ export function computeCoverage(
   const mustHaveCoverage = mustWeight ? mustHit / mustWeight : 1;
   const niceToHaveCoverage = niceWeight ? niceHit / niceWeight : 1;
 
-  // Title alignment: how many words of the job title appear in the résumé's own
+  // Title alignment: how many words of the job title appear in the resume's own
   // headline/title area. Catches "QA Engineer" applying to "Data Engineer".
   const titleHaystack = normalize(opts.resumeTitleText ?? '');
   const titleAlignment = jd.titleTokens.length

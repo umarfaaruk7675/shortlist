@@ -1,10 +1,10 @@
 /**
- * Scoring pipeline: take a user's résumé and a batch of jobs, produce matches.
+ * Scoring pipeline: take a user's resume and a batch of jobs, produce matches.
  *
  * Deliberately deterministic and LLM-free. Scoring every job for every user
  * through a model would be slow and expensive, and worse, it would not be
  * reproducible — a user asking "why 73?" deserves the same answer twice.
- * The model is used later, for one job at a time, only to re-word a résumé.
+ * The model is used later, for one job at a time, only to re-word a resume.
  */
 
 import { analyzeJd, inventoryResume, computeCoverage, estimateYears, type Coverage } from './keywords';

@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 
 const bodySchema = z.object({
   resume: resumeSchema,
-  // Optional: the Profile page saves only a résumé, while setup and the
+  // Optional: the Profile page saves only a resume, while setup and the
   // filters page save both. Leaving it out must not wipe existing filters.
   preferences: preferencesSchema.optional(),
 });
@@ -60,14 +60,14 @@ export async function POST(request: NextRequest) {
 
   if (resumeErr) {
     console.error('resume save failed', resumeErr.message);
-    return NextResponse.json({ error: 'Could not save your résumé' }, { status: 500 });
+    return NextResponse.json({ error: 'Could not save your resume' }, { status: 500 });
   }
 
   if (!preferences) {
     return NextResponse.json({
       ok: true,
       skillsDetected: inventory.size,
-      message: `Saved. ${inventory.size} skills recognised in your résumé — these are the only ones Shortlist may claim for you.`,
+      message: `Saved. ${inventory.size} skills recognised in your resume — these are the only ones Shortlist may claim for you.`,
     });
   }
 
@@ -89,12 +89,12 @@ export async function POST(request: NextRequest) {
 
   if (prefErr) {
     console.error('preferences save failed', prefErr.message);
-    return NextResponse.json({ error: 'Résumé saved, but filters did not' }, { status: 500 });
+    return NextResponse.json({ error: 'Resume saved, but filters did not' }, { status: 500 });
   }
 
   return NextResponse.json({
     ok: true,
     skillsDetected: inventory.size,
-    message: `Saved. ${inventory.size} skills recognised in your résumé — these are the only ones Shortlist may claim for you.`,
+    message: `Saved. ${inventory.size} skills recognised in your resume — these are the only ones Shortlist may claim for you.`,
   });
 }

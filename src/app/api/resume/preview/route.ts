@@ -9,16 +9,16 @@ export const maxDuration = 60;
 const MAX_BYTES = 5 * 1024 * 1024;
 
 /**
- * Unauthenticated résumé preview, for the landing page.
+ * Unauthenticated resume preview, for the landing page.
  *
  * Someone evaluating the product should be able to see what it makes of their
- * résumé before creating an account. This parses the file, reports which
+ * resume before creating an account. This parses the file, reports which
  * skills were recognised and how many live jobs mention them, and returns the
  * text for the browser to hold until they sign up.
  *
  * Nothing is written to the database. No account, no row, no file retained —
  * the text goes back to the browser and is forgotten here. That keeps an
- * open endpoint from becoming a place to accumulate strangers' résumés.
+ * open endpoint from becoming a place to accumulate strangers' resumes.
  *
  * Rate limited by IP, more tightly than the signed-in equivalent, because
  * there is no account behind it to hold responsible.

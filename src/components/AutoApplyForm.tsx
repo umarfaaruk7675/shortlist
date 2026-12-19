@@ -184,7 +184,7 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
               <option value="30">30 days</option>
             </select>
 
-            <label className="ob-lab">Résumé tailoring</label>
+            <label className="ob-lab">Resume tailoring</label>
             <select
               className="ob-in"
               value={p.tailor}
@@ -194,7 +194,7 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
               <option value="off">Send it unchanged</option>
             </select>
             <p className="ob-fine">
-              Rewording only resurfaces skills already in your résumé. Anything invented is
+              Rewording only resurfaces skills already in your resume. Anything invented is
               rejected by a check before it could be sent.
             </p>
 

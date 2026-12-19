@@ -171,7 +171,7 @@ function LoginForm() {
 
       <p className="authfine">
         By continuing you agree that Shortlist may submit applications on your behalf,
-        using only experience already present in the résumé you give it.
+        using only experience already present in the resume you give it.
       </p>
     </div>
   );
@@ -191,7 +191,7 @@ export default function Login() {
           </p>
           <ul className="split-list">
             <li>Scores every new role against your real experience, and shows its reasoning</li>
-            <li>Rewrites your résumé for each job — without ever claiming a skill you don&apos;t have</li>
+            <li>Rewrites your resume for each job — without ever claiming a skill you don&apos;t have</li>
             <li>Holds anything it can&apos;t answer honestly, instead of guessing in your name</li>
           </ul>
         </div>

@@ -21,6 +21,17 @@ export async function GET(request: NextRequest) {
   const supabase = createAdminClient();
   const started = Date.now();
 
+  // Retention. Without this the catalogue only ever grows: the first month
+  // put 64,000 jobs and 542 MB into a 500 MB database, and 42,000 of those
+  // were already too old for any feed to show. The app never looks past 30
+  // days, so neither does storage.
+  const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const { error: pruneErr, count: pruned } = await supabase
+    .from('jobs')
+    .delete({ count: 'estimated' })
+    .or(`posted_at.lt.${cutoff},and(posted_at.is.null,first_seen_at.lt.${cutoff})`);
+  if (pruneErr) console.error('retention prune failed', pruneErr.message);
+
   // Leave headroom under Vercel's 300s ceiling so the run can always finish
   // writing and return a summary rather than being killed mid-upsert.
   const TIME_BUDGET_MS = 240_000;
@@ -128,8 +139,10 @@ export async function GET(request: NextRequest) {
         provider: j.provider,
         ats_job_id: j.atsJobId,
         title: j.title,
-        description: j.descriptionHtml,
-        description_text: j.descriptionText,
+        // The raw HTML is not stored. Nothing reads it — matching, the feed
+        // and the browser all use description_text — and it was 434 MB of a
+        // 542 MB database on a 500 MB plan.
+        description_text: j.descriptionText ? j.descriptionText.slice(0, 12_000) : null,
         location: j.location,
         country: j.country,
         is_remote: j.isRemote,
@@ -173,6 +186,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     newBoardsSeeded: seeded,
+    staleJobsPruned: pruned ?? 0,
     boardsPolled: processed,
     jobsUpserted: upserted,
     stoppedEarly,

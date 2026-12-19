@@ -27,7 +27,7 @@ export default async function AutoApply() {
         <div>
           <b>Set your filters once.</b>
           <span>
-            Shortlist pulls fresh jobs each day, scores them against your résumé, and lines up
+            Shortlist pulls fresh jobs each day, scores them against your resume, and lines up
             the ones that clear your threshold. Submitting them is not built yet — that step is
             still yours.
           </span>

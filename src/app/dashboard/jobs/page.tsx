@@ -179,7 +179,7 @@ export default async function Jobs({
 
       <p className="foot-note">
         Every link goes to the employer&apos;s own application form, never a job board.
-        A role shows <em>unscored</em> until the next scoring run has compared it with your résumé.
+        A role shows <em>unscored</em> until the next scoring run has compared it with your resume.
       </p>
     </>
   );

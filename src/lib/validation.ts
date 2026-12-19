@@ -10,8 +10,8 @@ export const emailSchema = z.string().trim().toLowerCase().email().max(254);
 
 export const resumeSchema = z.object({
   label: z.string().trim().min(1).max(80).default('Default'),
-  // Long enough to be a résumé, short enough not to be an upload attack.
-  text: z.string().trim().min(120, 'That looks too short to be a résumé').max(60_000),
+  // Long enough to be a resume, short enough not to be an upload attack.
+  text: z.string().trim().min(120, 'That looks too short to be a resume').max(60_000),
 });
 
 export const preferencesSchema = z.object({

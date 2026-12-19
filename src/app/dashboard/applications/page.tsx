@@ -107,7 +107,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
           <div className="card">
             <div className="ch"><h2>History</h2><span>LAST 200</span></div>
             <table className="tbl">
-              <thead><tr><th>Company</th><th>Role</th><th>Résumé</th><th>Status</th><th>Date</th></tr></thead>
+              <thead><tr><th>Company</th><th>Role</th><th>Resume</th><th>Status</th><th>Date</th></tr></thead>
               <tbody>
                 {rows.length === 0 && (
                   <tr>

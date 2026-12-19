@@ -56,7 +56,7 @@ export const PROVIDERS: Record<Exclude<ProviderName, 'none'>, ProviderConfig> = 
     envKey: 'ANTHROPIC_API_KEY',
     defaultModel: 'claude-sonnet-4-5',
     dialect: 'anthropic',
-    note: 'Paid, pay-as-you-go. Best quality for résumé rewriting.',
+    note: 'Paid, pay-as-you-go. Best quality for resume rewriting.',
   },
 };
 
@@ -179,7 +179,7 @@ export async function complete(
 
 /**
  * Tailoring is an enhancement, never a dependency. A provider that is missing,
- * rate limited or simply down must degrade to sending the résumé as written —
+ * rate limited or simply down must degrade to sending the resume as written —
  * not block the application. The caller gets null and carries on.
  */
 export async function completeOrNull(

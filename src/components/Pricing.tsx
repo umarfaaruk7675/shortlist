@@ -7,7 +7,7 @@ const TIERS = [
   {
     id: 'free', name: 'Free', monthly: 0, line: 'Enough to see whether it finds your kind of role.',
     apps: 25,
-    bullets: ['Every job on every board', 'Match scoring with the reasoning shown', 'Résumé tailoring with the anti-invention check'],
+    bullets: ['Every job on every board', 'Match scoring with the reasoning shown', 'Resume tailoring with the anti-invention check'],
     cta: 'Start free', solid: false,
   },
   {
@@ -19,7 +19,7 @@ const TIERS = [
   {
     id: 'power', name: 'Power', monthly: 1299, line: 'Hit every match the morning it goes up.',
     apps: 1500,
-    bullets: ['Everything in Pro', 'Several résumé profiles', 'New boards as they are added'],
+    bullets: ['Everything in Pro', 'Several resume profiles', 'New boards as they are added'],
     cta: 'Start free, upgrade later', solid: false,
   },
 ];

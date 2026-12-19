@@ -4,7 +4,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Shortlist — apply to the jobs that actually fit',
   description:
-    'Shortlist reads each job description, scores it against your real experience, rewrites your résumé so an ATS can read it, and applies for you.',
+    'Shortlist reads each job description, scores it against your real experience, rewrites your resume so an ATS can read it, and applies for you.',
   robots: { index: true, follow: true },
   icons: { icon: '/icon.svg' },
 };

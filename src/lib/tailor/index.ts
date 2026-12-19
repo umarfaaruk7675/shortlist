@@ -1,15 +1,15 @@
 /**
- * Résumé tailoring.
+ * Resume tailoring.
  *
  * The rule that shapes this whole module: tailoring may re-word, re-order and
  * re-emphasise what the candidate has actually done. It may not add a skill
- * they do not have. That is not only an ethics line — a résumé claiming
+ * they do not have. That is not only an ethics line — a resume claiming
  * Kubernetes will fail the first screening call, so fabrication is also just
  * bad at the job it is meant to do.
  *
  * We enforce the rule twice:
  *   - in the prompt, by handing the model a closed vocabulary; and
- *   - after generation, by re-running the résumé inventory over the output and
+ *   - after generation, by re-running the resume inventory over the output and
  *     rejecting any canonical skill that was not in the input inventory.
  *
  * The second check is the one that counts, because it does not depend on the
@@ -69,7 +69,7 @@ ATS-SAFE FORMATTING (non-negotiable):
   Consistent date format throughout; use "Present" for current roles.
 - Bullets start with "- " and a past-tense action verb. No emoji, no glyph bullets.
 - Spell out an acronym once with the short form in brackets: "Continuous Integration (CI/CD)".
-  That way the résumé matches whichever form the filter searches for.
+  That way the resume matches whichever form the filter searches for.
 - No hyperlinks carrying essential text; write the URL out.
 - Standard fonts only. No tracked changes or comments.
 `.trim();
@@ -78,13 +78,13 @@ export function buildTailorPrompt(input: TailorInput): string {
   const surfaceable = surfaceableKeywords(input.jd, input.inventory);
   const allowed = [...input.inventory.keys()].sort();
 
-  return `You are rewriting one résumé for one specific job. Return only the rewritten résumé as plain text.
+  return `You are rewriting one resume for one specific job. Return only the rewritten resume as plain text.
 
 TARGET ROLE: ${input.jobTitle} at ${input.companyName}
 
 KEYWORDS TO SURFACE — use exactly these spellings where the candidate's real
 experience supports them. Each is followed by the evidence from their current
-résumé that justifies it:
+resume that justifies it:
 ${surfaceable.map((k) => `- "${k.surfacedAs}"${k.required ? ' (hard requirement)' : ''}\n    evidence: ${k.evidence[0] ?? '(none)'}`).join('\n')}
 
 CLOSED VOCABULARY — the candidate's verified skills:
@@ -92,7 +92,7 @@ ${allowed.join(', ')}
 
 ABSOLUTE CONSTRAINTS:
 1. Do not introduce any technology, tool, certification or employer that does
-   not already appear in the current résumé. If a keyword is not in the closed
+   not already appear in the current resume. If a keyword is not in the closed
    vocabulary above, it must not appear in your output.
 2. Do not change employers, job titles, dates, or degree names.
 3. Do not inflate scope. "Supported" does not become "led". "Contributed to"
@@ -108,7 +108,7 @@ ${input.resumeText}`;
 }
 
 /**
- * The guarantee. Re-inventory the generated résumé and compare against what the
+ * The guarantee. Re-inventory the generated resume and compare against what the
  * candidate actually had. Anything new is a fabrication, whatever the model
  * intended, and the caller must discard the output.
  */
@@ -137,7 +137,7 @@ export function validateFactsPreserved(
 export function describeGaps(coverage: Coverage, jd: JdAnalysis): string[] {
   const gaps: string[] = [];
   for (const k of coverage.missingMust) {
-    gaps.push(`Requires ${k.surface}, which is not evidenced in your résumé`);
+    gaps.push(`Requires ${k.surface}, which is not evidenced in your resume`);
   }
   for (const d of jd.disqualifiers) {
     gaps.push(d);

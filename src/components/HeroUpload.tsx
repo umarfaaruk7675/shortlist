@@ -6,13 +6,13 @@ import { useRouter } from 'next/navigation';
 const STASH_KEY = 'shortlist:resume-draft';
 
 /**
- * Résumé drop zone in the hero.
+ * Resume drop zone in the hero.
  *
- * Lets someone see what Shortlist makes of their résumé before they create an
+ * Lets someone see what Shortlist makes of their resume before they create an
  * account. The parsed text is held in sessionStorage and picked up by the
  * settings page after sign-up, so nothing has to be pasted twice.
  *
- * sessionStorage, not localStorage: a résumé is personal, and it should not
+ * sessionStorage, not localStorage: a resume is personal, and it should not
  * outlive the tab on what might be a shared computer.
  */
 export function HeroUpload() {
@@ -59,7 +59,7 @@ export function HeroUpload() {
   if (state === 'done') {
     return (
       <div className="dropzone done">
-        <p className="dz-title">Read your résumé — {skills.length} skills recognised</p>
+        <p className="dz-title">Read your resume — {skills.length} skills recognised</p>
         <div className="dz-skills">
           {skills.slice(0, 14).map((s) => <span className="kw kw-y" key={s}>{s}</span>)}
           {skills.length > 14 && <span className="kw">+{skills.length - 14} more</span>}
@@ -97,10 +97,10 @@ export function HeroUpload() {
       />
       <span className="dz-icon" aria-hidden="true">↑</span>
       {state === 'reading' ? (
-        <p className="dz-title">Reading your résumé…</p>
+        <p className="dz-title">Reading your resume…</p>
       ) : (
         <>
-          <p className="dz-title">Drop your résumé here, or <u>browse</u></p>
+          <p className="dz-title">Drop your resume here, or <u>browse</u></p>
           <p className="dz-sub">PDF, Word or text, up to 5 MB</p>
         </>
       )}

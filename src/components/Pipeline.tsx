@@ -186,8 +186,8 @@ export function Pipeline({ boards, jobs }: { boards: number; jobs: number }) {
         {stage === 1 && (
           <>
             <p className="pipe-lede">
-              Every role is compared with your résumé by a fixed formula — no model, no randomness.
-              The same job and the same résumé always give the same number, and you can see where
+              Every role is compared with your resume by a fixed formula — no model, no randomness.
+              The same job and the same resume always give the same number, and you can see where
               it came from.
             </p>
             <div className="bento">
@@ -213,7 +213,7 @@ export function Pipeline({ boards, jobs }: { boards: number; jobs: number }) {
                   <span className="kw kw-n">kubernetes</span><span className="kw kw-n">go</span>
                 </div>
                 <p>
-                  Green is evidenced in your résumé, red is missing. A gap is shown rather than
+                  Green is evidenced in your resume, red is missing. A gap is shown rather than
                   averaged away, because a gap is the thing you can act on.
                 </p>
               </div>
@@ -259,7 +259,7 @@ export function Pipeline({ boards, jobs }: { boards: number; jobs: number }) {
                   <span className="vp">rewrite accepted</span>
                 </div>
                 <div className="bx-foot">
-                  <span>both highlighted words were already on your résumé</span>
+                  <span>both highlighted words were already on your resume</span>
                 </div>
               </div>
               <div className="bx">
@@ -268,7 +268,7 @@ export function Pipeline({ boards, jobs }: { boards: number; jobs: number }) {
                 <p>
                   After a rewrite, the new text is inventoried and compared with the original. Any
                   skill that appears from nowhere means the whole rewrite is discarded and your
-                  résumé goes out as you wrote it.
+                  resume goes out as you wrote it.
                 </p>
               </div>
               <div className="bx">
@@ -276,7 +276,7 @@ export function Pipeline({ boards, jobs }: { boards: number; jobs: number }) {
                 <h4>Readable by the filter.</h4>
                 <p>
                   No tables, no columns, no text inside images, no symbols a parser chokes on. The
-                  prettiest résumé in the pile loses to the one the software can read.
+                  prettiest resume in the pile loses to the one the software can read.
                 </p>
               </div>
             </div>

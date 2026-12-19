@@ -7,7 +7,7 @@ import { inventoryResume } from '@/lib/match/keywords';
 export const runtime = 'nodejs';
 
 /**
- * Setup writes three rows: the profile (who you are and where), the résumé
+ * Setup writes three rows: the profile (who you are and where), the resume
  * (what you can claim), and the preferences (what to look for). It stamps
  * onboarded_at last, so a run that dies halfway is retried rather than
  * leaving a half-set-up account that never sees the wizard again.
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Could not save your details' }, { status: 500 });
   }
 
-  // The résumé is optional at this point: someone can set up their details
+  // The resume is optional at this point: someone can set up their details
   // first and upload later. Only write it when there is something to write.
   let skills = 0;
   if (d.resumeText && d.resumeText.length >= 120) {
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     );
     if (error) {
       console.error('resume save failed', error.message);
-      return NextResponse.json({ error: 'Details saved, but the résumé did not' }, { status: 500 });
+      return NextResponse.json({ error: 'Details saved, but the resume did not' }, { status: 500 });
     }
   }
 

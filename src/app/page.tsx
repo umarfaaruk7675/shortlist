@@ -22,12 +22,12 @@ const FAQ: [string, string][] = [
     'Not yet, and it would be easy to imply otherwise. Discovery, scoring and tailoring run today. The worker that fills an employer\u2019s form and presses submit is still being built, because no major applicant tracking system lets a third party submit through an API \u2014 it has to be done in a browser, carefully. Until it ships, Shortlist finds and ranks the roles and the last click is yours.',
   ],
   [
-    'Will it lie on my r\u00e9sum\u00e9 to get more interviews?',
-    'No, and that is enforced in code rather than promised. After a r\u00e9sum\u00e9 is tailored it is re-read and compared with your original. If a skill appears that you never claimed, the rewrite is discarded and your r\u00e9sum\u00e9 is sent as written. A r\u00e9sum\u00e9 claiming Kubernetes fails the first screening call anyway.',
+    'Will it lie on my resume to get more interviews?',
+    'No, and that is enforced in code rather than promised. After a resume is tailored it is re-read and compared with your original. If a skill appears that you never claimed, the rewrite is discarded and your resume is sent as written. A resume claiming Kubernetes fails the first screening call anyway.',
   ],
   [
     'What does the match score actually mean?',
-    'It weighs hard requirements you can evidence at 55%, nice-to-haves at 15%, how well the title matches your background at 20%, and years against the stated bar at 10%. No model is involved, so the same job and r\u00e9sum\u00e9 always give the same number, and the covered and missing keywords are listed beside it.',
+    'It weighs hard requirements you can evidence at 55%, nice-to-haves at 15%, how well the title matches your background at 20%, and years against the stated bar at 10%. No model is involved, so the same job and resume always give the same number, and the covered and missing keywords are listed beside it.',
   ],
   [
     'How does it know a requirement from a nice-to-have?',
@@ -35,7 +35,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'What happens when a form asks something odd?',
-    'It stops. An unmet hard requirement, a question with no honest answer in your r\u00e9sum\u00e9, or a human-verification step each hold the application and tell you which it was. It does not guess on your behalf and it does not try to defeat a bot check.',
+    'It stops. An unmet hard requirement, a question with no honest answer in your resume, or a human-verification step each hold the application and tell you which it was. It does not guess on your behalf and it does not try to defeat a bot check.',
   ],
   [
     'Will it answer questions about my race, gender or disability?',
@@ -46,12 +46,12 @@ const FAQ: [string, string][] = [
     'No. One application per person per job is a unique constraint in the database, so a retry storm or a duplicated worker physically cannot produce a second submission.',
   ],
   [
-    'Is my r\u00e9sum\u00e9 used to train anything?',
+    'Is my resume used to train anything?',
     'No. It is stored against your account and readable only by you \u2014 enforced by row-level security in the database rather than by application code. It is sent to a language model only to tailor it for one specific job, and only while you leave tailoring switched on.',
   ],
   [
     'Do I need an account to try it?',
-    'No. Drop a r\u00e9sum\u00e9 on this page and it will tell you which skills it recognised and roughly how many live roles mention them. Nothing is stored until you sign up.',
+    'No. Drop a resume on this page and it will tell you which skills it recognised and roughly how many live roles mention them. Nothing is stored until you sign up.',
   ],
   [
     'How often does the catalogue refresh?',
@@ -88,7 +88,7 @@ export default async function Landing() {
               <Link className="btn-dark big" href="/login">Get started</Link>
               <a className="btn-ghost big" href="#how">See how it works</a>
             </div>
-            <p className="micro">Free to start. No card. Your résumé is never invented on.</p>
+            <p className="micro">Free to start. No card. Your resume is never invented on.</p>
           </div>
 
           <div className="hero2-panel">
@@ -116,7 +116,7 @@ export default async function Landing() {
               <div className="si">Queue <span className="sc">8</span></div>
               <div className="si">Held <span className="sc">5</span></div>
               <div className="sl">You</div>
-              <div className="si">Résumé</div>
+              <div className="si">Resume</div>
               <div className="si">Filters</div>
             </aside>
             <div className="smain">
@@ -167,7 +167,7 @@ export default async function Landing() {
             <div className="feat reveal"><div className="fi">◎</div><h3>Reads the real requirements</h3>
               <p>Separates hard requirements from nice-to-haves, so a tool named in the benefits section never counts as a must.</p></div>
             <div className="feat reveal"><div className="fi">◆</div><h3>Keywords in their words</h3>
-              <p>ATS filters match literally. If the posting says &ldquo;CI/CD&rdquo;, your résumé says CI/CD — not &ldquo;continuous integration&rdquo;.</p></div>
+              <p>ATS filters match literally. If the posting says &ldquo;CI/CD&rdquo;, your resume says CI/CD — not &ldquo;continuous integration&rdquo;.</p></div>
             <div className="feat reveal"><div className="fi">✛</div><h3>Never invents experience</h3>
               <p>Every rewrite is re-checked against your original. A skill that wasn&apos;t there is rejected before it can be sent.</p></div>
             <div className="feat reveal"><div className="fi">⬒</div><h3>Stops when it should</h3>
@@ -183,7 +183,7 @@ export default async function Landing() {
           <h2 className="bighead">What it won&apos;t do.</h2>
           <p className="lede">Worth knowing before you trust it with your name.</p>
           <div className="nots">
-            <div className="not reveal"><b>Invent skills.</b><span>A tailored résumé is checked against your original. If a skill appears that you never claimed, the rewrite is discarded rather than sent.</span></div>
+            <div className="not reveal"><b>Invent skills.</b><span>A tailored resume is checked against your original. If a skill appears that you never claimed, the rewrite is discarded rather than sent.</span></div>
             <div className="not reveal"><b>Defeat bot checks.</b><span>When a form asks for human verification, it stops and hands the application to you. It does not try to get around it.</span></div>
             <div className="not reveal"><b>Apply twice.</b><span>One application per job per person, enforced by a database constraint — not by hoping the retry logic behaves.</span></div>
             <div className="not reveal"><b>Answer for you.</b><span>Veteran, gender, race and disability questions are left blank. Employers must ask them; nothing requires an agent to answer them.</span></div>

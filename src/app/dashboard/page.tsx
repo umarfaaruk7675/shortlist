@@ -112,7 +112,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {(resumeCount ?? 0) === 0 && (
         <div className="notice">
           <div>
-            <b>No résumé on file</b>
+            <b>No resume on file</b>
             <span>Nothing can be scored or applied to until there is one. It takes about a minute.</span>
           </div>
           <Link className="btn-pill solid" href="/onboarding">Add it</Link>
@@ -128,7 +128,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div className="emptybox">
           <b>Nothing scored yet.</b>
           <span>
-            Scoring runs after each job ingest. Once your résumé is saved and the next run finishes,
+            Scoring runs after each job ingest. Once your resume is saved and the next run finishes,
             your matches appear here, best first.
           </span>
         </div>
@@ -161,7 +161,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
         <table className="tbl">
           <thead>
-            <tr><th>Company</th><th>Role</th><th>Résumé</th><th>Status</th><th>Applied</th></tr>
+            <tr><th>Company</th><th>Role</th><th>Resume</th><th>Status</th><th>Applied</th></tr>
           </thead>
           <tbody>
             {shown.length === 0 && (
