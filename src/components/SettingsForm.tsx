@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 interface Prefs {
   titles: string[]; regions: string[]; remoteOnly: boolean;
@@ -15,6 +15,22 @@ export function SettingsForm({ initialResume, initialPrefs }: { initialResume: s
   const [msg, setMsg] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadNote, setUploadNote] = useState('');
+
+  // Pick up a résumé dropped on the landing page before signing up, so it
+  // never has to be provided twice.
+  useEffect(() => {
+    if (initialResume) return;
+    try {
+      const stashed = sessionStorage.getItem('shortlist:resume-draft');
+      if (stashed && stashed.length > 100) {
+        setResume(stashed);
+        setUploadNote('Loaded the résumé you dropped on the home page. Check it looks right, then save.');
+        sessionStorage.removeItem('shortlist:resume-draft');
+      }
+    } catch {
+      // storage unavailable; nothing to restore
+    }
+  }, [initialResume]);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

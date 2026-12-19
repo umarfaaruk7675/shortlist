@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Motion } from '@/components/Motion';
+import { HeroUpload } from '@/components/HeroUpload';
 import { getPublicStats } from '@/lib/stats';
 
 // Rendered per request, not prerendered at build. The stats band is meant to
@@ -41,6 +42,11 @@ export default async function Landing() {
             <a className="btn b-out" href="#how">See how it scores</a>
           </div>
           <p className="micro">No card required · Your résumé is never invented on</p>
+
+          <div className="herodrop">
+            <div className="herodrop-or"><span>or see what it makes of your résumé first</span></div>
+            <HeroUpload />
+          </div>
         </div>
 
         <div className="stage">
