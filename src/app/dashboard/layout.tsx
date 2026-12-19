@@ -36,7 +36,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="shell">
       <header className="topnav">
         <div className="topnav-in">
-          <Link href="/" className="topnav-brand"><Brand /></Link>
+          <Link href="/dashboard" className="topnav-brand"><Brand /></Link>
           <DashNav />
           <div className="topnav-right">
             <span className="quota" title="Applications left in today's cap">{left} left today</span>
