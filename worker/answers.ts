@@ -10,6 +10,8 @@
  * - A required question with no honest answer stops the application.
  */
 
+import { countriesIn } from '../src/lib/geo';
+
 export interface Applicant {
   firstName: string;
   lastName: string;
@@ -49,6 +51,10 @@ export type Decision =
 const has = (label: string, re: RegExp) => re.test(label);
 
 const EEO = /\b(gender|sex\b|race|racial|ethnic|ethnicity|hispanic|latino|veteran|disab|sexual orientation|pronoun|transgender|lgbt)/i;
+// The only consent delegated at sign-up: an employer's standard privacy notice.
+const PRIVACY_ONLY = /(privacy (notice|policy|statement)|data (processing|protection)|gdpr|personal (data|information) (will be|is) (processed|used|stored))/i;
+// Anything else is the applicant's own decision.
+const OTHER_CONSENT = /(background|criminal|credit|drug|reference|polic(e|ing) check|marketing|newsletter|promotional|text message|\bsms\b|whatsapp|talent (pool|community)|future (roles|opportunities)|certify|attest|true and (complete|accurate)|terms (of|and) (use|service|employment)|arbitration|non.?compete)/i;
 const DECLINE = /(decline|prefer not|don.?t wish|do not wish|not to (answer|disclose|say)|choose not|rather not)/i;
 
 /** Pick the option that best matches a wanted answer ("Yes", "No", a country). */
@@ -63,6 +69,24 @@ export function pickOption(options: string[], wanted: string): string | null {
   return contains ?? null;
 }
 
+const YES_OPT = /^\s*(yes|y|i do|i am|i agree|i accept|i acknowledge|agree|accept|acknowledged?)\b/i;
+const NO_OPT = /^\s*(no|n|i do not|i don.?t|i am not)\b/i;
+const HEDGE = /\b(not sure|unsure|maybe|depends|other|prefer not)\b/i;
+
+/**
+ * Pick the option meaning plainly yes or plainly no. "No" must never land on
+ * "Not sure", and "agree" must never land on "I do not agree": anything hedged
+ * or negated is rejected, and more than one candidate means it is ambiguous.
+ */
+export function pickYesNo(options: string[], yes: boolean): string | null {
+  const hits = options.filter((o) => {
+    if (HEDGE.test(o)) return false;
+    if (yes) return YES_OPT.test(o) && !/\b(not|don.?t|do not|no)\b/i.test(o);
+    return NO_OPT.test(o);
+  });
+  return hits.length === 1 ? hits[0]! : null;
+}
+
 function yesNo(v: boolean | null | undefined): string | null {
   return v === true ? 'Yes' : v === false ? 'No' : null;
 }
@@ -73,21 +97,38 @@ function storedAnswer(a: Applicant, key: string): string | null {
   return v ? v : null;
 }
 
-function authFor(a: Applicant) {
-  const wanted = a.jobCountry
-    ? a.workCountries.find((c) => c.country.toLowerCase() === a.jobCountry!.toLowerCase())
-    : a.workCountries.length === 1 ? a.workCountries[0] : undefined;
-  return wanted ?? null;
+/** Countries a question names. A bare lowercase "us" ("work for us") is not the United States. */
+function jurisdictionsIn(label: string): string[] {
+  const found = countriesIn(label);
+  if (found.has('United States') && !/(united states|america|\bU\.?S\.?A?\b)/i.test(label.replace(/\bus\b/g, ''))) {
+    found.delete('United States');
+  }
+  return [...found];
+}
+
+/**
+ * The work-authorisation entry that answers this question. A country named in
+ * the question wins; otherwise the job's country. With neither, or with no
+ * entry for that country, there is no honest answer and the field stops.
+ */
+function authFor(a: Applicant, label: string) {
+  const named = jurisdictionsIn(label);
+  if (named.length > 1) return null;
+  const country = named[0] ?? a.jobCountry;
+  if (!country) return null;
+  return a.workCountries.find((c) => c.country.toLowerCase() === country.toLowerCase()) ?? null;
 }
 
 /** What the applicant's value is for a label, before fitting it to the field type. */
-function valueFor(label: string, a: Applicant): { value: string | null; why: string } | 'resume' | 'eeo' | 'consent' | 'cover' {
+function valueFor(label: string, a: Applicant): { value: string | null; why: string } | 'resume' | 'eeo' | 'consent' | 'other-consent' | 'cover' {
   const l = label.toLowerCase();
 
   if (EEO.test(l)) return 'eeo';
   if (has(l, /\b(resume|résumé|cv)\b/) && !has(l, /cover/)) return 'resume';
   if (has(l, /cover letter/)) return 'cover';
-  if (has(l, /(privacy|consent|acknowledge|i agree|agree to|terms|gdpr|data processing|certify that)/)) return 'consent';
+  if (has(l, /(privacy|consent|acknowledge|i agree|agree to|terms|gdpr|data processing|certify that|authori[sz]e)/) && !has(l, /(authori[sz]ed|eligible) to work/)) {
+    return PRIVACY_ONLY.test(l) && !OTHER_CONSENT.test(l) ? 'consent' : 'other-consent';
+  }
 
   if (has(l, /first name|given name|forename/)) return { value: a.firstName, why: 'first name' };
   if (has(l, /last name|family name|surname/)) return { value: a.lastName, why: 'last name' };
@@ -99,11 +140,11 @@ function valueFor(label: string, a: Applicant): { value: string | null; why: str
   if (has(l, /website|portfolio|personal site|github/)) return { value: a.websiteUrl, why: 'website' };
 
   if (has(l, /(authori[sz]ed|eligible|legally (able|allowed|permitted)|right) to work/)) {
-    const c = authFor(a);
+    const c = authFor(a, label);
     return { value: yesNo(c?.authorized), why: c ? `work authorisation in ${c.country}` : 'work authorisation' };
   }
   if (has(l, /sponsor|visa/)) {
-    const c = authFor(a);
+    const c = authFor(a, label);
     return { value: yesNo(c?.needsSponsorship), why: c ? `sponsorship in ${c.country}` : 'sponsorship' };
   }
   if (has(l, /relocat/)) return { value: storedAnswer(a, 'relocate'), why: 'relocation' };
@@ -144,12 +185,16 @@ export function decide(field: FieldInfo, a: Applicant): Decision {
     if (decline) return { action: 'fill', value: decline, why: 'declined to self-identify' };
     return { action: 'stop', why: `Requires a demographic answer: "${field.label}"` };
   }
+  if (v === 'other-consent') {
+    // Background checks, marketing, attestations: not ours to agree to.
+    return req ? { action: 'stop', why: `Asks for a consent only you can give: "${field.label}"` } : { action: 'skip', why: 'optional consent left for you' };
+  }
   if (v === 'consent') {
     // Agreed to at sign-up: Shortliz submits on the user's behalf, which
-    // includes accepting an employer's standard privacy notice.
-    if (field.kind === 'checkbox') return req ? { action: 'check', why: 'privacy acknowledgement' } : { action: 'skip', why: 'optional consent' };
-    const yes = pickOption(field.options, 'Yes') ?? pickOption(field.options, 'I agree') ?? pickOption(field.options, 'agree');
-    if (yes) return req ? { action: 'fill', value: yes, why: 'privacy acknowledgement' } : { action: 'skip', why: 'optional consent' };
+    // includes accepting an employer's standard privacy notice, and nothing more.
+    if (field.kind === 'checkbox') return req ? { action: 'check', why: 'privacy notice acknowledgement' } : { action: 'skip', why: 'optional consent' };
+    const yes = pickYesNo(field.options, true);
+    if (yes) return req ? { action: 'fill', value: yes, why: 'privacy notice acknowledgement' } : { action: 'skip', why: 'optional consent' };
     return req ? { action: 'stop', why: `Unclear consent question: "${field.label}"` } : { action: 'skip', why: 'optional consent' };
   }
   if (field.kind === 'file') {
@@ -163,12 +208,15 @@ export function decide(field: FieldInfo, a: Applicant): Decision {
 
   if (field.kind === 'checkbox') {
     if (/^yes$/i.test(value)) return { action: 'check', why };
-    return req ? { action: 'stop', why: `Required checkbox the answer is "${value}" for: "${field.label}"` } : { action: 'skip', why };
+    return req ? { action: 'stop', why: `Required checkbox your saved answer does not allow: "${field.label}"` } : { action: 'skip', why };
   }
   if (field.kind === 'select' || field.kind === 'radio') {
-    const opt = pickOption(field.options, value);
+    const opt = /^yes$/i.test(value) ? pickYesNo(field.options, true)
+      : /^no$/i.test(value) ? pickYesNo(field.options, false)
+      : pickOption(field.options, value);
     if (opt) return { action: 'fill', value: opt, why };
-    return req ? { action: 'stop', why: `None of the options fit "${value}" for "${field.label}"` } : { action: 'skip', why };
+    // The reason is printed in public logs: name the field, never the answer.
+    return req ? { action: 'stop', why: `None of the options fit your saved answer for "${field.label}"` } : { action: 'skip', why };
   }
   return { action: 'fill', value, why };
 }

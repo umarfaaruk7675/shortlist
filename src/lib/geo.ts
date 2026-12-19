@@ -102,7 +102,10 @@ function place(country: string): Place {
     : ['Ghana', 'Morocco'].includes(country) ? ['emea', 'africa']
     : country === 'Peru' ? ['americas', 'latam']
     : [];
-  return { terms: [country.toLowerCase()], regions };
+  // Free text from a profile becomes part of a regex: keep only letters,
+  // digits, spaces, apostrophes and hyphens ("Congo (DRC)" -> "congo").
+  const term = country.toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^\p{L}\p{N} '-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  return { terms: term ? [term] : [], regions };
 }
 
 /** Words a region is written as in a location string. */
@@ -118,6 +121,8 @@ const REGION_TERMS: Record<Region, string[]> = {
   africa: ['africa'],
   oceania: ['oceania', 'anz'],
 };
+
+const RESTRICTED_RE = /\b(only|based in|must (be|reside|live)|residents?|located in|citizens?)\b/i;
 
 const GLOBAL_TERMS = ['worldwide', 'anywhere', 'global', 'globally', 'international', 'any location', 'all locations'];
 
@@ -176,6 +181,9 @@ export function jobFitsCountries(location: string | null, isRemote: boolean, wan
   if (wanted.some((c) => found.has(c))) return true;
   if (!isRemote) return false;
 
+  // "Remote - US only (global team)": a stated restriction to other countries
+  // beats a descriptor like "global".
+  if (found.size && RESTRICTED_RE.test(loc)) return false;
   if (GLOBAL_RE.test(loc)) return true;
   const regions = regionsIn(loc);
   const wantedRegions = new Set(wanted.flatMap((c) => place(c).regions));

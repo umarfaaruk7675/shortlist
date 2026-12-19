@@ -25,12 +25,13 @@ export async function GET(request: NextRequest) {
   // put 64,000 jobs and 542 MB into a 500 MB database, and 42,000 of those
   // were already too old for any feed to show. The app never looks past 30
   // days, so neither does storage.
+  // Jobs that application history or a saved/active match points at are kept:
+  // deleting them would cascade away the user's tracker. prune_old_jobs (0008)
+  // enforces that in SQL. If the function is missing, skip pruning rather than
+  // fall back to an unsafe delete.
   const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const { error: pruneErr, count: pruned } = await supabase
-    .from('jobs')
-    .delete({ count: 'estimated' })
-    .or(`posted_at.lt.${cutoff},and(posted_at.is.null,first_seen_at.lt.${cutoff})`);
-  if (pruneErr) console.error('retention prune failed', pruneErr.message);
+  const { data: pruned, error: pruneErr } = await supabase.rpc('prune_old_jobs', { p_cutoff: cutoff });
+  if (pruneErr) console.error('retention prune skipped', pruneErr.message);
 
   // Leave headroom under Vercel's 300s ceiling so the run can always finish
   // writing and return a summary rather than being killed mid-upsert.
@@ -39,12 +40,17 @@ export async function GET(request: NextRequest) {
 
   // Rotation: stalest first, never-polled before everything. Over successive
   // runs the whole catalogue cycles instead of refreshing the same head.
-  const { data: known } = await supabase
+  const { data: known, error: knownErr } = await supabase
     .from('companies')
     .select('id, provider, board_slug, name')
     .eq('active', true)
     .order('last_polled_at', { ascending: true, nullsFirst: true })
     .limit(MAX_BOARDS_PER_RUN);
+
+  if (knownErr) {
+    console.error('board rotation query failed', knownErr.message);
+    return NextResponse.json({ ok: false, error: 'Board rotation query failed. Run the latest Supabase migration.' }, { status: 500 });
+  }
 
   let boards = (known ?? []).map((c) => ({
     id: c.id as string, provider: c.provider as 'greenhouse' | 'lever' | 'ashby',
@@ -132,9 +138,18 @@ export async function GET(request: NextRequest) {
         }
         continue;
       }
+      // The fetch succeeded, so anything this board no longer lists has closed.
+      // Done before the empty check: an empty board closes all its postings.
+      const { error: closeErr } = await supabase.rpc('close_missing_postings', {
+        p_company_id: board.id,
+        p_seen: result.jobs.map((j) => j.atsJobId),
+      });
+      if (closeErr) console.error('close missing postings failed', closeErr.message);
       if (!result.jobs.length) continue;
 
-      const rows = result.jobs.map((j) => ({
+      // Postings older than the retention window would be pruned again next
+      // run; do not re-insert them only to delete them.
+      const rows = result.jobs.filter((j) => !j.postedAt || !(new Date(j.postedAt).getTime() < Date.parse(cutoff))).map((j) => ({
         company_id: board.id,
         provider: j.provider,
         ats_job_id: j.atsJobId,
@@ -186,7 +201,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     newBoardsSeeded: seeded,
-    staleJobsPruned: pruned ?? 0,
+    staleJobsPruned: typeof pruned === 'number' ? pruned : 0,
     boardsPolled: processed,
     jobsUpserted: upserted,
     stoppedEarly,

@@ -133,6 +133,55 @@ export function validateFactsPreserved(
   return { ok: missing.length === 0, missing };
 }
 
+const MONTH_YEAR = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(19|20)\d{2}\b/gi;
+
+/** Names, tools, numbers: tokens a rewrite may move but must never introduce. */
+function factTokens(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const line of text.split('\n')) {
+    // Skip the first word of each sentence or bullet: rewording may capitalise a verb.
+    const words = line.split(/\s+/).filter(Boolean);
+    words.forEach((raw, i) => {
+      const w = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, '');
+      if (w.length < 2) return;
+      const sentenceStart = i === 0 || /[.!?:;•\-–]$/.test(words[i - 1]!);
+      const special = /\d|[+#/]|[a-z][A-Z]|^[A-Z]{2,}$/.test(w);
+      if (special || (!sentenceStart && /^\p{Lu}/u.test(w))) out.add(w.toLowerCase());
+    });
+  }
+  return out;
+}
+
+/**
+ * The stricter guarantee the skill taxonomy alone cannot give: a rewrite may
+ * not introduce any name, tool, number or capitalised term that the original
+ * lacks (an unknown tool like "Ansible" is caught here), every month-year date
+ * survives, and every capitalised word on a dated line (employer, title) is kept.
+ */
+export function validateNoNewTerms(
+  originalResume: string,
+  generatedResume: string
+): { ok: boolean; problems: string[] } {
+  const before = factTokens(originalResume);
+  const beforeText = originalResume.toLowerCase();
+  const added = [...factTokens(generatedResume)].filter((t) => !before.has(t) && !beforeText.includes(t));
+
+  const dates = (t: string) => new Set((t.match(MONTH_YEAR) ?? []).map((d) => d.toLowerCase().replace(/\s+/g, ' ')));
+  const genDates = dates(generatedResume);
+  const lostDates = [...dates(originalResume)].filter((d) => !genDates.has(d));
+
+  const genLower = generatedResume.toLowerCase();
+  const lostHeaders: string[] = [];
+  for (const line of originalResume.split('\n')) {
+    if (!/\b(19|20)\d{2}\b/.test(line)) continue;
+    for (const w of line.match(/\p{Lu}[\p{L}&.'-]+/gu) ?? []) {
+      if (!genLower.includes(w.toLowerCase())) lostHeaders.push(w);
+    }
+  }
+  const problems = [...added.map((t) => `added ${t}`), ...lostDates.map((d) => `changed ${d}`), ...lostHeaders.map((w) => `dropped ${w}`)];
+  return { ok: problems.length === 0, problems };
+}
+
 /** Gaps shown to the user — the reason an application gets held rather than sent. */
 export function describeGaps(coverage: Coverage, jd: JdAnalysis): string[] {
   const gaps: string[] = [];

@@ -74,6 +74,8 @@ export function ResumeBuilder({ initial, userKey, next }: { initial: ResumeData;
   useEffect(() => {
     try {
       const draft = localStorage.getItem(storeKey);
+      // Restored after mount on purpose: localStorage does not exist on the server.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (draft) setD((cur) => ({ ...cur, ...JSON.parse(draft) }));
     } catch { /* storage unavailable */ }
   }, [storeKey]);

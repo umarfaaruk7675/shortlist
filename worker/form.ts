@@ -18,7 +18,8 @@ export type Outcome =
   | { status: 'submitted'; ref: string; answers: Answer[] }
   | { status: 'needs_human'; reason: string; answers: Answer[] }
   | { status: 'failed'; error: string; retry: boolean; answers: Answer[] }
-  | { status: 'dry_run'; answers: Answer[]; stops: string[] };
+  | { status: 'dry_run'; answers: Answer[]; stops: string[] }
+  | { status: 'cancelled'; reason: string; answers: Answer[] };
 
 export interface Answer { label: string; action: Decision['action']; value?: string; why: string }
 
@@ -168,7 +169,11 @@ export async function applyOnPage(
   applyUrl: string,
   applicant: Applicant,
   resumePath: string,
-  opts: { submit: boolean; screenshot?: string; provider?: Provider }
+  opts: {
+    submit: boolean; screenshot?: string; provider?: Provider;
+    /** Runs right before the submit click. Return false to stop without submitting. */
+    beforeSubmit?: () => Promise<boolean>;
+  }
 ): Promise<Outcome> {
   const provider = opts.provider ?? providerOf(applyUrl);
   if (provider === 'other') {
@@ -228,9 +233,10 @@ export async function applyOnPage(
     try {
       await fill(page, f, d, resumePath);
       if (d.action === 'resume') await page.waitForTimeout(2_500);
-    } catch (err) {
+    } catch {
       if (f.required) stops.push(`Could not fill "${f.label}"`);
-      console.warn(`fill failed for "${f.label}":`, err instanceof Error ? err.message.split('\n')[0] : err);
+      // Public log: the field label only, never the value or the browser's message.
+      console.warn(`fill failed for "${f.label.slice(0, 70)}"`);
     }
   }
 
@@ -247,14 +253,26 @@ export async function applyOnPage(
     .filter({ hasNotText: /linkedin|indeed|seek|google|autofill|import/i }).last();
   if (!(await submit.count())) return { status: 'failed', error: 'Could not find the submit button.', retry: false, answers };
 
+  // Last check (auto apply still on, job not passed) and the submission intent
+  // is written down, so a crash after the click is never retried blindly.
+  if (opts.beforeSubmit && !(await opts.beforeSubmit())) {
+    return { status: 'cancelled', reason: 'Cancelled before submitting: auto apply was switched off, the job was passed, or the company was excluded.', answers };
+  }
+
   const before = page.url();
+  // Some forms already say "thank you for your interest" before submitting.
+  // Only a confirmation that appears after the click counts.
+  const textBefore = (await page.textContent('body').catch(() => '')) ?? '';
+  const successBefore = SUCCESS.test(textBefore);
   await submit.click();
 
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     await page.waitForTimeout(1_000);
     const text = (await page.textContent('body').catch(() => '')) ?? '';
-    if (SUCCESS.test(text) || (page.url() !== before && /(confirm|thank|success)/i.test(page.url()))) {
+    const urlConfirms = page.url() !== before && /(confirm|thank|success)/i.test(page.url());
+    const newConfirmation = SUCCESS.test(text) && (!successBefore || (text !== textBefore && !(await submit.count().catch(() => 1))));
+    if (urlConfirms || newConfirmation) {
       return { status: 'submitted', ref: page.url(), answers };
     }
     if (await visibleChallenge(page)) {

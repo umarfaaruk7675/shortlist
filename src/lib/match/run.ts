@@ -6,8 +6,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { scoreBatch, type ScorableJob, type UserCriteria } from './pipeline';
-import { jobFitsCountries } from '../geo';
+import { passesFilters, scoreBatch, type ScorableJob, type UserCriteria } from './pipeline';
 
 export interface PrefRow {
   user_id: string;
@@ -59,18 +58,30 @@ export async function scoreAndStore(
 ): Promise<UserRunResult> {
   const { data: resume } = await supabase
     .from('resumes')
-    .select('id, parsed_text, label')
+    .select('id, parsed_text, parsed')
     .eq('user_id', u.user_id)
     .eq('is_default', true)
     .maybeSingle();
   if (!resume?.parsed_text) return { matches: 0, queued: 0 };
 
   // Skip anything already scored for this user; re-scoring is wasted work and
-  // would churn statuses the user has already acted on.
-  const { data: seen } = await supabase.from('matches').select('job_id').eq('user_id', u.user_id);
-  const seenIds = new Set((seen ?? []).map((m) => m.job_id as string));
+  // would churn statuses the user has already acted on. Paged: PostgREST caps
+  // a response, and a truncated list would re-offer old jobs forever.
+  const seenIds = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error } = await supabase
+      .from('matches').select('job_id').eq('user_id', u.user_id)
+      .order('job_id').range(from, from + 999);
+    if (error) { console.error(`seen matches read failed for ${u.user_id}`, error.message); return { matches: 0, queued: 0 }; }
+    for (const m of page ?? []) seenIds.add(m.job_id as string);
+    if (!page || page.length < 1000) break;
+  }
   const fresh = jobs.filter((j) => !seenIds.has(j.id));
-  const scored = fresh.length ? scoreBatch(fresh, resume.parsed_text, resume.label ?? '', criteriaOf(u)).slice(0, 200) : [];
+  // Title credit goes to what the candidate is: the builder headline, else the
+  // titles they asked for. Never the storage label ("Default").
+  const headline = ((resume.parsed as { builder?: { headline?: string } } | null)?.builder?.headline ?? '').trim();
+  const candidateTitle = headline || (u.titles ?? []).join(' / ');
+  const scored = fresh.length ? scoreBatch(fresh, resume.parsed_text, candidateTitle, criteriaOf(u)).slice(0, 200) : [];
 
   let stored = 0;
   if (scored.length) {
@@ -108,31 +119,38 @@ export async function scoreAndStore(
  */
 async function queueEligible(supabase: SupabaseClient, u: PrefRow, resumeId: string): Promise<number> {
   const since = new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString();
-  const { count: today } = await supabase
-    .from('applications')
-    .select('*', { count: 'exact', head: true })
-    .eq('user_id', u.user_id)
-    .gte('queued_at', since);
-  const room = Math.max(0, (u.daily_cap ?? 20) - (today ?? 0));
+  // Count what is waiting or running plus what was submitted today, however
+  // long ago it was queued. A failed count stops queueing rather than
+  // treating the user as having used nothing.
+  const [{ count: waiting, error: wErr }, { count: sentToday, error: sErr }] = await Promise.all([
+    supabase.from('applications').select('*', { count: 'exact', head: true })
+      .eq('user_id', u.user_id).in('status', ['queued', 'running']),
+    supabase.from('applications').select('*', { count: 'exact', head: true })
+      .eq('user_id', u.user_id).eq('status', 'submitted').gte('submitted_at', since),
+  ]);
+  if (wErr || sErr) {
+    console.error(`queue capacity check failed for ${u.user_id}`, (wErr ?? sErr)!.message);
+    return 0;
+  }
+  const room = Math.max(0, (u.daily_cap ?? 20) - (waiting ?? 0) - (sentToday ?? 0));
   if (!room) return 0;
 
   const { data: candidates } = await supabase
     .from('matches')
-    .select('id, job_id, score, jobs(location, is_remote, posted_at, closed_at)')
+    .select('id, job_id, score, jobs(id, title, location, is_remote, posted_at, closed_at, companies(name))')
     .eq('user_id', u.user_id)
     .eq('status', 'new')
     .gte('score', u.min_match_score ?? 80)
     .order('score', { ascending: false })
     .limit(200);
 
-  const maxAge = (u.max_job_age_days ?? 7) * 86_400_000;
-  const regions = u.regions ?? [];
+  // The same filter scoring uses, against today's preferences: a match scored
+  // before the user excluded a company or changed titles must not slip through.
+  const criteria = criteriaOf(u);
   const pick = (candidates ?? []).filter((m) => {
-    const j = m.jobs as unknown as { location: string | null; is_remote: boolean; posted_at: string | null; closed_at: string | null } | null;
+    const j = m.jobs as unknown as (Record<string, unknown> & { closed_at: string | null }) | null;
     if (!j || j.closed_at) return false;
-    if (u.remote_only && !j.is_remote) return false;
-    if (j.posted_at && Date.now() - new Date(j.posted_at).getTime() > maxAge) return false;
-    return jobFitsCountries(j.location, j.is_remote, regions);
+    return passesFilters(toScorable([j])[0]!, criteria);
   }).slice(0, room);
   if (!pick.length) return 0;
 
@@ -142,12 +160,15 @@ async function queueEligible(supabase: SupabaseClient, u: PrefRow, resumeId: str
       pick.map((m) => ({ user_id: u.user_id, job_id: m.job_id, match_id: m.id, resume_id: resumeId, status: 'queued' as const })),
       { onConflict: 'user_id,job_id', ignoreDuplicates: true }
     )
-    .select('id');
+    .select('id, match_id');
   if (error) {
     console.error(`enqueue failed for ${u.user_id}`, error.message);
     return 0;
   }
-  await supabase.from('matches').update({ status: 'queued' }).in('id', pick.map((m) => m.id));
+  // Only matches that really got a new application move to queued; an ignored
+  // duplicate (already applied) keeps its status.
+  const inserted = (rows ?? []).map((r) => r.match_id as string).filter(Boolean);
+  if (inserted.length) await supabase.from('matches').update({ status: 'queued' }).in('id', inserted);
   return rows?.length ?? 0;
 }
 
@@ -202,12 +223,14 @@ export async function scoreUserSoon(supabase: SupabaseClient, userId: string, ms
  */
 export async function rescoreAfterResumeChange(supabase: SupabaseClient, userId: string) {
   try {
-    await supabase
+    const { error } = await supabase
       .from('matches')
       .delete()
       .eq('user_id', userId)
       .eq('saved', false)
       .in('status', ['new', 'skipped', 'held']);
+    // Old scores left in place would block rescoring against the new resume.
+    if (error) throw new Error(error.message);
   } catch (err) {
     console.error('clearing old matches failed', err instanceof Error ? err.message : err);
   }

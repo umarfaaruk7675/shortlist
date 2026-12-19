@@ -68,6 +68,8 @@ export default async function Jobs({
       .is('closed_at', null);
     if (q) query = query.ilike('title', `%${q}%`);
     if (remoteOnly) query = query.eq('is_remote', true);
+    // Server component, rendered per request: reading the clock here is intended.
+    // eslint-disable-next-line react-hooks/purity
     if (days > 0) query = query.gte('posted_at', new Date(Date.now() - days * 86_400_000).toISOString());
     if (withGeo && geo) query = query.or(geo);
     return query

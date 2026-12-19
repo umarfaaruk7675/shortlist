@@ -103,6 +103,8 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
     try {
       const stash = sessionStorage.getItem(STASH_KEY);
       if (stash && stash.length >= 120) {
+        // Restored after mount on purpose: sessionStorage does not exist on the server.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setResumeText(stash);
         setFileName('from the home page');
       }

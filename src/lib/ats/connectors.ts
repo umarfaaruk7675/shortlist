@@ -9,7 +9,7 @@
  * adding a provider is one file and one entry in the registry.
  */
 
-import type { AtsProvider, FormField, JobDetail, NormalizedJob } from './types';
+import type { AtsProvider, JobDetail, NormalizedJob } from './types';
 import { finalize, mapGreenhouseQuestions } from './normalize';
 import { toPlainText } from '../match/keywords';
 
@@ -167,7 +167,7 @@ export const lever: Connector = {
 interface AsJob {
   id: string; title: string; jobUrl?: string; applyUrl?: string; publishedAt?: string;
   location?: string; department?: string; team?: string; employmentType?: string;
-  isRemote?: boolean; descriptionHtml?: string; descriptionPlain?: string;
+  isRemote?: boolean; isListed?: boolean; workplaceType?: string; descriptionHtml?: string; descriptionPlain?: string;
   compensation?: { compensationTierSummary?: string };
   compensationTiers?: Array<{ minValue?: number; maxValue?: number; currency?: string }>;
 }
@@ -178,7 +178,8 @@ export const ashby: Connector = {
     const data = await getJson<{ jobs?: AsJob[] }>(
       `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}?includeCompensation=true`
     );
-    return (data.jobs ?? []).map((j) => {
+    // Unlisted postings are meant to be reachable only by direct link.
+    return (data.jobs ?? []).filter((j) => j.isListed !== false).map((j) => {
       const tier = j.compensationTiers?.[0];
       return finalize({
         provider: 'ashby',
@@ -189,7 +190,8 @@ export const ashby: Connector = {
         descriptionHtml: j.descriptionHtml ?? null,
         descriptionText: j.descriptionPlain ?? null,
         location: j.location ?? null,
-        workplaceType: j.isRemote ? 'Remote' : null,
+        // Ashby sets isRemote for hybrid roles too; workplaceType tells them apart.
+        workplaceType: j.workplaceType ?? (j.isRemote ? 'Remote' : null),
         department: j.department ?? j.team ?? null,
         employmentType: j.employmentType ?? null,
         salaryMin: tier?.minValue ?? null,

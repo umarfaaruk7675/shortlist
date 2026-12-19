@@ -58,5 +58,17 @@ export async function POST(request: NextRequest) {
   // not tell one user whether another user's row exists.
   if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
+  // Passing on a job also cancels any application still waiting in the queue,
+  // so the worker never applies to something the user turned down. RLS keeps
+  // this to the user's own rows; running or submitted rows are left alone.
+  if (action === 'pass') {
+    const { error: cancelErr } = await supabase
+      .from('applications')
+      .update({ status: 'abandoned', last_error: 'Cancelled: you passed on this job' })
+      .eq('match_id', id)
+      .eq('status', 'queued');
+    if (cancelErr) console.error('queued application cancel failed', cancelErr.message);
+  }
+
   return NextResponse.json({ ok: true });
 }

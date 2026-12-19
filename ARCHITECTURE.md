@@ -37,10 +37,10 @@ Last updated 19 December 2026.
                     └────────────────────┬────────────────────┘      scoped
                                          │                            by RLS
                     ┌────────────────────▼────────────────────┐
-                    │  apply worker          NOT BUILT        │
-                    │  claim_applications() exists and is     │
-                    │  tested; the browser automation that    │
-                    │  fills an employer's form does not      │
+                    │  apply worker (worker/, GitHub Actions) │
+                    │  Playwright fills Greenhouse, Lever and │
+                    │  Ashby forms; dry run unless the repo   │
+                    │  variable APPLY_LIVE=1                  │
                     └─────────────────────────────────────────┘
 ```
 
@@ -182,9 +182,11 @@ and logs who looked at whom.
 
 **Not built:**
 
-- **The apply worker.** The largest remaining piece. Nothing has been submitted
-  to any employer.
-- **LLM tailoring is wired but unproven** — no live model call has been made.
+- **Live submissions are off by default.** The apply worker is built and
+  self-tested (worker/selftest.ts) and runs every 2 hours in dry-run mode;
+  it submits only when the repository variable APPLY_LIVE is 1.
+- **LLM tailoring is guarded but young.** A rewrite is discarded unless it
+  adds no skill, tool, name or number and keeps every employer and date.
 - **Admin UI.** The database side is applied and working; the pages are not.
 - **Billing.** Prices are on the page; no payment processing exists.
 
@@ -208,8 +210,7 @@ and logs who looked at whom.
    catalogue filling with links you cannot apply through.
 2. **Prove the tailoring path** with one real model call, end to end, checking
    the anti-fabrication guard fires on live output rather than fixtures.
-3. **The apply worker.** A long-lived process with Playwright, adapters per ATS,
-   and a human-escalation queue for anything it will not do on its own. Needs a
-   host that is not Vercel.
+3. **Turn on live applying** after reviewing dry-run logs (APPLY_LIVE=1), and
+   add adapters beyond Greenhouse, Lever and Ashby.
 4. **Admin UI** over the view and audit function that already exist.
 5. **Billing**, only once applications are actually being sent.
