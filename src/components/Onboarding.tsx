@@ -2,7 +2,11 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowLeft, ArrowRight, ChevronRight, FileCheck2, Upload, X } from 'lucide-react';
 import { COUNTRIES, AUTH_BASIS } from '@/lib/countries';
+import { STASH_KEY } from '@/components/HeroUpload';
+import { EASE } from '@/components/motion';
 
 type Tri = boolean | null;
 
@@ -30,6 +34,8 @@ export interface OnboardingSeed {
   remoteOnly: boolean;
   hasResume: boolean;
 }
+
+const STEPS = ['Resume', 'About you', 'Work eligibility', 'Job feed'];
 
 const LEVELS = [
   { id: 'internship', label: 'Internship' },
@@ -85,11 +91,14 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
   const [levels, setLevels] = useState<string[]>(seed.levels);
   const [remoteOnly, setRemoteOnly] = useState(seed.remoteOnly);
   const [showMore, setShowMore] = useState(false);
+  const [dir, setDir] = useState(1);
+
+  const go = (to: number) => { setDir(to > step ? 1 : -1); setErr(''); setStep(to); };
 
   // A resume stashed by the landing-page drop zone follows the user in.
   useEffect(() => {
     try {
-      const stash = sessionStorage.getItem('shortlist:resume-draft');
+      const stash = sessionStorage.getItem(STASH_KEY);
       if (stash && stash.length >= 120) {
         setResumeText(stash);
         setFileName('from the home page');
@@ -159,7 +168,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
         setBusy(false);
         return;
       }
-      try { sessionStorage.removeItem('shortlist:resume-draft'); } catch { /* ignore */ }
+      try { sessionStorage.removeItem(STASH_KEY); } catch { /* ignore */ }
       router.push('/dashboard');
       router.refresh();
     } catch {
@@ -168,370 +177,370 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
     }
   }
 
-  const resumeState = parsing ? 'reading' : resumeText ? 'done' : 'waiting';
-  const pct = [12, 40, 72, 100][step];
+  const resumeState = parsing ? 'reading' : resumeText || seed.hasResume ? 'done' : 'waiting';
+
+  const yn = (on: boolean | null, set: (v: boolean) => void) => (
+    <div className="seg">
+      <button type="button" className={on === true ? 'on' : ''} aria-pressed={on === true} onClick={() => set(true)}>Yes</button>
+      <button type="button" className={on === false ? 'on' : ''} aria-pressed={on === false} onClick={() => set(false)}>No</button>
+    </div>
+  );
+
+  const tags = (items: string[], remove: (v: string) => void) => items.length > 0 && (
+    <div className="tags">
+      <AnimatePresence initial={false}>
+        {items.map((t) => (
+          <motion.span className="tag" key={t} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ duration: 0.18 }}>
+            {t}
+            <button type="button" onClick={() => remove(t)} aria-label={`Remove ${t}`}><X /></button>
+          </motion.span>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
 
   return (
     <div className="ob">
-      <div className="ob-card">
-        <div className="ob-top">
-          <span>Step {Math.max(1, step)} of 3</span>
-          {step > 0 && (
-            <button className="ob-back" type="button" onClick={() => setStep((s) => s - 1)}>
-              ← Back
-            </button>
-          )}
-        </div>
-        <div className="ob-prog"><i style={{ width: `${pct}%` }} /></div>
-
-        <div className="ob-body">
-          <div className="ob-rail">
-            <div className="ob-railrow">
-              <span className="ob-raillabel">Resume</span>
-              <span className={`ob-pill ob-pill-${resumeState}`}>
-                {resumeState === 'done' ? 'done' : resumeState === 'reading' ? 'reading' : 'waiting'}
-              </span>
-            </div>
-            <p className="ob-railp">
-              {resumeState === 'done'
-                ? `We read your resume and recognised ${skills.length || 'your'} skills. Only these can be claimed on your behalf.`
-                : 'Upload your resume and we pull out your skills, roles and dates. Nothing is invented.'}
-            </p>
-            <h4 className="ob-railh">Why we ask</h4>
-            <p className="ob-railp">
-              Every application form asks these same questions. Answer them once here and
-              they are filled in for you from then on.
-            </p>
-            {skills.length > 0 && (
-              <>
-                <h4 className="ob-railh">Recognised</h4>
-                <div className="ob-chips">
-                  {skills.slice(0, 14).map((s) => <span className="kw kw-y" key={s}>{s}</span>)}
-                  {skills.length > 14 && <span className="kw">+{skills.length - 14}</span>}
-                </div>
-              </>
-            )}
+      <div className="ob-steps" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+        {STEPS.map((label, k) => (
+          <div key={label} className={`ob-step${k === step ? ' on' : ''}${k < step ? ' done' : ''}`}>
+            <i>
+              <motion.b initial={false} animate={{ scaleX: k <= step ? 1 : 0 }} transition={{ duration: 0.5, ease: EASE }} />
+            </i>
+            {label}
           </div>
+        ))}
+      </div>
 
-          <div className="ob-main">
-            {step === 0 && (
-              <>
-                <div className="ob-eyebrow">Resume</div>
-                <h2 className="ob-h2">Upload your resume.</h2>
-                <p className="ob-lede">
-                  We pull out your experience and skills. You can check them before anything is sent.
-                </p>
+      <motion.div className="ob-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}>
+        <aside className="ob-rail">
+          <h4>Resume</h4>
+          <span className={`ob-status ${resumeState}`}>
+            {resumeState === 'done' ? (resumeText ? 'Read' : 'On file') : resumeState === 'reading' ? 'Reading…' : 'Waiting'}
+          </span>
+          <p>
+            {resumeState === 'done'
+              ? skills.length > 0
+                ? `We recognised ${skills.length} skills. Only these can be claimed on your behalf.`
+                : 'Your resume is ready. Skills are recognised when you finish setup.'
+              : 'Upload your resume and we pull out your skills, roles and dates. Nothing is invented.'}
+          </p>
+          {skills.length > 0 && (
+            <div className="chips">
+              {skills.slice(0, 14).map((s) => <span className="kw kw-y" key={s}>{s}</span>)}
+              {skills.length > 14 && <span className="kw">+{skills.length - 14}</span>}
+            </div>
+          )}
+          <h4>Why we ask</h4>
+          <p>Every application form asks these same questions. Answer them once here and they are filled in for you from then on.</p>
+        </aside>
 
-                {!resumeText && (
-                  <div
-                    className={`dropzone${dragging ? ' dragging' : ''}${err ? ' bad' : ''}`}
-                    onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-                    onDragLeave={() => setDragging(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setDragging(false);
-                      const file = e.dataTransfer.files?.[0];
-                      if (file) void takeFile(file);
-                    }}
-                    onClick={() => fileRef.current?.click()}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') fileRef.current?.click(); }}
-                  >
-                    <div className="dz-icon">↑</div>
-                    <div className="dz-title">{parsing ? 'Reading your resume…' : 'Drop your resume here, or browse'}</div>
-                    <div className="dz-sub">PDF, Word .docx or plain text · up to 5 MB</div>
-                  </div>
-                )}
+        <div className="ob-main">
+          <AnimatePresence mode="wait" custom={dir} initial={false}>
+            <motion.div
+              key={step}
+              custom={dir}
+              initial={{ opacity: 0, x: dir * 28 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: dir * -28 }}
+              transition={{ duration: 0.32, ease: EASE }}
+            >
+              {step === 0 && (
+                <>
+                  <div className="kicker">Step 1 · Resume</div>
+                  <h2>Upload your resume.</h2>
+                  <p className="lede">We pull out your experience and skills. You can check them before anything is sent.</p>
 
-                {resumeText && (
-                  <div className="ob-file">
-                    <span className="ob-fileicon">✓</span>
-                    <span className="ob-filemeta">
-                      <b>{fileName || 'Your resume'}</b>
-                      <span>{resumeText.length.toLocaleString()} characters · {skills.length} skills recognised</span>
-                    </span>
-                    <button
-                      className="ob-x"
-                      type="button"
-                      onClick={() => { setResumeText(''); setSkills([]); setFileName(''); }}
-                      aria-label="Remove resume"
-                    >×</button>
-                  </div>
-                )}
-
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".pdf,.docx,.txt,.md,application/pdf"
-                  hidden
-                  onChange={(e) => { const file = e.target.files?.[0]; if (file) void takeFile(file); }}
-                />
-
-                <p className="ob-fine">
-                  A scanned PDF has no text in it to read. If yours is a scan, export a text PDF
-                  from Word or Google Docs first.
-                </p>
-              </>
-            )}
-
-            {step === 1 && (
-              <>
-                <div className="ob-eyebrow">Location</div>
-                <h2 className="ob-h2">Where do you live?</h2>
-                <p className="ob-lede">Most application forms want a full address. We fill it in from here.</p>
-
-                <div className="fld">
-                  <label className="ob-lab" htmlFor="ob-name">Full name</label>
-                  <input id="ob-name" type="text" autoComplete="name" className="ob-in"
-                    value={f.fullName} onChange={set('fullName')} placeholder="As it appears on your resume" />
-                </div>
-
-                <div className="fld">
-                  <label className="ob-lab" htmlFor="ob-addr">Address</label>
-                  <input id="ob-addr" type="text" autoComplete="street-address" className="ob-in"
-                    value={f.addressLine} onChange={set('addressLine')} placeholder="Street and number" />
-                </div>
-
-                <div className="ob-two">
-                  <div className="fld">
-                    <label className="ob-lab" htmlFor="ob-city">City</label>
-                    <input id="ob-city" type="text" autoComplete="address-level2" className="ob-in"
-                      value={f.city} onChange={set('city')} placeholder="Hyderabad" />
-                  </div>
-                  <div className="fld">
-                    <label className="ob-lab" htmlFor="ob-zip">Postcode / ZIP</label>
-                    <input id="ob-zip" type="text" inputMode="numeric" autoComplete="postal-code" className="ob-in"
-                      value={f.postalCode} onChange={set('postalCode')} placeholder="500001" />
-                  </div>
-                </div>
-
-                <div className="ob-two">
-                  <div className="fld">
-                    <label className="ob-lab" htmlFor="ob-country">Country</label>
-                    <select id="ob-country" autoComplete="country-name" className="ob-in"
-                      value={f.country} onChange={set('country')}>
-                      <option value="">Select a country…</option>
-                      {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </div>
-                  <div className="fld">
-                    <label className="ob-lab" htmlFor="ob-state">State / region</label>
-                    <input id="ob-state" type="text" autoComplete="address-level1" className="ob-in"
-                      value={f.state} onChange={set('state')} placeholder="Telangana" />
-                  </div>
-                </div>
-              </>
-            )}
-
-            {step === 2 && (
-              <>
-                <div className="ob-eyebrow">Work eligibility</div>
-                <h2 className="ob-h2">Where can you work?</h2>
-                <p className="ob-lede">
-                  Add each country you would take a job in, then answer two questions for each.
-                  Being authorised in one country says nothing about another, so every form asks per country.
-                </p>
-
-                <div className="fld">
-                  <label className="ob-lab" htmlFor="ob-cit">Countries of citizenship</label>
-                  <div className="ob-tags">
-                  {citizenship.map((c) => (
-                    <span className="ob-tag" key={c}>
-                      {c}
-                      <button type="button" onClick={() => setCitizenship((xs) => xs.filter((x) => x !== c))} aria-label={`Remove ${c}`}>×</button>
-                    </span>
-                    ))}
-                  </div>
-                  <select
-                    id="ob-cit"
-                    className="ob-in"
-                    value=""
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      if (v && !citizenship.includes(v)) setCitizenship((xs) => [...xs, v]);
-                    }}
-                  >
-                    <option value="">Add a citizenship…</option>
-                    {COUNTRIES.filter((c) => !citizenship.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-
-                <div className="fld">
-                  <label className="ob-lab" htmlFor="ob-work">Countries where you want to work <span className="req">required</span></label>
-                  <select id="ob-work" className="ob-in" value="" onChange={(e) => addWorkCountry(e.target.value)}>
-                    <option value="">Search and add a country…</option>
-                    {COUNTRIES.filter((c) => !workCountries.some((w) => w.country === c)).map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {workCountries.map((wc) => (
-                  <div className="ob-country" key={wc.country}>
-                    <div className="ob-countryh">
-                      <b>{wc.country}</b>
-                      <button type="button" onClick={() => setWorkCountries((cs) => cs.filter((c) => c.country !== wc.country))}>
-                        × Remove
-                      </button>
+                  {!resumeText ? (
+                    <div
+                      className={`drop${dragging ? ' dragging' : ''}${err ? ' bad' : ''}`}
+                      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                      onDragLeave={() => setDragging(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setDragging(false);
+                        const file = e.dataTransfer.files?.[0];
+                        if (file) void takeFile(file);
+                      }}
+                      onClick={() => { if (!parsing) fileRef.current?.click(); }}
+                      role="button"
+                      tabIndex={0}
+                      aria-busy={parsing}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileRef.current?.click(); } }}
+                    >
+                      <span className="drop-icon" aria-hidden="true">{parsing ? <span className="spin" /> : <Upload />}</span>
+                      <p className="drop-title">{parsing ? 'Reading your resume…' : <>Drop your resume here, or <u>browse</u></>}</p>
+                      <p className="drop-sub">PDF, Word .docx or plain text, up to 5 MB</p>
                     </div>
-
-                    <div className="ob-q">Are you legally authorised to work in {wc.country}?</div>
-                    <div className="ob-yn">
-                      <button type="button" className={wc.authorized === true ? 'on' : ''} onClick={() => patchCountry(wc.country, { authorized: true })}>Yes</button>
-                      <button type="button" className={wc.authorized === false ? 'on' : ''} onClick={() => patchCountry(wc.country, { authorized: false })}>No</button>
-                    </div>
-
-                    <div className="ob-q">Will you now or in future need sponsorship in {wc.country}?</div>
-                    <div className="ob-yn">
-                      <button type="button" className={wc.needsSponsorship === true ? 'on' : ''} onClick={() => patchCountry(wc.country, { needsSponsorship: true })}>Yes</button>
-                      <button type="button" className={wc.needsSponsorship === false ? 'on' : ''} onClick={() => patchCountry(wc.country, { needsSponsorship: false })}>No</button>
-                    </div>
-
-                    <div className="ob-q">Authorisation basis</div>
-                    <select className="ob-in" aria-label={`Authorisation basis in ${wc.country}`}
-                      value={wc.basis} onChange={(e) => patchCountry(wc.country, { basis: e.target.value })}>
-                      <option value="">Select a status…</option>
-                      {AUTH_BASIS.map((b) => <option key={b} value={b}>{b}</option>)}
-                    </select>
-                  </div>
-                ))}
-
-                <div className="ob-two" style={{ marginTop: 6 }}>
-                  <div className="fld">
-                    <label className="ob-lab" htmlFor="ob-phone">Phone</label>
-                    <input id="ob-phone" type="tel" inputMode="tel" autoComplete="tel" className="ob-in"
-                      value={f.phone} onChange={set('phone')} placeholder="+91 98765 43210" />
-                  </div>
-                  <div className="fld">
-                    <label className="ob-lab" htmlFor="ob-sal">Expected salary <span className="opt">optional</span></label>
-                    <input id="ob-sal" type="text" className="ob-in"
-                      value={f.expectedSalary} onChange={set('expectedSalary')} placeholder="₹12,00,000" />
-                  </div>
-                </div>
-
-                <button className="ob-more" type="button" onClick={() => setShowMore((v) => !v)}>
-                  {showMore ? '▾' : '▸'} Work preferences
-                </button>
-                {showMore && (
-                  <div className="ob-prefs">
-                    {PREF_QUESTIONS.map((p) => (
-                      <div className="ob-prefrow" key={p.id}>
-                        <div>
-                          <b>{p.q}</b>
-                          {p.hint && <span>{p.hint}</span>}
-                        </div>
-                        <div className="ob-yn">
-                          {p.opts.map((o) => (
-                            <button
-                              key={o}
-                              type="button"
-                              className={answers[p.id] === o ? 'on' : ''}
-                              onClick={() => setAnswers((a) => ({ ...a, [p.id]: o }))}
-                            >{o}</button>
-                          ))}
-                        </div>
+                  ) : (
+                    <motion.div className="ob-file" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}>
+                      <span className="ob-file-icon"><FileCheck2 /></span>
+                      <div>
+                        <b>{fileName || 'Your resume'}</b>
+                        <span>{resumeText.length.toLocaleString()} characters{skills.length ? ` · ${skills.length} skills recognised` : ''}</span>
                       </div>
-                    ))}
+                      <button type="button" onClick={() => { setResumeText(''); setSkills([]); setFileName(''); }} aria-label="Remove resume"><X /></button>
+                    </motion.div>
+                  )}
+
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept=".pdf,.docx,.txt,.md,application/pdf"
+                    hidden
+                    onChange={(e) => { const file = e.target.files?.[0]; if (file) void takeFile(file); e.target.value = ''; }}
+                  />
+
+                  <p className="fine" style={{ marginTop: 14 }}>
+                    A scanned PDF has no text in it to read. If yours is a scan, export a text PDF from Word or Google Docs first.
+                  </p>
+                </>
+              )}
+
+              {step === 1 && (
+                <>
+                  <div className="kicker">Step 2 · About you</div>
+                  <h2>Where do you live?</h2>
+                  <p className="lede">Most application forms want a full address and phone number. We fill them in from here.</p>
+
+                  <div className="field">
+                    <label className="label" htmlFor="ob-name">Full name</label>
+                    <input id="ob-name" type="text" autoComplete="name" className="input"
+                      value={f.fullName} onChange={set('fullName')} placeholder="As it appears on your resume" />
                   </div>
-                )}
 
-                <p className="ob-fine">
-                  Shortlist never answers a veteran, gender, race or disability question for you.
-                  Those are left blank for you to fill in yourself if you choose to.
-                </p>
-              </>
-            )}
+                  <div className="field">
+                    <label className="label" htmlFor="ob-addr">Address</label>
+                    <input id="ob-addr" type="text" autoComplete="street-address" className="input"
+                      value={f.addressLine} onChange={set('addressLine')} placeholder="Street and number" />
+                  </div>
 
-            {step === 3 && (
-              <>
-                <div className="ob-eyebrow">Your job feed</div>
-                <h2 className="ob-h2">What are you looking for?</h2>
-                <p className="ob-lede">
-                  Job titles to search for. Add the exact words you would type into a job board —
-                  matching runs on the posting&apos;s own wording.
-                </p>
+                  <div className="row-2">
+                    <div className="field">
+                      <label className="label" htmlFor="ob-city">City</label>
+                      <input id="ob-city" type="text" autoComplete="address-level2" className="input"
+                        value={f.city} onChange={set('city')} placeholder="Hyderabad" />
+                    </div>
+                    <div className="field">
+                      <label className="label" htmlFor="ob-zip">Postcode / ZIP</label>
+                      <input id="ob-zip" type="text" inputMode="numeric" autoComplete="postal-code" className="input"
+                        value={f.postalCode} onChange={set('postalCode')} placeholder="500001" />
+                    </div>
+                  </div>
 
-                <div className="fld">
-                  <label className="ob-lab" htmlFor="ob-title">Job titles</label>
-                  {titles.length > 0 && (
-                    <div className="ob-tags">
-                      {titles.map((t) => (
-                        <span className="ob-tag" key={t}>
-                          {t}
-                          <button type="button" onClick={() => setTitles((xs) => xs.filter((x) => x !== t))} aria-label={`Remove ${t}`}>×</button>
-                        </span>
+                  <div className="row-2">
+                    <div className="field">
+                      <label className="label" htmlFor="ob-country">Country</label>
+                      <select id="ob-country" autoComplete="country-name" className="input" value={f.country} onChange={set('country')}>
+                        <option value="">Select a country…</option>
+                        {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label className="label" htmlFor="ob-state">State / region</label>
+                      <input id="ob-state" type="text" autoComplete="address-level1" className="input"
+                        value={f.state} onChange={set('state')} placeholder="Telangana" />
+                    </div>
+                  </div>
+
+                  <div className="row-2">
+                    <div className="field">
+                      <label className="label" htmlFor="ob-phone">Phone</label>
+                      <input id="ob-phone" type="tel" inputMode="tel" autoComplete="tel" className="input"
+                        value={f.phone} onChange={set('phone')} placeholder="+91 98765 43210" />
+                    </div>
+                    <div className="field">
+                      <label className="label" htmlFor="ob-sal">Expected salary <span className="opt">optional</span></label>
+                      <input id="ob-sal" type="text" className="input"
+                        value={f.expectedSalary} onChange={set('expectedSalary')} placeholder="₹12,00,000" />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {step === 2 && (
+                <>
+                  <div className="kicker">Step 3 · Work eligibility</div>
+                  <h2>Where can you work?</h2>
+                  <p className="lede">Add each country you would take a job in. Every form asks about authorisation per country.</p>
+
+                  <div className="field">
+                    <label className="label" htmlFor="ob-cit">Countries of citizenship</label>
+                    {tags(citizenship, (c) => setCitizenship((xs) => xs.filter((x) => x !== c)))}
+                    <select
+                      id="ob-cit" className="input" value=""
+                      onChange={(e) => { const v = e.target.value; if (v && !citizenship.includes(v)) setCitizenship((xs) => [...xs, v]); }}
+                    >
+                      <option value="">Add a citizenship…</option>
+                      {COUNTRIES.filter((c) => !citizenship.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+
+                  <div className="field">
+                    <label className="label" htmlFor="ob-work">Countries where you want to work <span className="req">required</span></label>
+                    <select id="ob-work" className="input" value="" onChange={(e) => addWorkCountry(e.target.value)}>
+                      <option value="">Add a country…</option>
+                      {COUNTRIES.filter((c) => !workCountries.some((w) => w.country === c)).map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {workCountries.map((wc) => (
+                      <motion.div
+                        className="ob-country"
+                        key={wc.country}
+                        layout
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0, marginBottom: 0, paddingTop: 0, paddingBottom: 0 }}
+                        transition={{ duration: 0.3, ease: EASE }}
+                        style={{ overflow: 'hidden' }}
+                      >
+                        <div className="ob-country-head">
+                          <b>{wc.country}</b>
+                          <button className="btn btn-quiet btn-sm" type="button" onClick={() => setWorkCountries((cs) => cs.filter((c) => c.country !== wc.country))}>
+                            <X /> Remove
+                          </button>
+                        </div>
+                        <div className="ob-q">Are you legally authorised to work in {wc.country}?</div>
+                        {yn(wc.authorized, (v) => patchCountry(wc.country, { authorized: v }))}
+                        <div className="ob-q">Will you now or in future need sponsorship in {wc.country}?</div>
+                        {yn(wc.needsSponsorship, (v) => patchCountry(wc.country, { needsSponsorship: v }))}
+                        <div className="ob-q">Authorisation basis</div>
+                        <select className="input" aria-label={`Authorisation basis in ${wc.country}`}
+                          value={wc.basis} onChange={(e) => patchCountry(wc.country, { basis: e.target.value })}>
+                          <option value="">Select a status…</option>
+                          {AUTH_BASIS.map((b) => <option key={b} value={b}>{b}</option>)}
+                        </select>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+
+                  <button className={`ob-more${showMore ? ' open' : ''}`} type="button" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
+                    <ChevronRight /> Work preferences <span className="opt muted" style={{ fontWeight: 500 }}>optional</span>
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {showMore && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.3, ease: EASE }}
+                        style={{ overflow: 'hidden' }}
+                      >
+                        {PREF_QUESTIONS.map((pq) => (
+                          <div className="ob-pref" key={pq.id}>
+                            <div>
+                              <b>{pq.q}</b>
+                              {pq.hint && <span>{pq.hint}</span>}
+                            </div>
+                            <div className="seg">
+                              {pq.opts.map((o) => (
+                                <button
+                                  key={o}
+                                  type="button"
+                                  aria-pressed={answers[pq.id] === o}
+                                  className={answers[pq.id] === o ? 'on' : ''}
+                                  onClick={() => setAnswers((a) => ({ ...a, [pq.id]: o }))}
+                                >{o}</button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <p className="fine" style={{ marginTop: 14 }}>
+                    Shortlist never answers a veteran, gender, race or disability question for you.
+                  </p>
+                </>
+              )}
+
+              {step === 3 && (
+                <>
+                  <div className="kicker">Step 4 · Job feed</div>
+                  <h2>What are you looking for?</h2>
+                  <p className="lede">Add the exact job titles you would type into a job board. Matching runs on the posting&apos;s own wording.</p>
+
+                  <div className="field">
+                    <label className="label" htmlFor="ob-title">Job titles <span className="req">required</span></label>
+                    {tags(titles, (t) => setTitles((xs) => xs.filter((x) => x !== t)))}
+                    <div className="inline-add">
+                      <input
+                        id="ob-title" type="text" className="input" value={titleDraft}
+                        onChange={(e) => setTitleDraft(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTitle(); } }}
+                        placeholder="QA Automation Engineer"
+                      />
+                      <button className="btn btn-ghost" type="button" onClick={addTitle} disabled={!titleDraft.trim()}>Add</button>
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <span className="label">Level</span>
+                    <div className="seg">
+                      {LEVELS.map((l) => (
+                        <button
+                          key={l.id}
+                          type="button"
+                          aria-pressed={levels.includes(l.id)}
+                          className={levels.includes(l.id) ? 'on' : ''}
+                          onClick={() => setLevels((xs) => xs.includes(l.id) ? xs.filter((x) => x !== l.id) : [...xs, l.id])}
+                        >{l.label}</button>
                       ))}
                     </div>
-                  )}
-                  <div className="ob-add">
-                    <input
-                      id="ob-title"
-                      type="text"
-                      className="ob-in"
-                      value={titleDraft}
-                      onChange={(e) => setTitleDraft(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTitle(); } }}
-                      placeholder="QA Automation Engineer"
-                    />
-                    <button className="btn-ctl" type="button" onClick={addTitle} disabled={!titleDraft.trim()}>Add</button>
                   </div>
-                  {titles.length === 0 && <p className="ob-none">No titles yet — add at least one to finish.</p>}
-                </div>
 
-                <label className="ob-lab">Level</label>
-                <div className="ob-levels">
-                  {LEVELS.map((l) => (
-                    <button
-                      key={l.id}
-                      type="button"
-                      className={levels.includes(l.id) ? 'on' : ''}
-                      onClick={() => setLevels((xs) => xs.includes(l.id) ? xs.filter((x) => x !== l.id) : [...xs, l.id])}
-                    >{l.label}</button>
-                  ))}
-                </div>
+                  <label className="check">
+                    <input type="checkbox" checked={remoteOnly} onChange={(e) => setRemoteOnly(e.target.checked)} />
+                    Remote roles only
+                  </label>
 
-                <label className="ob-check">
-                  <input type="checkbox" checked={remoteOnly} onChange={(e) => setRemoteOnly(e.target.checked)} />
-                  Remote roles only
-                </label>
+                  <p className="fine">Your feed shows jobs posted in the last 7 days. You can change all of this later.</p>
+                </>
+              )}
+            </motion.div>
+          </AnimatePresence>
 
-                <p className="ob-fine">
-                  Jobs posted in the last 7 days. You can change all of this later from your feed.
-                </p>
-              </>
+          <AnimatePresence>
+            {err && (
+              <motion.div className="msg msg-err" role="alert" style={{ marginTop: 14 }} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                {err}
+              </motion.div>
             )}
+          </AnimatePresence>
 
-            {err && <div className="msg err" style={{ marginTop: 14 }}>{err}</div>}
-
-            <div className="ob-foot">
-              {step < 3 ? (
-                <button
-                  className="btn-pill solid"
-                  type="button"
-                  disabled={parsing || (step === 2 && workCountries.length === 0)}
-                  onClick={() => setStep((s) => s + 1)}
-                >
-                  Continue ›
-                </button>
-              ) : (
-                <button className="btn-pill solid" type="button" disabled={busy || titles.length === 0} onClick={finish}>
-                  {busy ? 'Saving…' : 'Finish ›'}
-                </button>
-              )}
-              {step === 0 && !resumeText && (
-                <button className="ob-skip" type="button" onClick={() => setStep(1)}>Skip for now</button>
-              )}
-              {step === 2 && workCountries.length === 0 && (
-                <span className="ob-need">Add at least one country you would work in.</span>
-              )}
-              {step === 3 && titles.length === 0 && (
-                <span className="ob-need">Add at least one job title.</span>
-              )}
-            </div>
+          <div className="ob-foot">
+            {step > 0 && (
+              <button className="btn btn-quiet" type="button" onClick={() => go(step - 1)}>
+                <ArrowLeft /> Back
+              </button>
+            )}
+            {step === 0 && !resumeText && !seed.hasResume && (
+              <button className="btn btn-quiet" type="button" onClick={() => go(1)}>Skip for now</button>
+            )}
+            {step === 0 && !resumeText && seed.hasResume && <span className="need">Your saved resume is kept unless you upload a new one.</span>}
+            {step === 2 && workCountries.length === 0 && <span className="need">Add at least one country you would work in.</span>}
+            {step === 3 && titles.length === 0 && <span className="need">Add at least one job title.</span>}
+            <span className="spacer" />
+            {step < 3 ? (
+              <button
+                className="btn btn-primary"
+                type="button"
+                disabled={parsing || (step === 0 && !resumeText && !seed.hasResume) || (step === 2 && workCountries.length === 0)}
+                onClick={() => go(step + 1)}
+              >
+                Continue <ArrowRight className="arrow" />
+              </button>
+            ) : (
+              <button className="btn btn-accent" type="button" disabled={busy || titles.length === 0} onClick={finish}>
+                {busy ? 'Saving…' : 'Finish setup'} {!busy && <ArrowRight className="arrow" />}
+              </button>
+            )}
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

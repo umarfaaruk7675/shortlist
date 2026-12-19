@@ -1,9 +1,11 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PROTECTED = ['/dashboard', '/admin', '/onboarding'];
+const PROTECTED = ['/dashboard', '/onboarding'];
 
-export async function middleware(request: NextRequest) {
+// Next 16 renamed middleware to proxy. Same job: refresh the session cookie
+// and keep signed-out visitors out of the app.
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

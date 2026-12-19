@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { Brand } from '@/components/Brand';
@@ -46,13 +47,15 @@ export default async function OnboardingPage() {
 
   return (
     <>
-      <div className="ob-bar">
-        <div className="wrap ob-barin">
-          <Brand />
-          <span className="ob-who">{user.email}</span>
+      <div className="app">
+        <div className="ob-top">
+          <div className="ob-top-in">
+            <Link href="/" aria-label="Shortlist home"><Brand /></Link>
+            <span>{user.email}</span>
+          </div>
         </div>
+        <Onboarding seed={seed} />
       </div>
-      <Onboarding seed={seed} />
     </>
   );
 }

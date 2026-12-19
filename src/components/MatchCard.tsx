@@ -3,10 +3,14 @@
 import type { CSSProperties } from 'react';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowUpRight, Bookmark, BookmarkCheck, Clock, MapPin, X } from 'lucide-react';
+import { EASE } from '@/components/motion';
 
 export interface MatchCardData {
-  id: string;
-  score: number;
+  /** Match row id. Null for a job that has not been scored for this user yet. */
+  id: string | null;
+  score: number | null;
   title: string;
   company: string;
   place: string;
@@ -16,10 +20,22 @@ export interface MatchCardData {
   saved: boolean;
   covered: string[];
   missing: string[];
+  /** Optional extra line: department, salary. */
+  extra?: string | null;
 }
 
-/** Four tints rotate so a row of cards reads as a row, not a wall. */
-const TONE = ['t-violet', 't-mint', 't-blush', 't-sand'];
+const LOGO_TONES = ['#6e3deb', '#0f766e', '#c2410c', '#1d4ed8', '#be185d', '#0b0b10', '#7c3aed', '#047857'];
+
+function initials(name: string) {
+  const parts = name.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
+}
+
+function tone(name: string) {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return LOGO_TONES[h % LOGO_TONES.length];
+}
 
 export function MatchCard({ m, index, threshold }: { m: MatchCardData; index: number; threshold: number }) {
   const router = useRouter();
@@ -27,69 +43,99 @@ export function MatchCard({ m, index, threshold }: { m: MatchCardData; index: nu
   const [gone, setGone] = useState(false);
   const [saved, setSaved] = useState(m.saved);
   const [err, setErr] = useState('');
+  const scored = m.id !== null && m.score !== null;
 
   async function act(action: 'save' | 'unsave' | 'pass') {
+    if (!m.id) return;
     setErr('');
     const res = await fetch('/api/match', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ id: m.id, action }),
-    });
-    if (!res.ok) {
-      const j = await res.json().catch(() => ({}));
-      setErr(j.error ?? 'That did not save.');
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      const j = res ? await res.json().catch(() => ({})) : {};
+      setErr(j.error ?? 'That did not save. Try again.');
       // Put the card back rather than leaving the screen lying about state.
       if (action === 'pass') setGone(false);
       if (action === 'save') setSaved(false);
       if (action === 'unsave') setSaved(true);
       return;
     }
-    startTransition(() => router.refresh());
+    if (action === 'pass') startTransition(() => router.refresh());
   }
 
-  if (gone) return null;
+  const score = Math.max(0, Math.min(100, m.score ?? 0));
 
   return (
-    <article className={`jcard ${TONE[index % TONE.length]}`}>
-      <div className="jcard-top">
-        <span className="jcard-place">{m.remote ? 'Remote' : m.place || '—'}</span>
-        <span
-          className={`jcard-ring${m.score >= threshold ? ' hi' : ''}`}
-          style={{ '--p': Math.max(0, Math.min(100, m.score)) } as CSSProperties}
+    <AnimatePresence>
+      {!gone && (
+        <motion.article
+          className="jcard"
+          layout
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.25 } }}
+          transition={{ duration: 0.5, ease: EASE, delay: Math.min(index, 12) * 0.04 }}
+          whileHover={{ y: -3 }}
         >
-          <b>{m.score}%</b>
-          <small>match</small>
-        </span>
-      </div>
-      <div className="jcard-when">{m.posted}</div>
-      <h3 className="jcard-title">{m.title}</h3>
+          <div className="jcard-top">
+            <div className="jcard-co">
+              <span className="jcard-logo" style={{ background: tone(m.company) }}>{initials(m.company)}</span>
+              <div>
+                <b>{m.company}</b>
+                <span>{m.remote ? 'Remote' : m.place || 'Location not listed'}</span>
+              </div>
+            </div>
+            {scored ? (
+              <span className={`ring${score >= threshold ? ' hi' : score < 60 ? ' lo' : ''}`} style={{ '--p': score } as CSSProperties} title={`${score}% match`}>
+                <b>{score}</b>
+              </span>
+            ) : (
+              <span className="ring none" title="Not scored yet"><b>new</b></span>
+            )}
+          </div>
 
-      {(m.covered.length > 0 || m.missing.length > 0) && (
-        <div className="jcard-kws">
-          {m.covered.slice(0, 4).map((k) => <span className="kw kw-y" key={`y${k}`}>{k}</span>)}
-          {m.missing.slice(0, 2).map((k) => <span className="kw kw-n" key={`n${k}`}>{k}</span>)}
-        </div>
+          <h3 className="jcard-title">{m.title}</h3>
+
+          <div className="jcard-meta">
+            <span><Clock />{m.posted}</span>
+            {m.place && !m.remote && <span><MapPin />{m.place}</span>}
+            {m.extra && <span>{m.extra}</span>}
+          </div>
+
+          {(m.covered.length > 0 || m.missing.length > 0) && (
+            <div className="chips">
+              {m.covered.slice(0, 4).map((k) => <span className="kw kw-y" key={`y${k}`}>{k}</span>)}
+              {m.missing.slice(0, 2).map((k) => <span className="kw kw-n" key={`n${k}`}>{k}</span>)}
+            </div>
+          )}
+
+          {err && <div className="jcard-err" role="alert">{err}</div>}
+
+          <div className="jcard-foot">
+            {scored && (
+              <>
+                <button className="act" type="button" disabled={pending} onClick={() => { setGone(true); void act('pass'); }}>
+                  <X /> Pass
+                </button>
+                <button
+                  className={`act${saved ? ' on' : ''}`}
+                  type="button"
+                  disabled={pending}
+                  aria-pressed={saved}
+                  onClick={() => { const next = !saved; setSaved(next); void act(next ? 'save' : 'unsave'); }}
+                >
+                  {saved ? <BookmarkCheck /> : <Bookmark />} {saved ? 'Saved' : 'Save'}
+                </button>
+              </>
+            )}
+            <a className="act go" href={m.applyUrl} target="_blank" rel="noopener noreferrer nofollow">
+              Apply <ArrowUpRight />
+            </a>
+          </div>
+        </motion.article>
       )}
-
-      <div className="jcard-foot">
-        <span className="jcard-co">{m.company}</span>
-        <span className="jcard-acts">
-          <button
-            className="mini"
-            type="button"
-            disabled={pending}
-            onClick={() => { setGone(true); void act('pass'); }}
-          >Pass</button>
-          <button
-            className={`mini${saved ? ' on' : ''}`}
-            type="button"
-            disabled={pending}
-            onClick={() => { const next = !saved; setSaved(next); void act(next ? 'save' : 'unsave'); }}
-          >{saved ? 'Saved' : 'Save'}</button>
-          <a className="mini go" href={m.applyUrl} target="_blank" rel="noopener noreferrer nofollow">Apply ↗</a>
-        </span>
-      </div>
-      {err && <div className="jcard-err">{err}</div>}
-    </article>
+    </AnimatePresence>
   );
 }

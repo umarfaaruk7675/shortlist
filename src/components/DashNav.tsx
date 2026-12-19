@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { motion } from 'motion/react';
+import { Briefcase, LayoutDashboard, ListChecks, SlidersHorizontal, UserRound } from 'lucide-react';
 
 const TABS = [
-  { href: '/dashboard', label: 'Dashboard' },
-  { href: '/dashboard/jobs', label: 'Browse jobs' },
-  { href: '/dashboard/auto', label: 'Auto Apply' },
-  { href: '/dashboard/applications', label: 'Tracker' },
-  { href: '/dashboard/settings', label: 'Profile' },
+  { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
+  { href: '/dashboard/jobs', label: 'Browse jobs', icon: Briefcase },
+  { href: '/dashboard/auto', label: 'Filters', icon: SlidersHorizontal },
+  { href: '/dashboard/applications', label: 'Tracker', icon: ListChecks },
+  { href: '/dashboard/settings', label: 'Profile', icon: UserRound },
 ];
 
 export function DashNav() {
@@ -20,7 +22,9 @@ export function DashNav() {
         const on = t.href === '/dashboard' ? path === '/dashboard' : path.startsWith(t.href);
         return (
           <Link key={t.href} href={t.href} className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>
-            {t.label}
+            {on && <motion.span layoutId="dash-tab" className="tab-pill" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+            <t.icon />
+            <span>{t.label}</span>
           </Link>
         );
       })}

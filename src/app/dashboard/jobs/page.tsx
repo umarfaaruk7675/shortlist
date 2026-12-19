@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ArrowLeft, ArrowRight, Search, SearchX } from 'lucide-react';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { MatchCard, type MatchCardData } from '@/components/MatchCard';
 
@@ -13,13 +14,11 @@ interface JobRow {
   companies: { name: string } | null;
 }
 
-const TONE = ['t-violet', 't-mint', 't-blush', 't-sand'];
-
 function ago(iso: string | null) {
   if (!iso) return 'date unknown';
   const h = Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000);
   if (h < 1) return 'just now';
-  if (h < 24) return `${h} hours ago`;
+  if (h < 24) return h === 1 ? '1 hour ago' : `${h} hours ago`;
   const d = Math.floor(h / 24);
   return d === 1 ? 'yesterday' : `${d} days ago`;
 }
@@ -72,6 +71,7 @@ export default async function Jobs({
     const { data: ms } = await supabase
       .from('matches')
       .select('id, job_id, score, saved')
+      .eq('user_id', user.id)
       .in('job_id', rows.map((r) => r.id));
     for (const m of ms ?? []) scores.set(m.job_id, { id: m.id, score: m.score, saved: m.saved });
   }
@@ -91,95 +91,78 @@ export default async function Jobs({
 
   return (
     <>
-      <form className="searchbar" action="/dashboard/jobs" method="get">
-        <input className="searchbox" type="text" name="q" defaultValue={q} placeholder="Search by title or keyword…" />
-        <select name="days" defaultValue={String(days)}>
+      <div className="page-head">
+        <div>
+          <h1>{q ? <>Results for &ldquo;{q}&rdquo;</> : 'Browse jobs'}</h1>
+          <p>{total.toLocaleString()} live roles · page {page} of {lastPage.toLocaleString()}</p>
+        </div>
+      </div>
+
+      <form className="search" action="/dashboard/jobs" method="get" role="search">
+        <label className="search-q">
+          <Search aria-hidden="true" />
+          <input type="text" name="q" defaultValue={q} placeholder="Search by title or keyword" aria-label="Search jobs" />
+        </label>
+        <select name="days" defaultValue={String(days)} aria-label="Posted within" className="input" style={{ width: 'auto' }}>
           <option value="0">Any time</option>
           <option value="3">Last 3 days</option>
           <option value="7">Last week</option>
           <option value="30">Last month</option>
         </select>
-        <label className="chk">
+        <label className="check">
           <input type="checkbox" name="remote" value="1" defaultChecked={remoteOnly} />
           Remote only
         </label>
-        <button className="btn-pill solid" type="submit">Search</button>
+        <button className="btn btn-primary" type="submit">Search</button>
       </form>
 
-      <div className="sechead">
-        <h2>{q ? `“${q}”` : 'All open roles'}</h2>
-        <span className="sechead-n">
-          {total.toLocaleString()} live · page {page} of {lastPage.toLocaleString()}
-        </span>
-      </div>
-
       {rows.length === 0 ? (
-        <div className="emptybox">
-          <b>Nothing matches that.</b>
-          <span>Try a broader title, a longer time window, or turn off remote-only.</span>
+        <div className="empty">
+          <div className="empty-icon"><SearchX /></div>
+          <b>Nothing matches that</b>
+          <span>Try a broader title, a longer time window, or turn off remote only.</span>
         </div>
       ) : (
         <div className="jgrid">
           {rows.map((j, i) => {
-            const company = j.companies?.name ?? 'Unknown';
-            const pay = money(j.salary_min, j.salary_max, j.salary_currency);
             const scored = scores.get(j.id);
-
-            // A scored job gets the interactive card, so save and pass work.
-            if (scored) {
-              const card: MatchCardData = {
-                id: scored.id,
-                score: scored.score,
-                title: j.title,
-                company,
-                place: j.location ?? '',
-                posted: ago(j.posted_at),
-                applyUrl: j.apply_url,
-                remote: j.is_remote,
-                saved: scored.saved,
-                covered: [],
-                missing: [],
-              };
-              return <MatchCard key={j.id} m={card} index={i} threshold={threshold} />;
-            }
-
-            // Unscored: the same card without the buttons that need a match row.
-            return (
-              <article className={`jcard ${TONE[i % TONE.length]}`} key={j.id}>
-                <div className="jcard-top">
-                  <span className="jcard-place">{j.is_remote ? 'Remote' : j.location ?? '—'}</span>
-                  <span className="jcard-ring dim"><b>—</b><small>unscored</small></span>
-                </div>
-                <div className="jcard-when">{ago(j.posted_at)}{pay ? ` · ${pay}` : ''}</div>
-                <h3 className="jcard-title">{j.title}</h3>
-                {j.department && <div className="jcard-dept">{j.department}</div>}
-                <div className="jcard-foot">
-                  <span className="jcard-co">{company}</span>
-                  <span className="jcard-acts">
-                    <a className="mini go" href={j.apply_url} target="_blank" rel="noopener noreferrer nofollow">Apply ↗</a>
-                  </span>
-                </div>
-              </article>
-            );
+            const pay = money(j.salary_min, j.salary_max, j.salary_currency);
+            const card: MatchCardData = {
+              id: scored?.id ?? null,
+              score: scored?.score ?? null,
+              title: j.title,
+              company: j.companies?.name ?? 'Unknown company',
+              place: j.location ?? '',
+              posted: ago(j.posted_at),
+              applyUrl: j.apply_url,
+              remote: j.is_remote,
+              saved: scored?.saved ?? false,
+              covered: [],
+              missing: [],
+              extra: [j.department, pay].filter(Boolean).join(' · ') || null,
+            };
+            return <MatchCard key={j.id} m={card} index={i} threshold={threshold} />;
           })}
         </div>
       )}
 
-      <div className="pager">
-        {page > 1
-          ? <Link className="mini" href={link({ page: String(page - 1) })}>← Previous</Link>
-          : <span className="mini" aria-disabled style={{ opacity: .4 }}>← Previous</span>}
-        <span className="pagenum">
-          {((page - 1) * PAGE_SIZE + 1).toLocaleString()}–{Math.min(page * PAGE_SIZE, total).toLocaleString()} of {total.toLocaleString()}
-        </span>
-        {page < lastPage
-          ? <Link className="mini" href={link({ page: String(page + 1) })}>Next →</Link>
-          : <span className="mini" aria-disabled style={{ opacity: .4 }}>Next →</span>}
-      </div>
+      {total > 0 && (
+        <nav className="pager" aria-label="Pages">
+          <Link className={`btn btn-ghost btn-sm${page > 1 ? '' : ' disabled'}`} href={link({ page: String(page - 1) })} aria-disabled={page <= 1}>
+            <ArrowLeft /> Previous
+          </Link>
+          <span className="num">
+            {((page - 1) * PAGE_SIZE + 1).toLocaleString()}&ndash;{Math.min(page * PAGE_SIZE, total).toLocaleString()} of {total.toLocaleString()}
+          </span>
+          <Link className={`btn btn-ghost btn-sm${page < lastPage ? '' : ' disabled'}`} href={link({ page: String(page + 1) })} aria-disabled={page >= lastPage}>
+            Next <ArrowRight />
+          </Link>
+        </nav>
+      )}
 
-      <p className="foot-note">
+      <p className="page-note">
         Every link goes to the employer&apos;s own application form, never a job board.
-        A role shows <em>unscored</em> until the next scoring run has compared it with your resume.
+        A role shows <em>new</em> until the next scoring run has compared it with your resume.
       </p>
     </>
   );

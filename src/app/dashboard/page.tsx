@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { ArrowRight, MapPin, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { FadeIn } from '@/components/motion';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { MatchCard, type MatchCardData } from '@/components/MatchCard';
 
@@ -41,13 +43,13 @@ function ago(iso: string | null) {
   if (!iso) return 'recently';
   const h = Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000);
   if (h < 1) return 'just now';
-  if (h < 24) return `${h} hours ago`;
+  if (h < 24) return h === 1 ? '1 hour ago' : `${h} hours ago`;
   const d = Math.floor(h / 24);
   return d === 1 ? 'yesterday' : `${d} days ago`;
 }
 
 function short(iso: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '\u2014';
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
@@ -60,6 +62,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     supabase
       .from('matches')
       .select('id, score, status, saved, breakdown, jobs(title, location, is_remote, apply_url, posted_at, companies(name))')
+      .eq('user_id', user!.id)
       .neq('status', 'dismissed')
       .order('score', { ascending: false })
       .limit(8)
@@ -68,6 +71,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     supabase
       .from('applications')
       .select('id, status, queued_at, submitted_at, last_error, needs_human_reason, jobs(title, companies(name)), resumes(label)')
+      .eq('user_id', user!.id)
       .order('queued_at', { ascending: false })
       .limit(100)
       .returns<AppRow[]>(),
@@ -100,36 +104,43 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <div className="filters">
-        {regions.length > 0 && <span className="fpill on">Where · {regions.join(', ')}</span>}
-        {levels.length > 0 && <span className="fpill on">Level · {levels.join(', ')}</span>}
-        {titles.slice(0, 3).map((t: string) => <span className="fpill" key={t}>{t}</span>)}
-        {prefs?.remote_only && <span className="fpill">Remote only</span>}
-        <span className="fpill">Match ≥ {threshold}</span>
-        <Link className="fpill link" href="/dashboard/auto">Change filters</Link>
+      <div className="page-head">
+        <div>
+          <h1>Your matches</h1>
+          <p>Roles scored against your resume, best first.</p>
+        </div>
+        <div className="filters">
+          {regions.length > 0 && <span className="fpill"><MapPin /><b>{regions.join(', ')}</b></span>}
+          {levels.length > 0 && <span className="fpill">Level <b>{levels.join(', ')}</b></span>}
+          {titles.slice(0, 3).map((t: string) => <span className="fpill" key={t}>{t}</span>)}
+          {prefs?.remote_only && <span className="fpill">Remote only</span>}
+          <span className="fpill">Match <b>&ge; {threshold}</b></span>
+          <Link className="fpill link" href="/dashboard/auto"><SlidersHorizontal /> Change filters</Link>
+        </div>
       </div>
 
       {(resumeCount ?? 0) === 0 && (
-        <div className="notice">
+        <FadeIn className="notice">
           <div>
             <b>No resume on file</b>
-            <span>Nothing can be scored or applied to until there is one. It takes about a minute.</span>
+            <span>Nothing can be scored until there is one. It takes about a minute.</span>
           </div>
-          <Link className="btn-pill solid" href="/onboarding">Add it</Link>
-        </div>
+          <Link className="btn btn-accent" href="/dashboard/settings">Add your resume</Link>
+        </FadeIn>
       )}
 
-      <div className="sechead">
+      <div className="sec-head">
         <h2>Top job matches</h2>
-        <Link className="mini" href="/dashboard/jobs">Browse all jobs →</Link>
+        <Link href="/dashboard/jobs">Browse all jobs <ArrowRight size={14} /></Link>
       </div>
 
       {cards.length === 0 ? (
-        <div className="emptybox">
-          <b>Nothing scored yet.</b>
+        <div className="empty">
+          <div className="empty-icon"><Sparkles /></div>
+          <b>Nothing scored yet</b>
           <span>
-            Scoring runs after each job ingest. Once your resume is saved and the next run finishes,
-            your matches appear here, best first.
+            Scoring runs once a day after new jobs come in. Once your resume is saved and the next run
+            finishes, your matches appear here, best first.
           </span>
         </div>
       ) : (
@@ -138,12 +149,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       )}
 
-      <div className="sechead" style={{ marginTop: 30 }}>
-        <h2>All applications</h2>
-        <Link className="mini" href="/dashboard/applications">Open tracker →</Link>
+      <div className="sec-head">
+        <h2>Applications</h2>
+        <Link href="/dashboard/applications">Open tracker <ArrowRight size={14} /></Link>
       </div>
 
-      <div className="card">
+      <FadeIn className="card">
         <div className="tabrow">
           {FILTERS.map((f) => {
             const n = allApps.filter((a) => f.match(a.status)).length;
@@ -152,6 +163,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 key={f.id}
                 href={f.id === 'all' ? '/dashboard' : `/dashboard?status=${f.id}`}
                 className={`tabchip${f.id === active.id ? ' on' : ''}`}
+                scroll={false}
               >
                 {f.label} <em>{n}</em>
               </Link>
@@ -159,31 +171,32 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           })}
         </div>
 
-        <table className="tbl">
-          <thead>
-            <tr><th>Company</th><th>Role</th><th>Resume</th><th>Status</th><th>Applied</th></tr>
-          </thead>
-          <tbody>
-            {shown.length === 0 && (
-              <tr><td colSpan={5} className="tbl-empty">No applications match this filter.</td></tr>
-            )}
-            {shown.map((a) => (
-              <tr key={a.id}>
-                <td><b>{a.jobs?.companies?.name ?? '—'}</b></td>
-                <td className="tbl-dim">{a.jobs?.title ?? '—'}</td>
-                <td className="tbl-dim">{a.resumes?.label ?? 'Default'}</td>
-                <td><span className={`badge b-${a.status}`}>{a.status.replace('_', ' ')}</span></td>
-                <td className="tbl-dim">{short(a.submitted_at ?? a.queued_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        <div className="table-wrap">
+          <table className="tbl">
+            <thead>
+              <tr><th>Company</th><th>Role</th><th>Resume</th><th>Status</th><th>Date</th></tr>
+            </thead>
+            <tbody>
+              {shown.length === 0 && (
+                <tr><td colSpan={5} className="empty-row">No applications match this filter.</td></tr>
+              )}
+              {shown.map((a) => (
+                <tr key={a.id}>
+                  <td><b>{a.jobs?.companies?.name ?? '\u2014'}</b></td>
+                  <td className="dim">{a.jobs?.title ?? '\u2014'}</td>
+                  <td className="dim">{a.resumes?.label ?? 'Default'}</td>
+                  <td><span className={`badge b-${a.status}`}>{a.status.replace('_', ' ')}</span></td>
+                  <td className="dim">{short(a.submitted_at ?? a.queued_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </FadeIn>
 
-      <p className="foot-note">
-        Shortlist does not submit applications for you yet — the apply worker is not built.
-        Every button above opens the employer&apos;s own posting, and the table fills in once
-        submitting is live.
+      <p className="page-note">
+        Automatic submitting is still being built. Every Apply button opens the employer&apos;s own
+        posting, and this table fills in once submitting is live.
       </p>
     </>
   );

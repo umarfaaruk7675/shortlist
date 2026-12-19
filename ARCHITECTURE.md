@@ -154,7 +154,7 @@ and logs who looked at whom.
 ## 5. Security
 
 - Supabase auth, email and password, with magic link as a secondary path.
-- `middleware.ts` gates `/dashboard` using `getUser()`, which revalidates
+- `src/proxy.ts` gates `/dashboard` and `/onboarding` using `getUser()`, which revalidates
   against the auth server. `getSession()` only reads a cookie the client could
   have tampered with and is never used to gate access.
 - Every request body parsed with Zod before it reaches the database or a prompt.

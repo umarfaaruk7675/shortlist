@@ -3,7 +3,9 @@
 Reads each job description, scores it against your real experience, re-words your
 résumé so an applicant tracking system can read it, and applies on your behalf.
 
-Built on Next.js 15 (App Router), Supabase (Postgres + Auth), and Vercel.
+Built on Next.js 16 (App Router), Supabase (Postgres + Auth), and Vercel. The UI is
+plain CSS with [Motion](https://motion.dev) for animation, Geist for type and Lucide
+for icons.
 
 > **Status: working foundation, not a finished product.** The discovery, scoring
 > and tailoring pipeline is built and tested against live data. The final
@@ -175,13 +177,14 @@ You can always trigger a run by hand with the curl commands above.
 
 ## Security
 
-- **Auth** — Supabase magic link. `middleware.ts` gates `/dashboard` and
-  `/admin` using `getUser()`, which revalidates against the auth server;
-  `getSession()` only reads a cookie the client could have tampered with, so it
-  is never used to gate access. Protected layouts re-check rather than trusting
-  that middleware ran.
-- **Tenant isolation** — RLS on every user table. The app never filters by a
-  `user_id` it was handed; the database decides what is visible.
+- **Auth** — Supabase email and password, Google, or magic link. `src/proxy.ts`
+  (Next 16's renamed middleware) gates `/dashboard` and `/onboarding` using
+  `getUser()`, which revalidates against the auth server; `getSession()` only
+  reads a cookie the client could have tampered with, so it is never used to
+  gate access. Protected layouts re-check rather than trusting that the proxy ran.
+- **Tenant isolation** — RLS on every user table. The app never trusts a
+  `user_id` sent by the browser; pages also filter by the signed-in user's id
+  from the session as a second layer, but the database decides what is visible.
 - **Input validation** — every request body is parsed with Zod before it reaches
   the database or a prompt.
 - **Rate limiting** — Postgres-backed fixed windows. An in-memory counter is
@@ -213,7 +216,8 @@ You can always trigger a run by hand with the curl commands above.
   rejects any skill absent from the original.
 - Full schema with RLS, queue mechanics and audit logging, applied to a live
   database and checked with Supabase's security advisor.
-- Auth, dashboard, match feed, application history, settings, cron routes.
+- Auth, onboarding, dashboard, match feed, application history, settings, cron routes.
+- Résumé upload from PDF, Word .docx or plain text, plus paste-as-text.
 
 **Scaffolded but NOT implemented:**
 
@@ -225,9 +229,7 @@ You can always trigger a run by hand with the curl commands above.
   constraint and both validators are written and unit-tested; no live model call
   has been made.
 - **Admin UI.** The database side (role check, aggregates view, audit function)
-  is applied and working. The React pages are not built; see `preview/index.html`
-  for the intended design.
-- **Résumé upload.** Paste-as-text works. PDF and DOCX parsing does not exist.
+  is applied and working. There are no admin pages yet.
 - **Billing.** No payment processing of any kind.
 
 **Known limitations:**

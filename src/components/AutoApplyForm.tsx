@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
+import { X } from 'lucide-react';
 import { COUNTRIES } from '@/lib/countries';
+import { FadeIn } from '@/components/motion';
 
 export interface PrefSeed {
   titles: string[];
@@ -23,6 +26,30 @@ const LEVELS = [
   { id: 'mid', label: 'Mid level' },
   { id: 'experienced', label: 'Experienced' },
 ];
+
+function Tags({ items, onRemove, empty }: { items: string[]; onRemove: (v: string) => void; empty?: string }) {
+  if (items.length === 0) return empty ? <p className="fine" style={{ marginBottom: 8 }}>{empty}</p> : null;
+  return (
+    <div className="tags">
+      <AnimatePresence initial={false}>
+        {items.map((t) => (
+          <motion.span
+            className="tag"
+            key={t}
+            layout
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            transition={{ duration: 0.18 }}
+          >
+            {t}
+            <button type="button" onClick={() => onRemove(t)} aria-label={`Remove ${t}`}><X /></button>
+          </motion.span>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
   const router = useRouter();
@@ -55,7 +82,7 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(p),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       setMsg(res.ok ? { ok: true, text: 'Saved. The next run uses these.' } : { ok: false, text: json.error ?? 'Could not save.' });
       if (res.ok) router.refresh();
     } catch {
@@ -66,161 +93,150 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
   }
 
   return (
-    <div className="autowrap">
-      <div className="card autopanel">
-        <div className="ch"><h2>What to look for</h2></div>
-        <div className="autobody">
-          <label className="ob-lab">Job titles</label>
-          <div className="ob-tags">
-            {p.titles.map((t) => (
-              <span className="ob-tag" key={t}>
-                {t}
-                <button type="button" onClick={() => setP((s) => ({ ...s, titles: s.titles.filter((x) => x !== t) }))} aria-label={`Remove ${t}`}>×</button>
-              </span>
-            ))}
-            {p.titles.length === 0 && <span className="ob-none">No titles — nothing will be scored.</span>}
-          </div>
-          <div className="ob-add">
-            <input
-              type="text"
-              className="ob-in"
-              value={titleDraft}
-              onChange={(e) => setTitleDraft(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTitle(); } }}
-              placeholder="QA Automation Engineer"
-            />
-            <button className="btn-ctl" type="button" onClick={addTitle} disabled={!titleDraft.trim()}>Add</button>
+    <div className="split">
+      <FadeIn className="card">
+        <div className="card-head"><h2>What to look for</h2></div>
+        <div className="card-body">
+          <div className="field">
+            <label className="label" htmlFor="f-title">Job titles</label>
+            <Tags items={p.titles} empty="No titles yet, so nothing will be scored." onRemove={(t) => setP((s) => ({ ...s, titles: s.titles.filter((x) => x !== t) }))} />
+            <div className="inline-add">
+              <input
+                id="f-title" type="text" className="input" value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTitle(); } }}
+                placeholder="QA Automation Engineer"
+              />
+              <button className="btn btn-ghost" type="button" onClick={addTitle} disabled={!titleDraft.trim()}>Add</button>
+            </div>
           </div>
 
-          <label className="ob-lab">Countries</label>
-          <div className="ob-tags">
-            {p.regions.map((r) => (
-              <span className="ob-tag" key={r}>
-                {r}
-                <button type="button" onClick={() => setP((s) => ({ ...s, regions: s.regions.filter((x) => x !== r) }))} aria-label={`Remove ${r}`}>×</button>
-              </span>
-            ))}
-          </div>
-          <select
-            className="ob-in"
-            value=""
-            onChange={(e) => { const v = e.target.value; if (v && !p.regions.includes(v)) setP((s) => ({ ...s, regions: [...s.regions, v] })); }}
-          >
-            <option value="">Add a country…</option>
-            {COUNTRIES.filter((c) => !p.regions.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-
-          <label className="ob-lab">Level</label>
-          <div className="ob-levels">
-            {LEVELS.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                className={p.levels.includes(l.id) ? 'on' : ''}
-                onClick={() => setP((s) => ({ ...s, levels: s.levels.includes(l.id) ? s.levels.filter((x) => x !== l.id) : [...s.levels, l.id] }))}
-              >{l.label}</button>
-            ))}
+          <div className="field">
+            <label className="label" htmlFor="f-country">Countries</label>
+            <Tags items={p.regions} onRemove={(r) => setP((s) => ({ ...s, regions: s.regions.filter((x) => x !== r) }))} />
+            <select
+              id="f-country" className="input" value=""
+              onChange={(e) => { const v = e.target.value; if (v && !p.regions.includes(v)) setP((s) => ({ ...s, regions: [...s.regions, v] })); }}
+            >
+              <option value="">Add a country…</option>
+              {COUNTRIES.filter((c) => !p.regions.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
           </div>
 
-          <label className="ob-check">
+          <div className="field">
+            <span className="label">Level</span>
+            <div className="seg">
+              {LEVELS.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  aria-pressed={p.levels.includes(l.id)}
+                  className={p.levels.includes(l.id) ? 'on' : ''}
+                  onClick={() => setP((s) => ({ ...s, levels: s.levels.includes(l.id) ? s.levels.filter((x) => x !== l.id) : [...s.levels, l.id] }))}
+                >{l.label}</button>
+              ))}
+            </div>
+          </div>
+
+          <label className="check">
             <input type="checkbox" checked={p.remoteOnly} onChange={(e) => setP((s) => ({ ...s, remoteOnly: e.target.checked }))} />
             Remote roles only
           </label>
 
-          <label className="ob-lab">Never apply to</label>
-          <div className="ob-tags">
-            {p.excludedCompanies.map((c) => (
-              <span className="ob-tag" key={c}>
-                {c}
-                <button type="button" onClick={() => setP((s) => ({ ...s, excludedCompanies: s.excludedCompanies.filter((x) => x !== c) }))} aria-label={`Remove ${c}`}>×</button>
-              </span>
-            ))}
-            {p.excludedCompanies.length === 0 && <span className="ob-none">Nothing excluded.</span>}
-          </div>
-          <div className="ob-add">
-            <input
-              type="text"
-              className="ob-in"
-              value={excludeDraft}
-              onChange={(e) => setExcludeDraft(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addExclude(); } }}
-              placeholder="A current employer, say"
-            />
-            <button className="btn-ctl" type="button" onClick={addExclude} disabled={!excludeDraft.trim()}>Add</button>
+          <div className="field" style={{ marginBottom: 0 }}>
+            <label className="label" htmlFor="f-ex">Never apply to</label>
+            <Tags items={p.excludedCompanies} empty="Nothing excluded." onRemove={(c) => setP((s) => ({ ...s, excludedCompanies: s.excludedCompanies.filter((x) => x !== c) }))} />
+            <div className="inline-add">
+              <input
+                id="f-ex" type="text" className="input" value={excludeDraft}
+                onChange={(e) => setExcludeDraft(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addExclude(); } }}
+                placeholder="Your current employer, for example"
+              />
+              <button className="btn btn-ghost" type="button" onClick={addExclude} disabled={!excludeDraft.trim()}>Add</button>
+            </div>
           </div>
         </div>
-      </div>
+      </FadeIn>
 
-      <div className="autoside">
-        <div className="card">
-          <div className="ch"><h2>Thresholds</h2></div>
-          <div className="autobody">
-            <label className="ob-lab">Minimum match score — {p.minMatchScore}</label>
-            <input
-              className="rangein"
-              type="range" min={0} max={100} step={5}
-              value={p.minMatchScore}
-              onChange={(e) => setP((s) => ({ ...s, minMatchScore: Number(e.target.value) }))}
-            />
-            <p className="ob-fine">Below this, a job is scored but never queued.</p>
+      <div className="split-side">
+        <FadeIn className="card" delay={0.06}>
+          <div className="card-head"><h2>Thresholds</h2></div>
+          <div className="card-body">
+            <div className="field">
+              <label className="label" htmlFor="f-min">Minimum match score <span className="opt">{p.minMatchScore}</span></label>
+              <input
+                id="f-min" className="range" type="range" min={0} max={100} step={5}
+                value={p.minMatchScore}
+                onChange={(e) => setP((s) => ({ ...s, minMatchScore: Number(e.target.value) }))}
+              />
+              <span className="fine">Below this, a job is scored but never queued.</span>
+            </div>
 
-            <label className="ob-lab">Daily cap — {p.dailyCap} a day</label>
-            <input
-              className="rangein"
-              type="range" min={0} max={50} step={1}
-              value={p.dailyCap}
-              onChange={(e) => setP((s) => ({ ...s, dailyCap: Number(e.target.value) }))}
-            />
+            <div className="field">
+              <label className="label" htmlFor="f-cap">Daily cap <span className="opt">{p.dailyCap} a day</span></label>
+              <input
+                id="f-cap" className="range" type="range" min={0} max={50} step={1}
+                value={p.dailyCap}
+                onChange={(e) => setP((s) => ({ ...s, dailyCap: Number(e.target.value) }))}
+              />
+            </div>
 
-            <label className="ob-lab">Only jobs posted within</label>
-            <select
-              className="ob-in"
-              value={String(p.maxJobAgeDays)}
-              onChange={(e) => setP((s) => ({ ...s, maxJobAgeDays: Number(e.target.value) }))}
-            >
-              <option value="3">3 days</option>
-              <option value="7">7 days</option>
-              <option value="14">14 days</option>
-              <option value="30">30 days</option>
-            </select>
+            <div className="field">
+              <label className="label" htmlFor="f-age">Only jobs posted within</label>
+              <select
+                id="f-age" className="input" value={String(p.maxJobAgeDays)}
+                onChange={(e) => setP((s) => ({ ...s, maxJobAgeDays: Number(e.target.value) }))}
+              >
+                <option value="3">3 days</option>
+                <option value="7">7 days</option>
+                <option value="14">14 days</option>
+                <option value="30">30 days</option>
+              </select>
+            </div>
 
-            <label className="ob-lab">Resume tailoring</label>
-            <select
-              className="ob-in"
-              value={p.tailor}
-              onChange={(e) => setP((s) => ({ ...s, tailor: e.target.value as 'off' | 'reword' }))}
-            >
-              <option value="reword">Reword to match the posting</option>
-              <option value="off">Send it unchanged</option>
-            </select>
-            <p className="ob-fine">
-              Rewording only resurfaces skills already in your resume. Anything invented is
-              rejected by a check before it could be sent.
-            </p>
+            <div className="field">
+              <label className="label" htmlFor="f-tailor">Resume tailoring</label>
+              <select
+                id="f-tailor" className="input" value={p.tailor}
+                onChange={(e) => setP((s) => ({ ...s, tailor: e.target.value as 'off' | 'reword' }))}
+              >
+                <option value="reword">Reword to match the posting</option>
+                <option value="off">Send it unchanged</option>
+              </select>
+              <span className="fine">Rewording only resurfaces skills already in your resume.</span>
+            </div>
 
-            <label className="ob-check">
+            <label className="check" style={{ marginBottom: 0 }}>
               <input type="checkbox" checked={p.autoApply} onChange={(e) => setP((s) => ({ ...s, autoApply: e.target.checked }))} />
               Queue matches automatically
             </label>
           </div>
-        </div>
+        </FadeIn>
 
-        <div className="card">
-          <div className="ch"><h2>Runs</h2></div>
-          <div className="autobody">
-            <div className="runrow"><b>Job ingest</b><span>01:20 UTC, daily</span></div>
-            <div className="runrow"><b>Scoring</b><span>01:50 UTC, daily</span></div>
-            <p className="ob-fine">
-              One run a day is the limit on the free hosting plan. More frequent runs need
-              a paid plan — nothing in the code stops it.
-            </p>
+        <FadeIn className="card" delay={0.12}>
+          <div className="card-head"><h2>Daily runs</h2></div>
+          <div className="card-body">
+            <div className="runrow"><b>Job ingest</b><span>01:20 UTC</span></div>
+            <div className="runrow"><b>Scoring</b><span>01:50 UTC</span></div>
           </div>
-        </div>
+        </FadeIn>
       </div>
 
-      <div className="autosave">
-        {msg && <span className={`msg ${msg.ok ? 'ok' : 'err'}`}>{msg.text}</span>}
-        <button className="btn-pill solid" type="button" onClick={save} disabled={busy}>
+      <div className="savebar">
+        <AnimatePresence>
+          {msg && (
+            <motion.span
+              className={`msg ${msg.ok ? 'msg-ok' : 'msg-err'}`}
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0 }}
+            >
+              {msg.text}
+            </motion.span>
+          )}
+        </AnimatePresence>
+        <button className="btn btn-primary" type="button" onClick={save} disabled={busy}>
           {busy ? 'Saving…' : 'Save filters'}
         </button>
       </div>

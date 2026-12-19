@@ -24,7 +24,7 @@ async function loadPublicStats(): Promise<PublicStats | null> {
     const [jobs, boards, fresh, remote] = await Promise.all([
       supabase.from('jobs').select('*', { count: 'exact', head: true }).is('closed_at', null),
       supabase.from('companies').select('*', { count: 'exact', head: true }).eq('active', true),
-      supabase.from('jobs').select('*', { count: 'exact', head: true }).gte('posted_at', weekAgo),
+      supabase.from('jobs').select('*', { count: 'exact', head: true }).gte('posted_at', weekAgo).is('closed_at', null),
       supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_remote', true).is('closed_at', null),
     ]);
 

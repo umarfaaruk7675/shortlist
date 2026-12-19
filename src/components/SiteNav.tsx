@@ -1,28 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Menu, X } from 'lucide-react';
 import { Logo } from '@/components/Brand';
+import { EASE } from '@/components/motion';
 
 const LINKS = [
   { href: '#how', label: 'How it works' },
-  { href: '#scoring', label: 'Scoring' },
+  { href: '#features', label: 'Features' },
   { href: '#pricing', label: 'Pricing' },
-  { href: '#limits', label: "What it won't do" },
   { href: '#faq', label: 'FAQ' },
 ];
 
 /**
- * A floating pill header. It lifts off the canvas once you scroll, so the
- * page reads as one surface at the top and the bar earns its shadow only
- * when there is content behind it.
- *
- * The small-screen menu is the part that matters: before this, the links
- * simply vanished below 900px with nothing to open in their place.
+ * Floating pill header. Transparent over the hero, it frosts over once the
+ * page scrolls. Links get a sliding hover pill; the mobile sheet animates in
+ * and locks the page behind it.
  */
 export function SiteNav() {
   const [open, setOpen] = useState(false);
   const [lifted, setLifted] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
 
   useEffect(() => {
     const onScroll = () => setLifted(window.scrollY > 12);
@@ -31,8 +31,6 @@ export function SiteNav() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // An open menu must not leave the page scrolling underneath it, and Escape
-  // has to close it — a menu you can only leave by tapping the X is a trap.
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
@@ -46,58 +44,76 @@ export function SiteNav() {
   }, [open]);
 
   return (
-    <div className="navwrap">
-      <nav className={`navpill${lifted ? ' lifted' : ''}`}>
-        <Link className="navbrand" href="/" aria-label="Shortlist home">
-          <Logo size={20} />
-          <span className="brand-word">Shortlist</span>
+    <motion.header
+      className="nav"
+      initial={{ y: -24, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: 0.7, ease: EASE }}
+    >
+      <nav className={`nav-pill${lifted || open ? ' lifted' : ''}`} aria-label="Main">
+        <Link className="brandlink" href="/" aria-label="Shortlist home">
+          <Logo size={22} />
+          <span>Shortlist</span>
         </Link>
 
-        <div className="navlinks">
-          {LINKS.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
+        <div className="nav-links" onMouseLeave={() => setHover(null)}>
+          {LINKS.map((l) => (
+            <a key={l.href} href={l.href} onMouseEnter={() => setHover(l.href)}>
+              {hover === l.href && (
+                <motion.span layoutId="nav-hover" className="nav-hover" transition={{ type: 'spring', stiffness: 400, damping: 34 }} />
+              )}
+              {l.label}
+            </a>
+          ))}
         </div>
 
-        <div className="navcta">
-          <Link className="btn-ghost" href="/login">Log in</Link>
-          <Link className="btn-dark" href="/login">Get started</Link>
+        <div className="nav-cta">
+          <Link className="btn btn-quiet btn-sm" href="/login">Log in</Link>
+          <Link className="btn btn-primary btn-sm" href="/login?mode=signup">Get started</Link>
           <button
             type="button"
-            className="navburger"
+            className="nav-burger"
             aria-label={open ? 'Close menu' : 'Open menu'}
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
           >
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              {open ? (
-                <>
-                  <path d="M5 5l10 10" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                  <path d="M15 5L5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                </>
-              ) : (
-                <>
-                  <path d="M3 6h14" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                  <path d="M3 10h14" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                  <path d="M3 14h14" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                </>
-              )}
-            </svg>
+            {open ? <X /> : <Menu />}
           </button>
         </div>
       </nav>
 
-      {open && (
-        <>
-          <button className="navscrim" aria-label="Close menu" onClick={() => setOpen(false)} />
-          <div className="navsheet" role="dialog" aria-label="Menu">
-            {LINKS.map((l) => (
-              <a key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}</a>
-            ))}
-            <div className="navsheet-rule" />
-            <Link className="btn-ghost wide" href="/login" onClick={() => setOpen(false)}>Log in</Link>
-            <Link className="btn-dark wide" href="/login" onClick={() => setOpen(false)}>Get started</Link>
-          </div>
-        </>
-      )}
-    </div>
+      <AnimatePresence>
+        {open && (
+          <>
+            <motion.button
+              key="scrim"
+              className="nav-scrim"
+              aria-label="Close menu"
+              onClick={() => setOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            />
+            <motion.div
+              key="sheet"
+              className="nav-sheet"
+              role="dialog"
+              aria-label="Menu"
+              initial={{ opacity: 0, y: -12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: EASE }}
+            >
+              {LINKS.map((l) => (
+                <a key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}</a>
+              ))}
+              <hr />
+              <Link className="btn btn-ghost btn-block" href="/login" onClick={() => setOpen(false)}>Log in</Link>
+              <Link className="btn btn-primary btn-block" href="/login?mode=signup" onClick={() => setOpen(false)}>Get started</Link>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </motion.header>
   );
 }

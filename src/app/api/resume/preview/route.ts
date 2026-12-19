@@ -104,16 +104,17 @@ export async function POST(request: NextRequest) {
   // is more persuasive than a claim, and it is trivially checkable.
   let matchingJobs: number | null = null;
   try {
-    if (skills.length) {
+    // PostgREST's or() filter splits on commas and parentheses, so a skill
+    // such as "c++ (11)" or "ci/cd, git" would break the query. Strip them.
+    const term = (skills[0] ?? '').replace(/[%_,()"\\]/g, ' ').trim();
+    if (term) {
       const supabase = createAdminClient();
-      const pattern = skills.slice(0, 6).map((s) => s.replace(/[%_]/g, '')).join('|');
       const { count } = await supabase
         .from('jobs')
         .select('*', { count: 'estimated', head: true })
         .is('closed_at', null)
-        .or(`description_text.ilike.%${skills[0]}%,title.ilike.%${skills[0]}%`);
+        .or(`description_text.ilike."%${term}%",title.ilike."%${term}%"`);
       matchingJobs = count ?? null;
-      void pattern;
     }
   } catch {
     matchingJobs = null;

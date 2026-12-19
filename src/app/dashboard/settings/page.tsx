@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { PencilLine } from 'lucide-react';
+import { FadeIn } from '@/components/motion';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { ResumePanel } from '@/components/ResumePanel';
 
@@ -20,7 +22,7 @@ export default async function Profile() {
 
   const [{ data: profile }, { data: resume }] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user!.id).maybeSingle(),
-    supabase.from('resumes').select('id, label, parsed_text, parsed').eq('is_default', true).maybeSingle(),
+    supabase.from('resumes').select('id, label, parsed_text, parsed').eq('user_id', user!.id).eq('is_default', true).maybeSingle(),
   ]);
 
   const wa: WorkAuth = (profile?.work_auth as WorkAuth) ?? {};
@@ -29,43 +31,46 @@ export default async function Profile() {
     : [];
 
   const rows: [string, string][] = [
-    ['Name', profile?.full_name || '—'],
-    ['Email', profile?.email || user?.email || '—'],
-    ['Phone', profile?.phone || '—'],
-    ['Address', [profile?.address_line, profile?.city, profile?.state, profile?.postal_code, profile?.country].filter(Boolean).join(', ') || '—'],
-    ['Expected salary', profile?.expected_salary || '—'],
-    ['Citizenship', (wa.citizenship ?? []).join(', ') || '—'],
+    ['Name', profile?.full_name || '\u2014'],
+    ['Email', profile?.email || user?.email || '\u2014'],
+    ['Phone', profile?.phone || '\u2014'],
+    ['Address', [profile?.address_line, profile?.city, profile?.state, profile?.postal_code, profile?.country].filter(Boolean).join(', ') || '\u2014'],
+    ['Expected salary', profile?.expected_salary || '\u2014'],
+    ['Citizenship', (wa.citizenship ?? []).join(', ') || '\u2014'],
   ];
 
   return (
     <>
-      <div className="sechead">
-        <h2>Profile</h2>
-        <Link className="mini" href="/onboarding">Edit details →</Link>
+      <div className="page-head">
+        <div>
+          <h1>Profile</h1>
+          <p>Your resume and the details used to fill in application forms.</p>
+        </div>
+        <Link className="btn btn-ghost btn-sm" href="/onboarding"><PencilLine /> Edit details</Link>
       </div>
 
-      <div className="autowrap">
-        <div className="card autopanel">
-          <div className="ch"><h2>Your resume</h2><span>{skills.length} SKILLS</span></div>
+      <div className="split">
+        <FadeIn className="card">
+          <div className="card-head"><h2>Your resume</h2><span>{skills.length} SKILLS</span></div>
           <ResumePanel initial={resume?.parsed_text ?? ''} skills={skills} />
-        </div>
+        </FadeIn>
 
-        <div className="autoside">
-          <div className="card">
-            <div className="ch"><h2>Details</h2></div>
-            <div className="autobody">
+        <div className="split-side">
+          <FadeIn className="card" delay={0.06}>
+            <div className="card-head"><h2>Details</h2></div>
+            <div className="card-body">
               <dl className="deflist">
                 {rows.map(([k, v]) => (
                   <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
                 ))}
               </dl>
             </div>
-          </div>
+          </FadeIn>
 
-          <div className="card">
-            <div className="ch"><h2>Work eligibility</h2></div>
-            <div className="autobody">
-              {(wa.countries ?? []).length === 0 && <p className="ob-fine" style={{ marginTop: 0 }}>No countries added yet.</p>}
+          <FadeIn className="card" delay={0.12}>
+            <div className="card-head"><h2>Work eligibility</h2></div>
+            <div className="card-body">
+              {(wa.countries ?? []).length === 0 && <p className="fine">No countries added yet.</p>}
               {(wa.countries ?? []).map((c) => (
                 <div className="elig" key={c.country}>
                   <b>{c.country}</b>
@@ -74,11 +79,11 @@ export default async function Profile() {
                   {c.basis && <span>Basis: {c.basis}</span>}
                 </div>
               ))}
-              <p className="ob-fine">
+              <p className="fine" style={{ marginTop: 14 }}>
                 Veteran, gender, race and disability questions are never answered on your behalf.
               </p>
             </div>
-          </div>
+          </FadeIn>
         </div>
       </div>
     </>

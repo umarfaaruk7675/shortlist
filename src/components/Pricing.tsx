@@ -2,81 +2,94 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Check } from 'lucide-react';
+import { EASE, Stagger, StaggerItem } from '@/components/motion';
 
 const TIERS = [
   {
-    id: 'free', name: 'Free', monthly: 0, line: 'Enough to see whether it finds your kind of role.',
-    apps: 25,
-    bullets: ['Every job on every board', 'Match scoring with the reasoning shown', 'Resume tailoring with the anti-invention check'],
-    cta: 'Start free', solid: false,
+    id: 'free', name: 'Free', monthly: 0, apps: 25,
+    line: 'Enough to see whether it finds your kind of role.',
+    bullets: ['Every job on every board', 'Match scores with the reasoning shown', 'Resume tailoring with the no-invention check'],
+    cta: 'Start free',
   },
   {
-    id: 'pro', name: 'Pro', monthly: 499, line: 'For a search you are actually running, not browsing.',
-    apps: 600, featured: true,
-    bullets: ['Everything in Free', 'Saved jobs and full application history', 'Priority place in each scoring run'],
-    cta: 'Start free, upgrade later', solid: true,
+    id: 'pro', name: 'Pro', monthly: 499, apps: 600, featured: true,
+    line: 'For a search you are actually running, not browsing.',
+    bullets: ['Everything in Free', 'Saved jobs and full history', 'Priority in each scoring run'],
+    cta: 'Start free, upgrade later',
   },
   {
-    id: 'power', name: 'Power', monthly: 1299, line: 'Hit every match the morning it goes up.',
-    apps: 1500,
+    id: 'power', name: 'Power', monthly: 1299, apps: 1500,
+    line: 'Hit every match the morning it goes up.',
     bullets: ['Everything in Pro', 'Several resume profiles', 'New boards as they are added'],
-    cta: 'Start free, upgrade later', solid: false,
+    cta: 'Start free, upgrade later',
   },
 ];
 
 export function Pricing() {
   const [quarterly, setQuarterly] = useState(false);
-  // A quarter at a sixth off, stated as a monthly figure so the columns compare.
-  const price = (m: number) => (quarterly ? Math.round((m * 3 * 0.84) / 3) : m);
+  // A quarter at 16% off, stated per month so the columns compare.
+  const price = (m: number) => (quarterly ? Math.round(m * 0.84) : m);
+  const inr = (v: number) => v.toLocaleString('en-IN');
 
   return (
     <>
-      <div className="price-head">
-        <div>
-          <div className="eyebrow-sm">Pricing.</div>
-          <h2 className="bighead">Pay for the applications. Not the tool.</h2>
-          <p className="lede">Every tier has the whole product. They differ only in how many applications you can send.</p>
+      <div className="price-top">
+        <div className="section-head">
+          <div className="kicker">Pricing</div>
+          <h2 className="h2">Pay for applications, <em>not the tool.</em></h2>
+          <p className="lede">Every plan has the whole product. They differ only in how many applications you can send.</p>
         </div>
         <div className="toggle" role="group" aria-label="Billing period">
-          <button className={quarterly ? '' : 'on'} onClick={() => setQuarterly(false)}>Monthly</button>
-          <button className={quarterly ? 'on' : ''} onClick={() => setQuarterly(true)}>Quarterly</button>
+          {[false, true].map((q) => (
+            <button key={String(q)} className={quarterly === q ? 'on' : ''} onClick={() => setQuarterly(q)} aria-pressed={quarterly === q}>
+              {quarterly === q && <motion.span layoutId="price-knob" className="toggle-knob" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+              {q ? <>Quarterly <small>-16%</small></> : 'Monthly'}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="tiers2">
+      <Stagger className="tiers">
         {TIERS.map((t) => (
-          <div className={`tier2${t.featured ? ' featured' : ''}`} key={t.id}>
-            <div className="tier2-top">
+          <StaggerItem key={t.id} className={`tier${t.featured ? ' featured' : ''}`} whileHover={{ y: -4 }} transition={{ duration: 0.25 }}>
+            <div className="tier-top">
               <h3>{t.name}</h3>
-              {t.featured && <span className="tier2-flag"><i /> Most useful</span>}
+              {t.featured && <span className="tier-flag">Most popular</span>}
             </div>
-            <p className="tier2-price">
-              ₹{price(t.monthly).toLocaleString('en-IN')}<span>/ month</span>
+            <div className="tier-price">
+              ₹
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.b
+                  key={price(t.monthly)}
+                  style={{ fontWeight: 'inherit', display: 'inline-block' }}
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -14 }}
+                  transition={{ duration: 0.3, ease: EASE }}
+                >
+                  {inr(price(t.monthly))}
+                </motion.b>
+              </AnimatePresence>
+              <span>/ month</span>
+            </div>
+            <p className="tier-bill">
+              {t.monthly === 0 ? 'Free forever, no card.'
+                : quarterly ? `Billed ₹${inr(price(t.monthly) * 3)} every quarter.`
+                : `Billed ₹${inr(t.monthly)} every month.`}
             </p>
-            <p className="tier2-bill">
-              {t.monthly === 0
-                ? 'Free, with no card.'
-                : quarterly
-                  ? `Billed quarterly at ₹${(price(t.monthly) * 3).toLocaleString('en-IN')}.`
-                  : `Billed monthly at ₹${t.monthly.toLocaleString('en-IN')}.`}
-            </p>
-            <p className="tier2-line">{t.line}</p>
-            <div className="tier2-rule" />
-            <p className="tier2-got">You get</p>
-            <p className="tier2-n">{t.apps.toLocaleString('en-IN')}<span>applications</span></p>
-            <p className="tier2-cycle">per 30-day cycle.</p>
-            <ul className="tier2-ul">
-              {t.bullets.map((b) => <li key={b}>{b}</li>)}
+            <p className="tier-line">{t.line}</p>
+            <div className="tier-apps"><b>{inr(t.apps)}</b>applications per 30 days</div>
+            <ul>
+              {t.bullets.map((b) => <li key={b}><Check />{b}</li>)}
             </ul>
-            <Link className={`btn-pill ${t.solid ? 'ghost' : 'solid'} tier2-cta`} href="/login">{t.cta}</Link>
-          </div>
+            <Link className={`btn btn-block ${t.featured ? 'btn-ghost' : 'btn-primary'}`} href="/login?mode=signup">{t.cta}</Link>
+          </StaggerItem>
         ))}
-      </div>
+      </Stagger>
 
-      <p className="statnote">
-        Billing is not switched on. Every account is on Free today, and these numbers are what the
-        tiers will be — not what anyone is being charged.
-      </p>
+      <p className="price-note">Billing is not switched on yet, so every account is on Free today.</p>
     </>
   );
 }

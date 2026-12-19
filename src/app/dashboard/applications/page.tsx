@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
+import { FadeIn, Stagger, StaggerItem } from '@/components/motion';
 import { createClient, getUser } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +26,7 @@ const STAGES = [
 ];
 
 function short(iso: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '\u2014';
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
@@ -37,6 +39,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
     supabase
       .from('applications')
       .select('id, status, queued_at, submitted_at, last_error, needs_human_reason, confirmation_ref, jobs(title, apply_url, companies(name)), resumes(label)')
+      .eq('user_id', user!.id)
       .order('queued_at', { ascending: false })
       .limit(200)
       .returns<AppRow[]>(),
@@ -54,85 +57,95 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
   const savedRows = saved ?? [];
   const onSaved = view === 'saved';
 
+  const dash = '\u2014';
+
   return (
     <>
-      <div className="sechead">
-        <h2>Tracker</h2>
-        <span className="sechead-n">{rows.length} applications · {savedRows.length} saved</span>
+      <div className="page-head">
+        <div>
+          <h1>Tracker</h1>
+          <p>{rows.length} applications · {savedRows.length} saved</p>
+        </div>
       </div>
 
       <div className="tabrow standalone">
-        <Link href="/dashboard/applications" className={`tabchip${onSaved ? '' : ' on'}`}>Pipeline <em>{rows.length}</em></Link>
-        <Link href="/dashboard/applications?view=saved" className={`tabchip${onSaved ? ' on' : ''}`}>Saved <em>{savedRows.length}</em></Link>
+        <Link href="/dashboard/applications" scroll={false} className={`tabchip${onSaved ? '' : ' on'}`}>Pipeline <em>{rows.length}</em></Link>
+        <Link href="/dashboard/applications?view=saved" scroll={false} className={`tabchip${onSaved ? ' on' : ''}`}>Saved <em>{savedRows.length}</em></Link>
       </div>
 
       {onSaved ? (
-        <div className="card">
-          <div className="ch"><h2>Saved for later</h2></div>
-          <table className="tbl">
-            <thead><tr><th>Company</th><th>Role</th><th>Where</th><th>Match</th><th></th></tr></thead>
-            <tbody>
-              {savedRows.length === 0 && (
-                <tr><td colSpan={5} className="tbl-empty">Nothing saved. Hit Save on any job card to park it here.</td></tr>
-              )}
-              {savedRows.map((s) => (
-                <tr key={s.id}>
-                  <td><b>{s.jobs?.companies?.name ?? '—'}</b></td>
-                  <td className="tbl-dim">{s.jobs?.title ?? '—'}</td>
-                  <td className="tbl-dim">{s.jobs?.is_remote ? 'Remote' : s.jobs?.location ?? '—'}</td>
-                  <td><span className="badge b-submitted">{s.score}%</span></td>
-                  <td>
-                    <a className="mini go" href={s.jobs?.apply_url ?? '#'} target="_blank" rel="noopener noreferrer nofollow">Apply ↗</a>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <>
-          <div className="pipeline">
-            {STAGES.map((st) => {
-              const n = rows.filter((r) => r.status === st.id).length;
-              return (
-                <div className={`pipe${n > 0 ? ' live' : ''}`} key={st.id}>
-                  <b>{n}</b>
-                  <span>{st.label}</span>
-                  <small>{st.hint}</small>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="card">
-            <div className="ch"><h2>History</h2><span>LAST 200</span></div>
+        <FadeIn className="card">
+          <div className="card-head"><h2>Saved for later</h2></div>
+          <div className="table-wrap">
             <table className="tbl">
-              <thead><tr><th>Company</th><th>Role</th><th>Resume</th><th>Status</th><th>Date</th></tr></thead>
+              <thead><tr><th>Company</th><th>Role</th><th>Where</th><th>Match</th><th></th></tr></thead>
               <tbody>
-                {rows.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="tbl-empty">
-                      Nothing applied for yet. Submitting is not built — matches are found and
-                      scored, but the last step is still yours.
-                    </td>
-                  </tr>
+                {savedRows.length === 0 && (
+                  <tr><td colSpan={5} className="empty-row">Nothing saved. Hit Save on any job card to park it here.</td></tr>
                 )}
-                {rows.map((r) => (
-                  <tr key={r.id}>
-                    <td><b>{r.jobs?.companies?.name ?? '—'}</b></td>
-                    <td className="tbl-dim">{r.jobs?.title ?? '—'}</td>
-                    <td className="tbl-dim">{r.resumes?.label ?? 'Default'}</td>
-                    <td>
-                      <span className={`badge b-${r.status}`}>{r.status.replace('_', ' ')}</span>
-                      {r.needs_human_reason && <span className="tbl-why">{r.needs_human_reason}</span>}
-                      {r.last_error && <span className="tbl-why">{r.last_error.slice(0, 70)}</span>}
+                {savedRows.map((s) => (
+                  <tr key={s.id}>
+                    <td><b>{s.jobs?.companies?.name ?? dash}</b></td>
+                    <td className="dim">{s.jobs?.title ?? dash}</td>
+                    <td className="dim">{s.jobs?.is_remote ? 'Remote' : s.jobs?.location ?? dash}</td>
+                    <td><span className="badge b-score">{s.score}%</span></td>
+                    <td style={{ textAlign: 'right' }}>
+                      {s.jobs?.apply_url && (
+                        <a className="act go" href={s.jobs.apply_url} target="_blank" rel="noopener noreferrer nofollow">Apply <ArrowUpRight /></a>
+                      )}
                     </td>
-                    <td className="tbl-dim">{short(r.submitted_at ?? r.queued_at)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        </FadeIn>
+      ) : (
+        <>
+          <Stagger className="stages" onMount>
+            {STAGES.map((st) => {
+              const n = rows.filter((r) => r.status === st.id).length;
+              return (
+                <StaggerItem className={`stage-box${n > 0 ? ' live' : ''}`} key={st.id}>
+                  <b>{n}</b>
+                  <span>{st.label}</span>
+                  <small>{st.hint}</small>
+                </StaggerItem>
+              );
+            })}
+          </Stagger>
+
+          <FadeIn className="card">
+            <div className="card-head"><h2>History</h2><span>LAST 200</span></div>
+            <div className="table-wrap">
+              <table className="tbl">
+                <thead><tr><th>Company</th><th>Role</th><th>Resume</th><th>Status</th><th>Date</th></tr></thead>
+                <tbody>
+                  {rows.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="empty-row">
+                        Nothing applied for yet. Automatic submitting is still being built, so for now
+                        the last step is yours from each job card.
+                      </td>
+                    </tr>
+                  )}
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <td><b>{r.jobs?.companies?.name ?? dash}</b></td>
+                      <td className="dim">{r.jobs?.title ?? dash}</td>
+                      <td className="dim">{r.resumes?.label ?? 'Default'}</td>
+                      <td>
+                        <span className={`badge b-${r.status}`}>{r.status.replace('_', ' ')}</span>
+                        {r.needs_human_reason && <span className="why">{r.needs_human_reason}</span>}
+                        {r.last_error && <span className="why">{r.last_error.slice(0, 70)}</span>}
+                      </td>
+                      <td className="dim">{short(r.submitted_at ?? r.queued_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </FadeIn>
         </>
       )}
     </>

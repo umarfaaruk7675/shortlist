@@ -23,14 +23,10 @@ export default async function AutoApply() {
 
   return (
     <>
-      <div className="banner">
+      <div className="page-head">
         <div>
-          <b>Set your filters once.</b>
-          <span>
-            Shortlist pulls fresh jobs each day, scores them against your resume, and lines up
-            the ones that clear your threshold. Submitting them is not built yet — that step is
-            still yours.
-          </span>
+          <h1>Filters</h1>
+          <p>Set these once. Each daily run scores fresh jobs against your resume and lines up the ones that clear your threshold.</p>
         </div>
       </div>
       <AutoApplyForm seed={seed} />
