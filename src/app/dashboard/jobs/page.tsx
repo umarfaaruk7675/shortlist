@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Search, SearchX } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Globe, MapPin, Search, SearchX } from 'lucide-react';
+import { countryFilter, describeCountries } from '@/lib/geo';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { MatchCard, type MatchCardData } from '@/components/MatchCard';
 
@@ -34,31 +35,56 @@ function money(min: number | null, max: number | null, cur: string | null) {
 export default async function Jobs({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; remote?: string; days?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; remote?: string; days?: string; page?: string; where?: string }>;
 }) {
   const sp = await searchParams;
   const q = (sp.q ?? '').trim();
   const remoteOnly = sp.remote === '1';
   const days = Math.min(90, Math.max(0, Number(sp.days ?? '0') || 0));
   const page = Math.max(1, Number(sp.page ?? '1') || 1);
+  const everywhere = sp.where === 'all';
   const from = (page - 1) * PAGE_SIZE;
 
   const supabase = await createClient();
   const user = await getUser();
 
-  let query = supabase
-    .from('jobs')
-    .select('id, title, location, is_remote, apply_url, posted_at, department, salary_min, salary_max, salary_currency, companies(name)', { count: 'estimated' })
-    .is('closed_at', null);
+  // The user's countries: the ones they said they would work in, or failing
+  // that the country they live in. Jobs default to those plus remote roles
+  // open to them, so nobody has to scroll past roles they cannot take.
+  const [{ data: prefs }, { data: profile }] = user
+    ? await Promise.all([
+        supabase.from('user_preferences').select('min_match_score, regions').eq('user_id', user.id).maybeSingle(),
+        supabase.from('profiles').select('country').eq('id', user.id).maybeSingle(),
+      ])
+    : [{ data: null }, { data: null }];
+  const threshold = prefs?.min_match_score ?? 80;
+  const mine: string[] = (prefs?.regions?.length ? prefs.regions : profile?.country ? [profile.country] : []) as string[];
+  const geo = everywhere ? null : countryFilter(mine);
 
-  if (q) query = query.ilike('title', `%${q}%`);
-  if (remoteOnly) query = query.eq('is_remote', true);
-  if (days > 0) query = query.gte('posted_at', new Date(Date.now() - days * 86_400_000).toISOString());
+  const build = (withGeo: boolean) => {
+    let query = supabase
+      .from('jobs')
+      .select('id, title, location, is_remote, apply_url, posted_at, department, salary_min, salary_max, salary_currency, companies(name)', { count: 'estimated' })
+      .is('closed_at', null);
+    if (q) query = query.ilike('title', `%${q}%`);
+    if (remoteOnly) query = query.eq('is_remote', true);
+    if (days > 0) query = query.gte('posted_at', new Date(Date.now() - days * 86_400_000).toISOString());
+    if (withGeo && geo) query = query.or(geo);
+    return query
+      .order('posted_at', { ascending: false, nullsFirst: false })
+      .range(from, from + PAGE_SIZE - 1)
+      .returns<JobRow[]>();
+  };
 
-  const { data, count } = await query
-    .order('posted_at', { ascending: false, nullsFirst: false })
-    .range(from, from + PAGE_SIZE - 1)
-    .returns<JobRow[]>();
+  let { data, count, error } = await build(true);
+  let geoApplied = Boolean(geo);
+  if (error && geo) {
+    // Never leave the page empty because the location filter misbehaved:
+    // log it and show every location instead.
+    console.error('jobs country filter failed', error.message);
+    ({ data, count, error } = await build(false));
+    geoApplied = false;
+  }
 
   const rows = data ?? [];
   const total = count ?? 0;
@@ -76,14 +102,10 @@ export default async function Jobs({
     for (const m of ms ?? []) scores.set(m.job_id, { id: m.id, score: m.score, saved: m.saved });
   }
 
-  const { data: prefs } = user
-    ? await supabase.from('user_preferences').select('min_match_score').eq('user_id', user.id).maybeSingle()
-    : { data: null };
-  const threshold = prefs?.min_match_score ?? 80;
 
   const link = (over: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const merged = { q, remote: remoteOnly ? '1' : undefined, days: days ? String(days) : undefined, ...over };
+    const merged = { q, remote: remoteOnly ? '1' : undefined, days: days ? String(days) : undefined, where: everywhere ? 'all' : undefined, ...over };
     for (const [k, v] of Object.entries(merged)) if (v) p.set(k, String(v));
     const s = p.toString();
     return `/dashboard/jobs${s ? `?${s}` : ''}`;
@@ -113,8 +135,28 @@ export default async function Jobs({
           <input type="checkbox" name="remote" value="1" defaultChecked={remoteOnly} />
           Remote only
         </label>
+        {everywhere && <input type="hidden" name="where" value="all" />}
         <button className="btn btn-primary" type="submit">Search</button>
       </form>
+
+      {mine.length > 0 && (
+        <div className="scope">
+          {geoApplied ? (
+            <>
+              <MapPin />
+              <span>Showing jobs in <b>{describeCountries(mine)}</b> and remote roles open to you.</span>
+              <Link href={link({ where: 'all', page: undefined })}>Show all locations</Link>
+            </>
+          ) : (
+            <>
+              <Globe />
+              <span>Showing jobs in every location.</span>
+              <Link href={link({ where: undefined, page: undefined })}>Only {describeCountries(mine)} and remote</Link>
+            </>
+          )}
+          <Link href="/dashboard/auto" className="muted">Change countries</Link>
+        </div>
+      )}
 
       {rows.length === 0 ? (
         <div className="empty">

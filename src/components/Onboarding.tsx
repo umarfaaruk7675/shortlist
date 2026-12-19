@@ -362,7 +362,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                 <>
                   <div className="kicker">Step 3 · Work eligibility</div>
                   <h2>Where can you work?</h2>
-                  <p className="lede">Add each country you would take a job in. Every form asks about authorisation per country.</p>
+                  <p className="lede">Add each country you would take a job in. Your feed then shows jobs there, plus remote roles open to those countries.</p>
 
                   <div className="field">
                     <label className="label" htmlFor="ob-cit">Countries of citizenship</label>

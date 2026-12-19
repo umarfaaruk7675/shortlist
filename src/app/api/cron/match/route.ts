@@ -128,8 +128,22 @@ export async function GET(request: NextRequest) {
       let queued = 0;
 
       if (u.auto_apply && saved?.length) {
-        const eligibleJobIds = new Set(scored.filter((m) => m.autoApplyEligible).map((m) => m.jobId));
-        const toQueue = saved.filter((m) => m.status === 'new' && eligibleJobIds.has(m.job_id as string));
+        const eligible = new Map(scored.filter((m) => m.autoApplyEligible).map((m) => [m.jobId, m.score]));
+
+        // Respect the daily cap: count what is already queued or sent today
+        // and only add up to the remainder, best scores first.
+        const since = new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString();
+        const { count: today } = await supabase
+          .from('applications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', u.user_id)
+          .gte('queued_at', since);
+        const room = Math.max(0, (u.daily_cap ?? 20) - (today ?? 0));
+
+        const toQueue = saved
+          .filter((m) => m.status === 'new' && eligible.has(m.job_id as string))
+          .sort((a, b) => (eligible.get(b.job_id as string) ?? 0) - (eligible.get(a.job_id as string) ?? 0))
+          .slice(0, room);
 
         if (toQueue.length) {
           const { data: queuedRows, error: qErr } = await supabase

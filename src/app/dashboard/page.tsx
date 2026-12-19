@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, MapPin, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { FadeIn } from '@/components/motion';
+import { jobFitsCountries } from '@/lib/geo';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { MatchCard, type MatchCardData } from '@/components/MatchCard';
 
@@ -65,7 +66,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       .eq('user_id', user!.id)
       .neq('status', 'dismissed')
       .order('score', { ascending: false })
-      .limit(8)
+      .limit(60)
       .returns<MatchRow[]>(),
     supabase.from('user_preferences').select('*').eq('user_id', user!.id).maybeSingle(),
     supabase
@@ -78,7 +79,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     supabase.from('resumes').select('*', { count: 'exact', head: true }).eq('user_id', user!.id),
   ]);
 
-  const rows = matches ?? [];
+  // Matches scored before a country change (or by the older, looser location
+  // rule) are filtered here too, so the feed always follows current choices.
+  const wanted: string[] = prefs?.regions ?? [];
+  const rows = (matches ?? [])
+    .filter((m) => m.jobs && jobFitsCountries(m.jobs.location, m.jobs.is_remote, wanted))
+    .slice(0, 9);
   const threshold = prefs?.min_match_score ?? 80;
   const allApps = apps ?? [];
   const active = FILTERS.find((f) => f.id === status) ?? FILTERS[0]!;
@@ -110,7 +116,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <p>Roles scored against your resume, best first.</p>
         </div>
         <div className="filters">
-          {regions.length > 0 && <span className="fpill"><MapPin /><b>{regions.join(', ')}</b></span>}
+          {regions.length > 0 && <span className="fpill"><MapPin /><b>{regions.join(', ')}</b> + remote</span>}
           {levels.length > 0 && <span className="fpill">Level <b>{levels.join(', ')}</b></span>}
           {titles.slice(0, 3).map((t: string) => <span className="fpill" key={t}>{t}</span>)}
           {prefs?.remote_only && <span className="fpill">Remote only</span>}

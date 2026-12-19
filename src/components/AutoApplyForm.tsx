@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { X } from 'lucide-react';
+import { Info, X, Zap } from 'lucide-react';
 import { COUNTRIES } from '@/lib/countries';
 import { FadeIn } from '@/components/motion';
 
@@ -112,8 +112,8 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
           </div>
 
           <div className="field">
-            <label className="label" htmlFor="f-country">Countries</label>
-            <Tags items={p.regions} onRemove={(r) => setP((s) => ({ ...s, regions: s.regions.filter((x) => x !== r) }))} />
+            <label className="label" htmlFor="f-country">Countries you will work in</label>
+            <Tags items={p.regions} empty="No countries chosen, so jobs from everywhere are shown." onRemove={(r) => setP((s) => ({ ...s, regions: s.regions.filter((x) => x !== r) }))} />
             <select
               id="f-country" className="input" value=""
               onChange={(e) => { const v = e.target.value; if (v && !p.regions.includes(v)) setP((s) => ({ ...s, regions: [...s.regions, v] })); }}
@@ -121,6 +121,10 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
               <option value="">Add a country…</option>
               {COUNTRIES.filter((c) => !p.regions.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
+            <span className="fine">
+              Your feed shows jobs in these countries plus remote roles open to them. A role limited to
+              another country, like &ldquo;Remote, US only&rdquo;, is left out.
+            </span>
           </div>
 
           <div className="field">
@@ -160,6 +164,50 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
       </FadeIn>
 
       <div className="split-side">
+        <FadeIn className={`card auto-card${p.autoApply ? ' on' : ''}`} delay={0.03}>
+          <div className="card-body">
+            <div className="auto-row">
+              <span className="auto-icon"><Zap /></span>
+              <div>
+                <b>Auto apply</b>
+                <span>{p.autoApply ? `On · up to ${p.dailyCap} a day` : 'Off · matches wait for you'}</span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={p.autoApply}
+                aria-label="Auto apply"
+                className="switch"
+                onClick={() => setP((s) => ({ ...s, autoApply: !s.autoApply }))}
+              >
+                <motion.i layout transition={{ type: 'spring', stiffness: 500, damping: 32 }} />
+              </button>
+            </div>
+            <ul className="auto-rules">
+              <li>Only roles scoring {p.minMatchScore} or more</li>
+              <li>Only when you meet every hard requirement</li>
+              <li>Never more than {p.dailyCap} a day, best matches first</li>
+              <li>Only in your countries, or remote and open to you</li>
+            </ul>
+            <AnimatePresence initial={false}>
+              {p.autoApply && (
+                <motion.p
+                  className="auto-note"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                >
+                  <Info /> Matching roles are lined up in your Tracker after each daily run. Sending them to
+                  employers is still being built, so for now open each one and apply from the job card.
+                </motion.p>
+              )}
+            </AnimatePresence>
+            {p.autoApply && p.titles.length === 0 && (
+              <p className="msg msg-err" style={{ marginTop: 12 }}>Add at least one job title, or nothing will be lined up.</p>
+            )}
+          </div>
+        </FadeIn>
+
         <FadeIn className="card" delay={0.06}>
           <div className="card-head"><h2>Thresholds</h2></div>
           <div className="card-body">
@@ -176,7 +224,7 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
             <div className="field">
               <label className="label" htmlFor="f-cap">Daily cap <span className="opt">{p.dailyCap} a day</span></label>
               <input
-                id="f-cap" className="range" type="range" min={0} max={50} step={1}
+                id="f-cap" className="range" type="range" min={1} max={50} step={1}
                 value={p.dailyCap}
                 onChange={(e) => setP((s) => ({ ...s, dailyCap: Number(e.target.value) }))}
               />
@@ -195,7 +243,7 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
               </select>
             </div>
 
-            <div className="field">
+            <div className="field" style={{ marginBottom: 0 }}>
               <label className="label" htmlFor="f-tailor">Resume tailoring</label>
               <select
                 id="f-tailor" className="input" value={p.tailor}
@@ -207,10 +255,6 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
               <span className="fine">Rewording only resurfaces skills already in your resume.</span>
             </div>
 
-            <label className="check" style={{ marginBottom: 0 }}>
-              <input type="checkbox" checked={p.autoApply} onChange={(e) => setP((s) => ({ ...s, autoApply: e.target.checked }))} />
-              Queue matches automatically
-            </label>
           </div>
         </FadeIn>
 

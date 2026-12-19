@@ -9,6 +9,7 @@
 
 import { analyzeJd, inventoryResume, computeCoverage, estimateYears, type Coverage } from './keywords';
 import { describeGaps } from '../tailor';
+import { jobFitsCountries } from '../geo';
 
 export interface ScorableJob {
   id: string;
@@ -53,11 +54,9 @@ export function passesFilters(job: ScorableJob, c: UserCriteria): boolean {
     if (!c.titles.some((want) => t.includes(want.toLowerCase()))) return false;
   }
 
-  // A remote role satisfies any region: there is nowhere it fails to reach.
-  if (c.regions.length && !job.isRemote) {
-    const loc = (job.location ?? '').toLowerCase();
-    if (!c.regions.some((r) => loc.includes(r.toLowerCase()))) return false;
-  }
+  // In one of the user's countries, or remote and actually open to them.
+  // "Remote - US" is not open to someone in India; see lib/geo.
+  if (!jobFitsCountries(job.location, job.isRemote, c.regions)) return false;
 
   return true;
 }
