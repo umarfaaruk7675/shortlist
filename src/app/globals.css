@@ -792,3 +792,14 @@ textarea{min-height:132px;resize:vertical;line-height:1.5}
 .ob-skip:hover{color:var(--ink)}
 .ob-need{font-size:11.5px;color:var(--faint)}
 .btn-pill.solid:disabled{opacity:.42;cursor:not-allowed}
+
+/* .btn-pill is full-width by design on the sign-in column. Everywhere else it
+   sits in a row of controls and must size to its own label. */
+.ob-foot .btn-pill,
+.notice .btn-pill,
+.autosave .btn-pill,
+.searchbar .btn-pill{width:auto}
+/* .mini is used on both <button> and <a>; the anchor must not come out underlined. */
+a.mini{text-decoration:none;display:inline-block}
+
+a.btn-pill{text-decoration:none}
