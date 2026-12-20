@@ -40,6 +40,21 @@ export const EXCLUDED_BOARDS = new Set([
 ]);
 
 const ALL_SEED_BOARDS: SeedBoard[] = [
+  // India: Workday career sites and amazon.jobs (checked Dec 2026). Need migration 0015.
+  { provider: 'workday', slug: 'accenture|wd103|AccentureCareers', name: 'Accenture' },
+  { provider: 'workday', slug: 'elevancehealth|wd1|carelonglobal_in', name: 'Carelon Global Solutions India' },
+  { provider: 'workday', slug: 'ntrs|wd1|northerntrust', name: 'Northern Trust' },
+  { provider: 'workday', slug: 'maersk|wd3|Maersk_Careers', name: 'Maersk' },
+  { provider: 'workday', slug: 'clarivate|wd3|Clarivate_Careers', name: 'Clarivate' },
+  { provider: 'workday', slug: 'guidehouse|wd1|External', name: 'Guidehouse' },
+  { provider: 'workday', slug: 'intel|wd1|External', name: 'Intel' },
+  { provider: 'workday', slug: 'autodesk|wd1|Ext', name: 'Autodesk' },
+  { provider: 'workday', slug: 'veritas|wd1|careers', name: 'Veritas' },
+  { provider: 'workday', slug: 'solenis|wd1|Solenis', name: 'Solenis' },
+  { provider: 'workday', slug: 'tsys|wd1|TSYS', name: 'TSYS' },
+  { provider: 'workday', slug: 'abglobal|wd1|alliancebernsteincareers', name: 'AllianceBernstein' },
+  { provider: 'workday', slug: 'versigent|wd115|VERSIGENT_CAREERS', name: 'Versigent' },
+  { provider: 'amazon', slug: 'IND', name: 'Amazon India' },
   // India: SmartRecruiters and Workable career pages with roles in India (checked Dec 2026).
   { provider: 'smartrecruiters', slug: 'PHONEPELIMITED', name: 'PhonePe' },
   { provider: 'smartrecruiters', slug: 'Zscaler', name: 'Zscaler' },

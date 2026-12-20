@@ -66,10 +66,17 @@ export async function GET(request: NextRequest) {
     const chunk = SEED_BOARDS.slice(i, i + 500).map((b) => ({
       name: b.name, provider: b.provider, board_slug: b.slug,
     }));
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('companies')
       .upsert(chunk, { onConflict: 'provider,board_slug', ignoreDuplicates: true })
       .select('id');
+    // Before migration 0015 the database does not know 'workday' or 'amazon':
+    // seed everything else instead of losing the whole chunk.
+    if (error && /enum|ats_provider/i.test(error.message)) {
+      const known = chunk.filter((b) => !['workday', 'amazon'].includes(b.provider));
+      ({ data, error } = await supabase.from('companies')
+        .upsert(known, { onConflict: 'provider,board_slug', ignoreDuplicates: true }).select('id'));
+    }
     if (error) {
       console.error('seed chunk failed', error.message);
       break;

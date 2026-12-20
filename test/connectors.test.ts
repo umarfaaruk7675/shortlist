@@ -1,4 +1,4 @@
-import { smartrecruiters, workable } from '../src/lib/ats/connectors';
+import { amazon, parseWorkdaySlug, smartrecruiters, workable, workday } from '../src/lib/ats/connectors';
 
 let failed = 0;
 const check = (name: string, ok: boolean) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) failed++; };
@@ -45,6 +45,41 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   check('Workable location and country', wk[0]?.location === 'Bengaluru, Karnataka, India' && wk[0]?.country === 'India');
   check('Workable description and link', (wk[0]?.descriptionText ?? '').includes('Go and Postgres') && wk[0]?.applyUrl === 'https://apply.workable.com/j/AB12');
   check('Workable remote role is remote', wk[1]?.isRemote === true);
+
+  // Workday: find India through the site's own country facet, then read details.
+  const bodies: Array<Record<string, unknown>> = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      const b = JSON.parse(String(init.body)); bodies.push(b);
+      if (!Object.keys(b.appliedFacets).length) {
+        return json({ total: 900, jobPostings: [{ title: 'x', externalPath: '/job/x' }], facets: [
+          { facetParameter: 'jobFamilyGroup', values: [{ descriptor: 'Operations', id: 'ops' }] },
+          { facetParameter: 'locationCountry', values: [{ descriptor: 'United States of America', id: 'us' }, { descriptor: 'India', id: 'c4f7' }] },
+        ] });
+      }
+      return json({ total: 2, jobPostings: [
+        { title: 'Customer Service New Associate', externalPath: '/job/Hyderabad/Customer-Service-New-Associate_AIOC-1', locationsText: 'Hyderabad', postedOn: 'Posted 2 Days Ago', bulletFields: ['AIOC-1'] },
+        { title: 'Learning Operations New Associate', externalPath: '/job/Bengaluru/Learning-Ops_AIOC-2', locationsText: 'Bengaluru', postedOn: 'Posted Today', bulletFields: ['AIOC-2'] },
+      ] });
+    }
+    if (url.includes('AIOC-1')) return json({ jobPostingInfo: { title: 'Customer Service New Associate', jobDescription: '<p>Any Graduation. Years of Experience: 0 to 1 years</p>', location: 'Hyderabad', startDate: '2026-12-18', timeType: 'Full time', jobReqId: 'AIOC-S1', externalUrl: 'https://accenture.wd103.myworkdayjobs.com/AccentureCareers/job/Hyderabad/Customer-Service-New-Associate_AIOC-1', country: { descriptor: 'India' } } });
+    return new Response('down', { status: 503 });
+  }) as typeof fetch;
+  check('Workday slug is read', parseWorkdaySlug('accenture|wd103|AccentureCareers')?.host === 'https://accenture.wd103.myworkdayjobs.com');
+  const wd = await workday.listJobs('accenture|wd103|AccentureCareers');
+  check('Workday asks for India through the country facet', JSON.stringify(bodies[1]?.appliedFacets) === '{"locationCountry":["c4f7"]}');
+  check('Workday reads every India posting', wd.length === 2);
+  check('Workday detail gives description, India location, date and link', (wd[0]?.descriptionText ?? '').includes('0 to 1 years') && wd[0]?.location === 'Hyderabad, India' && wd[0]?.postedAt?.startsWith('2026-12-18') === true && wd[0]?.applyUrl.includes('/job/Hyderabad/') === true);
+  check('Workday keeps a posting whose detail failed', wd[1]?.title === 'Learning Operations New Associate' && wd[1]?.atsJobId === 'AIOC-2');
+
+  // Amazon: newest roles in India with descriptions.
+  let amzUrl = '';
+  globalThis.fetch = (async (url: string) => { amzUrl = url; return json({ hits: 1, jobs: [
+    { id_icims: '2876543', title: 'Virtual Customer Service Associate', company_name: 'Amazon Development Centre India', job_path: '/en/jobs/2876543/virtual-cs', normalized_location: 'Hyderabad, Telangana, IND', posted_date: 'December 18, 2026', description: 'Help customers.', basic_qualifications: '- Graduate<br/>- 0 years' },
+  ] }); }) as unknown as typeof fetch;
+  const amz = await amazon.listJobs('IND');
+  check('Amazon asks for India, newest first', amzUrl.includes('country[]=IND') && amzUrl.includes('sort=recent'));
+  check('Amazon role has India location, link and qualifications', amz[0]?.location === 'Hyderabad, Telangana, India' && amz[0]?.applyUrl === 'https://www.amazon.jobs/en/jobs/2876543/virtual-cs' && (amz[0]?.descriptionText ?? '').includes('Basic qualifications'));
 
   if (failed) { console.error(`${failed} connector check(s) failed`); process.exit(1); }
 })();

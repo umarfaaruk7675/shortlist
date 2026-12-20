@@ -51,6 +51,29 @@ async function getJson<T>(url: string): Promise<T> {
   }
 }
 
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json', 'user-agent': UA },
+      body: JSON.stringify(body),
+      signal: ctl.signal,
+    });
+    if (res.status === 404) throw new AtsError(`board not found: ${url}`, 404, false);
+    if (res.status === 429 || res.status >= 500) throw new AtsError(`upstream ${res.status}`, res.status, true);
+    if (!res.ok) throw new AtsError(`upstream ${res.status}`, res.status, false);
+    return (await res.json()) as T;
+  } catch (err) {
+    if (err instanceof AtsError) throw err;
+    if (err instanceof Error && err.name === 'AbortError') throw new AtsError('timed out', undefined, true);
+    throw new AtsError(err instanceof Error ? err.message : 'network error', undefined, true);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export interface Connector {
   provider: AtsProvider;
   listJobs(slug: string): Promise<NormalizedJob[]>;
@@ -337,8 +360,174 @@ export const workable: Connector = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Workday
+// ---------------------------------------------------------------------------
+
+interface WdFacetValue { descriptor?: string; id?: string; count?: number; values?: WdFacetValue[]; facetParameter?: string }
+interface WdFacet { facetParameter?: string; values?: WdFacetValue[] }
+interface WdPosting { title?: string; externalPath?: string; locationsText?: string; postedOn?: string; bulletFields?: string[] }
+interface WdList { total?: number; jobPostings?: WdPosting[]; facets?: WdFacet[] }
+interface WdDetail {
+  jobPostingInfo?: {
+    title?: string; jobDescription?: string; location?: string; additionalLocations?: string[];
+    startDate?: string; timeType?: string; jobReqId?: string; externalUrl?: string; remoteType?: string;
+    country?: { descriptor?: string };
+  };
+}
+
+const WD_PAGE = 20; // Workday's own page size; larger is refused.
+const WD_MAX_PAGES = 8;
+const WD_DETAIL_CAP = 80;
+
+/** Board slug "tenant|wdN|site", from https://tenant.wdN.myworkdayjobs.com/site */
+export function parseWorkdaySlug(slug: string): { host: string; tenant: string; site: string } | null {
+  const [tenant, wd, site] = slug.split('|');
+  if (!tenant || !wd || !site || !/^wd\d+$/.test(wd)) return null;
+  return { host: `https://${tenant}.${wd}.myworkdayjobs.com`, tenant, site };
+}
+
+/** The facet value that selects India, wherever the tenant keeps it. */
+function indiaFacet(facets: WdFacet[] | undefined): { param: string; id: string } | null {
+  const walk = (param: string, vals: WdFacetValue[] | undefined): { param: string; id: string } | null => {
+    for (const v of vals ?? []) {
+      if (v.id && /^india$/i.test((v.descriptor ?? '').trim())) return { param, id: v.id };
+      const inner = walk(v.facetParameter ?? param, v.values);
+      if (inner) return inner;
+    }
+    return null;
+  };
+  // Country facets first (locationCountry, Location_Country...), then any.
+  const sorted = [...(facets ?? [])].sort((a, b) => Number(/country/i.test(b.facetParameter ?? '')) - Number(/country/i.test(a.facetParameter ?? '')));
+  for (const f of sorted) {
+    const hit = walk(f.facetParameter ?? '', f.values);
+    if (hit?.param) return hit;
+  }
+  return null;
+}
+
+/** "Posted 3 Days Ago" as a date, when the detail has no start date. */
+function wdPosted(text: string | undefined, now = Date.now()): string | null {
+  if (!text) return null;
+  if (/today/i.test(text)) return new Date(now).toISOString();
+  if (/yesterday/i.test(text)) return new Date(now - 86_400_000).toISOString();
+  const m = text.match(/(\d+)\+?\s*days?/i);
+  return m ? new Date(now - Number(m[1]) * 86_400_000).toISOString() : null;
+}
+
+/**
+ * The JSON endpoint behind every Workday career site (the one the site's own
+ * search box calls). Big employers list thousands of roles worldwide, so we
+ * ask for India through the site's own country filter, then read each
+ * posting's description, up to WD_DETAIL_CAP per board.
+ */
+export const workday: Connector = {
+  provider: 'workday',
+  async listJobs(slug) {
+    const p = parseWorkdaySlug(slug);
+    if (!p) throw new AtsError(`workday ${slug}: slug must be tenant|wdN|site`, undefined, false);
+    const api = `${p.host}/wday/cxs/${encodeURIComponent(p.tenant)}/${encodeURIComponent(p.site)}`;
+
+    const first = await postJson<WdList>(`${api}/jobs`, { appliedFacets: {}, limit: WD_PAGE, offset: 0, searchText: '' });
+    if (!first || !Array.isArray(first.jobPostings)) throw new AtsError(`workday ${slug}: response has no job list`, undefined, true);
+    const india = indiaFacet(first.facets);
+    const applied = india ? { [india.param]: [india.id] } : {};
+    const searchText = india ? '' : 'India';
+
+    const postings: WdPosting[] = [];
+    for (let page = 0; page < WD_MAX_PAGES; page++) {
+      const data = await postJson<WdList>(`${api}/jobs`, { appliedFacets: applied, limit: WD_PAGE, offset: page * WD_PAGE, searchText });
+      if (!data || !Array.isArray(data.jobPostings)) throw new AtsError(`workday ${slug}: response has no job list`, undefined, true);
+      postings.push(...data.jobPostings);
+      if (data.jobPostings.length < WD_PAGE || postings.length >= (data.total ?? 0)) break;
+    }
+
+    const out: NormalizedJob[] = [];
+    const picked = postings.filter((x) => x.externalPath).slice(0, WD_DETAIL_CAP);
+    for (let k = 0; k < picked.length; k += 6) {
+      const batch = await Promise.all(picked.slice(k, k + 6).map(async (x) => {
+        let info: WdDetail['jobPostingInfo'] = {};
+        try { info = (await getJson<WdDetail>(`${api}${x.externalPath}`)).jobPostingInfo ?? {}; } catch { /* list entry only */ }
+        const where = [info.location ?? x.locationsText, ...(info.additionalLocations ?? [])].filter(Boolean).join('; ');
+        const country = info.country?.descriptor;
+        const location = where && country && !where.toLowerCase().includes(country.toLowerCase()) ? `${where}, ${country}` : where || country || null;
+        return finalize({
+          provider: 'workday',
+          atsJobId: info.jobReqId ?? x.bulletFields?.[0] ?? x.externalPath!,
+          companyName: p.tenant,
+          boardSlug: slug,
+          title: info.title ?? x.title ?? 'Untitled role',
+          descriptionHtml: info.jobDescription ?? null,
+          location,
+          workplaceType: info.remoteType ?? null,
+          department: null,
+          employmentType: info.timeType ?? null,
+          salaryMin: null, salaryMax: null, salaryCurrency: null,
+          applyUrl: info.externalUrl ?? `${p.host}/en-US/${p.site}${x.externalPath}`,
+          postedAt: info.startDate ? new Date(info.startDate).toISOString() : wdPosted(x.postedOn),
+        });
+      }));
+      out.push(...batch);
+    }
+    return out;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Amazon
+// ---------------------------------------------------------------------------
+
+interface AmzJob {
+  id_icims?: string; id?: string; title?: string; company_name?: string; job_path?: string;
+  normalized_location?: string; location?: string; city?: string; country_code?: string;
+  posted_date?: string; description?: string; basic_qualifications?: string; preferred_qualifications?: string;
+  job_schedule_type?: string; business_category?: string;
+}
+
+const AMZ_PAGE = 100;
+const AMZ_MAX_PAGES = 5;
+
+/**
+ * amazon.jobs' public search, the endpoint its own search page uses. The
+ * board slug is the ISO-3 country to list (IND for India); newest first.
+ */
+export const amazon: Connector = {
+  provider: 'amazon',
+  async listJobs(slug) {
+    const country = slug.toUpperCase();
+    const jobs: AmzJob[] = [];
+    for (let page = 0; page < AMZ_MAX_PAGES; page++) {
+      const data = await getJson<{ hits?: number; jobs?: AmzJob[] }>(
+        `https://www.amazon.jobs/en/search.json?result_limit=${AMZ_PAGE}&offset=${page * AMZ_PAGE}&sort=recent&country[]=${encodeURIComponent(country)}`
+      );
+      const list = listOf(data, 'amazon', slug);
+      jobs.push(...list);
+      if (list.length < AMZ_PAGE || jobs.length >= (data?.hits ?? 0)) break;
+    }
+    return jobs.filter((j) => j.title && j.job_path).map((j) => {
+      const html = [j.description, j.basic_qualifications && `<h3>Basic qualifications</h3>${j.basic_qualifications}`,
+        j.preferred_qualifications && `<h3>Preferred qualifications</h3>${j.preferred_qualifications}`].filter(Boolean).join('\n');
+      return finalize({
+        provider: 'amazon',
+        atsJobId: String(j.id_icims ?? j.id ?? j.job_path),
+        companyName: j.company_name || 'Amazon',
+        boardSlug: slug,
+        title: j.title!,
+        descriptionHtml: html || null,
+        location: (j.normalized_location ?? j.location ?? '').replace(/,\s*IND$/, ', India') || null,
+        workplaceType: null,
+        department: j.business_category ?? null,
+        employmentType: j.job_schedule_type ?? null,
+        salaryMin: null, salaryMax: null, salaryCurrency: null,
+        applyUrl: `https://www.amazon.jobs${j.job_path}`,
+        postedAt: j.posted_date && !Number.isNaN(Date.parse(j.posted_date)) ? new Date(j.posted_date).toISOString() : null,
+      });
+    });
+  },
+};
+
 export const CONNECTORS: Record<string, Connector> = {
-  greenhouse, lever, ashby, smartrecruiters, workable,
+  greenhouse, lever, ashby, smartrecruiters, workable, workday, amazon,
 };
 
 export function connectorFor(provider: AtsProvider): Connector | null {

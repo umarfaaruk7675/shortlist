@@ -1,5 +1,5 @@
 export type AtsProvider =
-  | 'greenhouse' | 'lever' | 'ashby' | 'workable' | 'smartrecruiters' | 'recruitee' | 'other';
+  | 'greenhouse' | 'lever' | 'ashby' | 'workable' | 'smartrecruiters' | 'recruitee' | 'workday' | 'amazon' | 'other';
 
 export interface NormalizedJob {
   provider: AtsProvider;
