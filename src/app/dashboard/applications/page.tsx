@@ -124,7 +124,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
                   {rows.length === 0 && (
                     <tr>
                       <td colSpan={5} className="empty-row">
-                        Nothing here yet. Turn on Auto apply in Filters, or apply from any job card.
+                        Nothing here yet. Turn on Auto apply in Profile, or apply from any job card.
                       </td>
                     </tr>
                   )}

@@ -58,7 +58,7 @@ export function HeroShot() {
             <span>Needs you <em>2</em></span>
             <b>You</b>
             <span>Resume</span>
-            <span>Filters</span>
+            <span>Profile</span>
           </aside>
           <div className="shot-main">
             <div className="shot-head">

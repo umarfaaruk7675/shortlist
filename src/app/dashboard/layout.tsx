@@ -45,6 +45,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
       </header>
       <main className="main">{children}</main>
+      <DashNav variant="bottom" />
     </div>
   );
 }

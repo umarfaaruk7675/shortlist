@@ -6,6 +6,8 @@
  */
 export const BRAND = 'Shortliz';
 export const DOMAIN = 'shortlizai.com';
+/** Where people write about their data. Set NEXT_PUBLIC_CONTACT_EMAIL once a mailbox exists. */
+export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || `support@${DOMAIN}`;
 
 export function Logo({ size = 22 }: { size?: number }) {
   return (

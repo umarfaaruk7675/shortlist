@@ -215,8 +215,130 @@ export const ashby: Connector = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// SmartRecruiters
+// ---------------------------------------------------------------------------
+
+interface SrListItem {
+  id: string; name: string; releasedDate?: string;
+  company?: { identifier?: string; name?: string };
+  location?: { city?: string; region?: string; country?: string; remote?: boolean; hybrid?: boolean; fullLocation?: string };
+  department?: { label?: string };
+  typeOfEmployment?: { label?: string };
+}
+interface SrDetail extends SrListItem {
+  applyUrl?: string; postingUrl?: string;
+  jobAd?: { sections?: Record<string, { title?: string; text?: string } | undefined> };
+}
+
+/** Postings per SmartRecruiters board whose full description we fetch per run. */
+const SR_DETAIL_CAP = 80;
+const SR_PAGE = 100;
+const SR_MAX_PAGES = 10;
+
+function srWhere(l: SrListItem['location']): string | null {
+  if (!l) return null;
+  if (l.fullLocation) return l.fullLocation;
+  const country = l.country ? (l.country.toLowerCase() === 'in' ? 'India' : l.country.toUpperCase()) : '';
+  return [l.city, l.region, country].filter(Boolean).join(', ') || null;
+}
+
+/**
+ * The public Posting API: a keyless list, then one call per posting for its
+ * description. Big employers list thousands of roles worldwide, so the
+ * descriptions fetched each run go to roles in India and remote roles first
+ * (most of our users are in India), up to SR_DETAIL_CAP per board.
+ */
+export const smartrecruiters: Connector = {
+  provider: 'smartrecruiters',
+  async listJobs(slug) {
+    const base = `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(slug)}/postings`;
+    const items: SrListItem[] = [];
+    for (let page = 0; page < SR_MAX_PAGES; page++) {
+      const data = await getJson<{ content?: SrListItem[]; totalFound?: number }>(`${base}?limit=${SR_PAGE}&offset=${page * SR_PAGE}`);
+      if (!data || !Array.isArray(data.content)) throw new AtsError(`smartrecruiters ${slug}: response has no job list`, undefined, true);
+      items.push(...data.content);
+      if (data.content.length < SR_PAGE || items.length >= (data.totalFound ?? 0)) break;
+    }
+    const india = (i: SrListItem) => (i.location?.country ?? '').toLowerCase() === 'in';
+    const ranked = [...items.filter(india), ...items.filter((i) => !india(i) && i.location?.remote), ...items.filter((i) => !india(i) && !i.location?.remote)]
+      .slice(0, SR_DETAIL_CAP);
+
+    const out: NormalizedJob[] = [];
+    for (let k = 0; k < ranked.length; k += 8) {
+      const batch = await Promise.all(ranked.slice(k, k + 8).map(async (item) => {
+        let d: SrDetail = item;
+        try { d = await getJson<SrDetail>(`${base}/${encodeURIComponent(item.id)}`); } catch { /* keep the list entry */ }
+        const sections = d.jobAd?.sections ?? {};
+        const html = ['jobDescription', 'qualifications', 'additionalInformation']
+          .map((key) => sections[key]).filter((x) => x?.text)
+          .map((x) => `<h3>${x!.title ?? ''}</h3>${x!.text}`).join('\n');
+        return finalize({
+          provider: 'smartrecruiters',
+          atsJobId: item.id,
+          companyName: item.company?.name ?? slug,
+          boardSlug: slug,
+          title: item.name,
+          descriptionHtml: html || null,
+          location: srWhere(d.location ?? item.location),
+          workplaceType: (d.location ?? item.location)?.remote ? 'Remote' : (d.location ?? item.location)?.hybrid ? 'Hybrid' : null,
+          department: item.department?.label ?? null,
+          employmentType: item.typeOfEmployment?.label ?? null,
+          salaryMin: null, salaryMax: null, salaryCurrency: null,
+          applyUrl: d.postingUrl ?? d.applyUrl ?? `https://jobs.smartrecruiters.com/${encodeURIComponent(slug)}/${encodeURIComponent(item.id)}`,
+          postedAt: item.releasedDate ?? null,
+        });
+      }));
+      out.push(...batch);
+    }
+    return out;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Workable
+// ---------------------------------------------------------------------------
+
+interface WkJob {
+  title: string; shortcode: string; employment_type?: string; telecommuting?: boolean;
+  department?: string; url?: string; shortlink?: string; application_url?: string;
+  published_on?: string; created_at?: string; country?: string; city?: string; state?: string;
+  locations?: Array<{ country?: string; city?: string; region?: string; hidden?: boolean }>;
+  description?: string;
+}
+
+/** Workable's public careers widget: every listed role, descriptions included. */
+export const workable: Connector = {
+  provider: 'workable',
+  async listJobs(slug) {
+    const data = await getJson<{ name?: string; jobs?: WkJob[] }>(
+      `https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(slug)}?details=true`
+    );
+    return listOf(data, 'workable', slug).map((j) => {
+      const places = (j.locations ?? []).filter((l) => !l.hidden)
+        .map((l) => [l.city, l.region, l.country].filter(Boolean).join(', ')).filter(Boolean);
+      const location = places.length ? places.join('; ') : [j.city, j.state, j.country].filter(Boolean).join(', ') || null;
+      return finalize({
+        provider: 'workable',
+        atsJobId: j.shortcode,
+        companyName: data?.name ?? slug,
+        boardSlug: slug,
+        title: j.title,
+        descriptionHtml: j.description ?? null,
+        location,
+        workplaceType: j.telecommuting ? 'Remote' : null,
+        department: j.department || null,
+        employmentType: j.employment_type || null,
+        salaryMin: null, salaryMax: null, salaryCurrency: null,
+        applyUrl: j.url ?? j.shortlink ?? `https://apply.workable.com/${encodeURIComponent(slug)}/j/${encodeURIComponent(j.shortcode)}/`,
+        postedAt: j.published_on ? new Date(j.published_on).toISOString() : j.created_at ?? null,
+      });
+    });
+  },
+};
+
 export const CONNECTORS: Record<string, Connector> = {
-  greenhouse, lever, ashby,
+  greenhouse, lever, ashby, smartrecruiters, workable,
 };
 
 export function connectorFor(provider: AtsProvider): Connector | null {

@@ -240,7 +240,8 @@ function LoginForm() {
       <p className="auth-fine">
         By continuing you agree that, when you turn on Auto apply, Shortliz may submit applications
         on your behalf, including accepting employers&apos; standard privacy notices, using only
-        experience already present in the resume you give it.
+        experience already present in the resume you give it. See the{' '}
+        <a href="/terms">terms of use</a> and <a href="/privacy">privacy policy</a>.
       </p>
     </div>
   );

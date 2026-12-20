@@ -11,7 +11,8 @@ export const metadata: Metadata = {
   description:
     'Shortliz reads each job description, scores it against your real experience, and rewrites your resume so an ATS can read it, without ever inventing a skill.',
   robots: { index: true, follow: true },
-  metadataBase: new URL('https://shortlizai.com'),
+  // The live address: the custom domain once it is set as NEXT_PUBLIC_SITE_URL.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://shortlist-snowy.vercel.app'),
   applicationName: 'Shortliz',
   openGraph: { siteName: 'Shortliz', type: 'website' },
   icons: { icon: '/icon.svg' },

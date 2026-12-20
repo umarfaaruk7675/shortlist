@@ -12,16 +12,17 @@ const TABS = [
   { href: '/dashboard/settings', label: 'Profile', icon: UserRound },
 ];
 
-export function DashNav() {
+/** Top tabs on desktop; variant "bottom" is the phone tab bar, outside the header. */
+export function DashNav({ variant = 'top' }: { variant?: 'top' | 'bottom' }) {
   const path = usePathname();
   return (
-    <nav className="tabs" aria-label="Sections">
+    <nav className={variant === 'bottom' ? 'tabs tabs-bottom' : 'tabs tabs-top'} aria-label="Sections">
       {TABS.map((t) => {
         // /dashboard would otherwise light up on every child route.
         const on = t.href === '/dashboard' ? path === '/dashboard' : path.startsWith(t.href);
         return (
           <Link key={t.href} href={t.href} className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>
-            {on && <motion.span layoutId="dash-tab" className="tab-pill" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+            {on && <motion.span layoutId={`dash-tab-${variant}`} className="tab-pill" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
             <t.icon />
             <span>{t.label}</span>
           </Link>

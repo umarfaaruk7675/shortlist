@@ -7,6 +7,9 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { passesFilters, scoreBatch, type ScorableJob, type UserCriteria } from './pipeline';
+
+/** ATS forms the apply worker knows how to fill. */
+const AUTO_APPLY_PROVIDERS = new Set(['greenhouse', 'lever', 'ashby']);
 import { levelPolicy } from './level';
 
 export interface PrefRow {
@@ -143,7 +146,7 @@ async function queueEligible(supabase: SupabaseClient, u: PrefRow, resumeId: str
 
   const { data: candidates } = await supabase
     .from('matches')
-    .select('id, job_id, score, jobs(id, title, location, is_remote, posted_at, closed_at, companies(name))')
+    .select('id, job_id, score, jobs(id, title, location, is_remote, posted_at, closed_at, provider, companies(name))')
     .eq('user_id', u.user_id)
     .eq('status', 'new')
     .gte('score', u.min_match_score ?? 80)
@@ -168,6 +171,9 @@ async function queueEligible(supabase: SupabaseClient, u: PrefRow, resumeId: str
     if (taken.has(m.job_id as string)) return false;
     const j = m.jobs as unknown as (Record<string, unknown> & { closed_at: string | null }) | null;
     if (!j || j.closed_at) return false;
+    // Only forms the worker can fill. SmartRecruiters and Workable roles stay
+    // in the feed for the user to apply to themselves.
+    if (!AUTO_APPLY_PROVIDERS.has(String(j.provider))) return false;
     return passesFilters(toScorable([j])[0]!, criteria);
   }).slice(0, room);
   if (!pick.length) return 0;

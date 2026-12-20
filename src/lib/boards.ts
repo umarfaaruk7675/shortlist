@@ -40,6 +40,23 @@ export const EXCLUDED_BOARDS = new Set([
 ]);
 
 const ALL_SEED_BOARDS: SeedBoard[] = [
+  // India: SmartRecruiters and Workable career pages with roles in India (checked Dec 2026).
+  { provider: 'smartrecruiters', slug: 'PHONEPELIMITED', name: 'PhonePe' },
+  { provider: 'smartrecruiters', slug: 'Zscaler', name: 'Zscaler' },
+  { provider: 'smartrecruiters', slug: 'NielsenIQ', name: 'NielsenIQ' },
+  { provider: 'smartrecruiters', slug: 'ProcoreTechnologies', name: 'Procore' },
+  { provider: 'smartrecruiters', slug: 'Eurofins', name: 'Eurofins' },
+  { provider: 'smartrecruiters', slug: 'Ally1', name: 'Ally' },
+  { provider: 'smartrecruiters', slug: 'AECOM2', name: 'AECOM' },
+  { provider: 'workable', slug: 'crewai', name: 'CrewAI' },
+  { provider: 'workable', slug: 'prox-works', name: 'Proximity Works' },
+  { provider: 'workable', slug: 'tentworks-interactive', name: 'Tentworks Interactive' },
+  { provider: 'workable', slug: 'smartstream', name: 'Smartstream' },
+  { provider: 'workable', slug: 'genetec-inc', name: 'Genetec' },
+  { provider: 'workable', slug: 'kaufmanrossin', name: 'Kaufman Rossin' },
+  { provider: 'workable', slug: 'fiq', name: 'Fulfillment IQ' },
+  { provider: 'workable', slug: 'masterworksco', name: 'Master-Works' },
+  { provider: 'workable', slug: 'rollingarrays-tech', name: 'Rolling Arrays' },
   // India: company career pages with roles in India (checked Dec 2026).
   { provider: 'lever', slug: 'acceldata', name: 'Acceldata' },
   { provider: 'lever', slug: 'brillio-2', name: 'Brillio' },

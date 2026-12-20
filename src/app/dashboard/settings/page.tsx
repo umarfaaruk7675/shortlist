@@ -4,6 +4,7 @@ import { FadeIn } from '@/components/motion';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { ResumePanel } from '@/components/ResumePanel';
 import { PdfPreview } from '@/components/PdfPreview';
+import { DeleteAccount } from '@/components/DeleteAccount';
 import { AutoApplyForm } from '@/components/AutoApplyForm';
 import { prefSeed } from '@/lib/pref-seed';
 import { resumeDataSchema } from '@/lib/resume/schema';
@@ -115,6 +116,8 @@ export default async function Profile() {
         <div className="sec-head"><h2>Auto apply</h2><p>When on, Shortliz applies to roles that fit you, up to your daily cap.</p></div>
         <AutoApplyForm seed={prefSeed(prefs)} mode="auto" />
       </section>
+
+      <DeleteAccount />
     </>
   );
 }
