@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { analyzeJd, computeCoverage, estimateYears, inventoryResume } from '@/lib/match/keywords';
+import { analyzeJd, bandLines, computeCoverage, estimateYears, inventoryResume } from '@/lib/match/keywords';
 import { describeGaps } from '@/lib/tailor';
 
 export const runtime = 'nodejs';
@@ -41,8 +41,18 @@ export async function GET(request: NextRequest) {
   const caps = coverage.breakdown.caps ?? [];
   const has = (c: string) => inventory.has(c);
 
-  const verdict =
-    coverage.score >= threshold && caps.length === 0 && coverage.missingMust.length === 0 && jd.disqualifiers.length === 0
+  // The posting's own requirement lines, so the popup can show what is asked
+  // even when none of it maps to a skill we recognise.
+  const banded = bandLines(text);
+  const pickLines = (band: string) => banded
+    .filter((b) => b.band === band && b.line.length >= 12 && b.line.length <= 400 && !/:$/.test(b.line))
+    .map((b) => b.line.replace(/^([•▪◦\-*–]|\d+[.)])\s*/, '').slice(0, 180));
+  const asks = [...pickLines('required'), ...pickLines('preferred')].slice(0, 8);
+  const recognised = jd.mustHave.length + jd.niceToHave.length;
+
+  const verdict = recognised === 0 && coverage.breakdown.yearsRequired == null && caps.length === 0
+    ? 'review'
+    : coverage.score >= threshold && caps.length === 0 && coverage.missingMust.length === 0 && jd.disqualifiers.length === 0
       ? 'good'
       : caps.length > 0 || coverage.score < threshold - 20
         ? 'poor'
@@ -58,5 +68,7 @@ export async function GET(request: NextRequest) {
     must: jd.mustHave.map((k) => ({ skill: k.surface, have: has(k.canonical) })),
     nice: jd.niceToHave.map((k) => ({ skill: k.surface, have: has(k.canonical) })),
     notes: describeGaps(coverage, jd).filter((g) => !/^Requires /.test(g)),
+    asks,
+    jobId,
   });
 }

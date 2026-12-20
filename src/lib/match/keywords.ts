@@ -128,6 +128,10 @@ const REQUIREMENT_CUES = [
   'requirement', 'required', 'qualification', 'what you.{0,6}ll need', 'must have',
   'must-have', 'minimum qualification', 'basic qualification', 'you have', 'we require',
   'skills and experience', 'what we.{0,6}re looking for',
+  // Common European and startup wording for the same section.
+  'your profile', 'who you are', 'about you', 'what you bring', 'you bring',
+  'you should have', 'your skills', 'ideal candidate', 'candidate profile',
+  'what it takes', 'key skills', 'your qualifications', 'what you.{0,6}ll bring',
 ];
 
 const PREFERRED_CUES = [
@@ -137,7 +141,7 @@ const PREFERRED_CUES = [
 
 const IGNORE_CUES = [
   'benefit', 'perks', 'what we offer', 'about us', 'our values', 'equal opportunity',
-  'eeo', 'diversity', 'compensation', 'salary range',
+  'eeo', 'diversity', 'compensation', 'salary range', 'why join', 'what you.{0,6}ll get',
 ];
 
 type Band = 'required' | 'preferred' | 'ignore' | 'body';

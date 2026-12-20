@@ -949,3 +949,18 @@ html { transition: background-color .25s ease; }
 .modal-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
 .modal-foot .btn { display: inline-flex; align-items: center; gap: 6px; }
 .modal-foot .btn svg { width: 16px; height: 16px; }
+
+/* Phones zoom the page when a field under 16px gets focus. Keep fields at
+   16px on touch screens so tapping a box never zooms. */
+@media (pointer: coarse) {
+  input, select, textarea, .input { font-size: 16px; }
+}
+
+.fit-asks { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--soft); line-height: 1.5; }
+@media (max-width: 560px) {
+  .modal-scrim { padding: 10px; align-items: end; }
+  .modal { padding: 22px 18px 16px; max-height: calc(100vh - 20px); border-radius: 20px; }
+  .fit-modal h2 { font-size: 19px; }
+  .modal-foot { justify-content: stretch; }
+  .modal-foot .btn { flex: 1; justify-content: center; }
+}

@@ -13,7 +13,8 @@ interface Fit {
   applyUrl: string;
   closed: boolean;
   threshold: number;
-  verdict: 'good' | 'partial' | 'poor' | 'no_resume' | 'unknown';
+  verdict: 'good' | 'partial' | 'poor' | 'review' | 'no_resume' | 'unknown';
+  asks?: string[];
   score?: number;
   yearsRequired?: number | null;
   candidateYears?: number | null;
@@ -27,6 +28,7 @@ const VERDICT = {
   good: { icon: CheckCircle2, tone: 'ok', title: 'You are a good fit', text: 'Your resume covers what this role asks for.' },
   partial: { icon: AlertTriangle, tone: 'warn', title: 'Partly a fit', text: 'You have some of what this role asks for. See what is missing below.' },
   poor: { icon: XCircle, tone: 'stop', title: 'Not a strong fit yet', text: 'This role asks for more than your resume shows today.' },
+  review: { icon: AlertTriangle, tone: 'warn', title: 'Check the requirements yourself', text: 'This posting does not name skills we can compare with your resume. Here is what it asks for.' },
   no_resume: { icon: AlertTriangle, tone: 'warn', title: 'Add a resume first', text: 'We need your resume to check the fit.' },
   unknown: { icon: AlertTriangle, tone: 'warn', title: 'Could not check this one', text: 'The posting has no description to compare against.' },
 } as const;
@@ -112,7 +114,7 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
                     <div className={`fit-verdict ${v.tone}`}>
                       <v.icon />
                       <div>
-                        <b>{v.title}{typeof fit.score === 'number' && ` · ${fit.score}% match`}</b>
+                        <b>{v.title}{typeof fit.score === 'number' && fit.verdict !== 'review' && ` · ${fit.score}% match`}</b>
                         <span>{v.text}</span>
                       </div>
                     </div>
@@ -140,6 +142,13 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
                       </section>
                     )}
 
+                    {(fit.asks?.length ?? 0) > 0 && (
+                      <section className="fit-sec">
+                        <h3>What the posting asks for</h3>
+                        <ul className="fit-asks">{fit.asks!.slice(0, (fit.must?.length ?? 0) + (fit.nice?.length ?? 0) > 0 ? 5 : 8).map((a, i) => <li key={i}>{a}</li>)}</ul>
+                      </section>
+                    )}
+
                     {missing.length > 0 && fit.verdict !== 'no_resume' && (
                       <AddMissing skills={missing.map((k) => k.skill)} onAdded={() => { void check(); router.refresh(); }} />
                     )}
@@ -151,7 +160,7 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
                         <a className="btn btn-primary" href="/onboarding">Add my resume</a>
                       ) : (
                         <>
-                          <button type="button" className="btn btn-quiet" onClick={() => setOpen(false)}>Not now</button>
+                          <a className="btn btn-quiet" href={`/dashboard/jobs/${jobId}`}>Full description</a>
                           <a
                             className={`btn ${fit.verdict === 'good' ? 'btn-accent' : 'btn-ghost'}`}
                             href={fit.applyUrl} target="_blank" rel="noopener noreferrer nofollow"
