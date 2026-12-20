@@ -30,6 +30,10 @@ export interface UserCriteria {
   excludedCompanies: string[];
   /** Levels the user wants (internship, entry, mid, experienced). Empty = any. */
   levels?: string[];
+  /** Hide postings asking for more years than this (see levelPolicy). */
+  maxYearsAsked?: number | null;
+  /** Hide Lead / Senior / Staff titles. */
+  hideSenior?: boolean;
 }
 
 export interface ScoredMatch {
@@ -53,6 +57,7 @@ export function passesFilters(job: ScorableJob, c: UserCriteria): boolean {
 
   // A level the user did not ask for is not shown. Titles that say nothing
   // about level always pass.
+  if (c.hideSenior && titleLevel(job.title) === 'senior') return false;
   if (c.levels?.length) {
     const level = titleLevel(job.title);
     if (level === 'senior' && !c.levels.includes('experienced')) return false;
@@ -79,6 +84,8 @@ export function scoreJob(
   if (!job.descriptionText || job.descriptionText.length < 80) return null;
 
   const jd = analyzeJd(job.descriptionText, job.title);
+  // Out of reach for this user's level: no match at all, rather than a low score.
+  if (criteria.maxYearsAsked != null && jd.yearsRequired != null && jd.yearsRequired > criteria.maxYearsAsked) return null;
   const inventory = inventoryResume(resumeText);
   const coverage = computeCoverage(jd, inventory, {
     resumeTitleText: resumeTitle,

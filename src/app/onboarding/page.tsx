@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { Brand } from '@/components/Brand';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { Onboarding, type OnboardingSeed } from '@/components/Onboarding';
 
 export const dynamic = 'force-dynamic';
@@ -52,7 +53,7 @@ export default async function OnboardingPage() {
         <div className="ob-top">
           <div className="ob-top-in">
             <Link href="/" aria-label="ShortlizAI home"><Brand /></Link>
-            <span>{user.email}</span>
+            <span className="ob-top-right"><ThemeToggle /><span>{user.email}</span></span>
           </div>
         </div>
         <Onboarding seed={seed} />

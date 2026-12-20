@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Globe, MapPin, Search, SearchX } from 'lucide-react';
 import { countryFilter, describeCountries } from '@/lib/geo';
+import { entryMode, SENIOR_TITLE_PATTERN } from '@/lib/match/fit';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { MatchCard, type MatchCardData } from '@/components/MatchCard';
 
@@ -53,13 +54,15 @@ export default async function Jobs({
   // open to them, so nobody has to scroll past roles they cannot take.
   const [{ data: prefs }, { data: profile }] = user
     ? await Promise.all([
-        supabase.from('user_preferences').select('min_match_score, regions').eq('user_id', user.id).maybeSingle(),
+        supabase.from('user_preferences').select('min_match_score, regions, levels').eq('user_id', user.id).maybeSingle(),
         supabase.from('profiles').select('country').eq('id', user.id).maybeSingle(),
       ])
     : [{ data: null }, { data: null }];
   const threshold = prefs?.min_match_score ?? 80;
   const mine: string[] = (prefs?.regions?.length ? prefs.regions : profile?.country ? [profile.country] : []) as string[];
   const geo = everywhere ? null : countryFilter(mine);
+  const levels: string[] = (prefs?.levels as string[] | null) ?? [];
+  const entryOnly = levels.length > 0 && entryMode(levels, null);
 
   const build = (withGeo: boolean) => {
     let query = supabase
@@ -68,6 +71,8 @@ export default async function Jobs({
       .is('closed_at', null);
     if (q) query = query.ilike('title', `%${q}%`);
     if (remoteOnly) query = query.eq('is_remote', true);
+    // Users who asked for internship / entry roles do not see senior titles.
+    if (entryOnly) query = query.not('title', 'imatch', SENIOR_TITLE_PATTERN);
     // Server component, rendered per request: reading the clock here is intended.
     // eslint-disable-next-line react-hooks/purity
     if (days > 0) query = query.gte('posted_at', new Date(Date.now() - days * 86_400_000).toISOString());

@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { passesFilters, scoreBatch, type ScorableJob, type UserCriteria } from './pipeline';
+import { levelPolicy } from './level';
 
 export interface PrefRow {
   user_id: string;
@@ -83,7 +84,10 @@ export async function scoreAndStore(
   // titles they asked for. Never the storage label ("Default").
   const headline = ((resume.parsed as { builder?: { headline?: string } } | null)?.builder?.headline ?? '').trim();
   const candidateTitle = headline || (u.titles ?? []).join(' / ');
-  const scored = fresh.length ? scoreBatch(fresh, resume.parsed_text, candidateTitle, criteriaOf(u)).slice(0, 200) : [];
+  // Freshers never see roles out of reach (Lead titles, 3+ years asked).
+  const policy = levelPolicy(u.levels, resume.parsed_text);
+  const criteria = { ...criteriaOf(u), maxYearsAsked: policy.maxYearsAsked, hideSenior: policy.hideSenior };
+  const scored = fresh.length ? scoreBatch(fresh, resume.parsed_text, candidateTitle, criteria).slice(0, 200) : [];
 
   let stored = 0;
   if (scored.length) {

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { Brand } from '@/components/Brand';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { DashNav } from '@/components/DashNav';
 
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <DashNav />
           <div className="topbar-right">
             <span className="quota" title="Applications left in today's cap"><i />{left} left today</span>
+            <ThemeToggle />
             <form action="/auth/signout" method="post">
               <button className="btn btn-quiet btn-sm" type="submit" title="Sign out"><LogOut /> Sign out</button>
             </form>

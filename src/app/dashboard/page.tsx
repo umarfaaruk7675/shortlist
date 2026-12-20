@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, MapPin, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { FadeIn } from '@/components/motion';
 import { jobFitsCountries } from '@/lib/geo';
+import { fitsExperience } from '@/lib/match/fit';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { MatchCard, type MatchCardData } from '@/components/MatchCard';
 
@@ -88,6 +89,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     .filter((m) => m.jobs && jobFitsCountries(m.jobs.location, m.jobs.is_remote, wanted))
     .filter((m) => !prefs?.remote_only || m.jobs!.is_remote)
     .filter((m) => !m.jobs!.closed_at)
+    // Freshers see roles that fit their experience, not 5+ year roles at 45%.
+    .filter((m) => fitsExperience(m.breakdown, prefs?.levels))
     .slice(0, 9);
   const threshold = prefs?.min_match_score ?? 80;
   const allApps = apps ?? [];

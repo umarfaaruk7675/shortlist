@@ -27,7 +27,7 @@ export interface MatchCardData {
   extra?: string | null;
 }
 
-const LOGO_TONES = ['#6e3deb', '#0f766e', '#c2410c', '#1d4ed8', '#be185d', '#0b0b10', '#7c3aed', '#047857'];
+const LOGO_TONES = ['#6e3deb', '#0f766e', '#c2410c', '#1d4ed8', '#be185d', '#475569', '#7c3aed', '#047857'];
 
 function initials(name: string) {
   const parts = name.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/);

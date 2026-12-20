@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { Brand } from '@/components/Brand';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { safeNext } from '@/lib/safe-next';
 import { ResumeBuilder } from '@/components/ResumeBuilder';
 import { emptyResume, resumeDataSchema, type ResumeData } from '@/lib/resume/schema';
@@ -39,7 +40,7 @@ export default async function ResumeBuilderPage({ searchParams }: { searchParams
       <div className="ob-top">
         <div className="ob-top-in rb-top">
           <Link href="/" aria-label="ShortlizAI home"><Brand /></Link>
-          <Link className="btn btn-quiet btn-sm" href={back}>Back</Link>
+          <span className="ob-top-right"><ThemeToggle /><Link className="btn btn-quiet btn-sm" href={back}>Back</Link></span>
         </div>
       </div>
       <ResumeBuilder initial={initial} userKey={user.id} next={back} />

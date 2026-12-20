@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Menu, X } from 'lucide-react';
 import { Logo, Wordmark } from '@/components/Brand';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { EASE } from '@/components/motion';
 
 const LINKS = [
@@ -68,6 +69,7 @@ export function SiteNav() {
         </div>
 
         <div className="nav-cta">
+          <ThemeToggle />
           <Link className="btn btn-quiet btn-sm" href="/login">Log in</Link>
           <Link className="btn btn-primary btn-sm" href="/login?mode=signup">Get started</Link>
           <button
