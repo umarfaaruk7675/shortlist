@@ -3,12 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion } from 'motion/react';
-import { Briefcase, LayoutDashboard, ListChecks, SlidersHorizontal, UserRound } from 'lucide-react';
+import { Briefcase, LayoutDashboard, ListChecks, UserRound } from 'lucide-react';
 
 const TABS = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
   { href: '/dashboard/jobs', label: 'Browse jobs', icon: Briefcase },
-  { href: '/dashboard/auto', label: 'Filters', icon: SlidersHorizontal },
   { href: '/dashboard/applications', label: 'Tracker', icon: ListChecks },
   { href: '/dashboard/settings', label: 'Profile', icon: UserRound },
 ];

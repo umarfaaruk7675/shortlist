@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Building2, Clock, MapPin, Wallet } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import { AddSkills } from '@/components/AddSkills';
-import { ApplyCheck } from '@/components/ApplyCheck';
+import { AddMissing, ApplyCheck } from '@/components/ApplyCheck';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,7 +120,7 @@ export default async function JobDetails({ params }: { params: Promise<{ id: str
               {covered.length > 0 && (
                 <div className="chips">{covered.slice(0, 10).map((k) => <span className="kw kw-y" key={`y${k}`}>{k}</span>)}</div>
               )}
-              <AddSkills skills={missing.slice(0, 8)} />
+              {missing.length > 0 && <AddMissing skills={missing.slice(0, 8)} />}
             </div>
           )}
 

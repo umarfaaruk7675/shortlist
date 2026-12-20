@@ -51,7 +51,14 @@ function Tags({ items, onRemove, empty }: { items: string[]; onRemove: (v: strin
   );
 }
 
-export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
+/**
+ * Job preferences and auto apply share one saved record. "search" shows what
+ * to look for (Browse jobs), "auto" shows auto apply settings (Profile).
+ * Saving always sends every field, so neither view resets the other.
+ */
+export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: 'all' | 'search' | 'auto' }) {
+  const showSearch = mode !== 'auto';
+  const showAuto = mode !== 'search';
   const router = useRouter();
   const [p, setP] = useState(seed);
   const [titleDraft, setTitleDraft] = useState('');
@@ -95,7 +102,8 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
   }
 
   return (
-    <div className="split">
+    <div className={mode === 'all' ? 'split' : 'stack'}>
+      {showSearch && (
       <FadeIn className="card">
         <div className="card-head"><h2>What to look for</h2></div>
         <div className="card-body">
@@ -162,10 +170,25 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
               <button className="btn btn-ghost" type="button" onClick={addExclude} disabled={!excludeDraft.trim()}>Add</button>
             </div>
           </div>
+
+          <div className="field" style={{ marginTop: 16, marginBottom: 0 }}>
+            <label className="label" htmlFor="f-age">Only jobs posted within</label>
+            <select
+              id="f-age" className="input" value={String(p.maxJobAgeDays)}
+              onChange={(e) => setP((s) => ({ ...s, maxJobAgeDays: Number(e.target.value) }))}
+            >
+              <option value="3">3 days</option>
+              <option value="7">7 days</option>
+              <option value="14">14 days</option>
+              <option value="30">30 days</option>
+            </select>
+          </div>
         </div>
       </FadeIn>
+      )}
 
-      <div className="split-side">
+      {showAuto && (
+      <div className={mode === 'all' ? 'split-side' : 'stack'}>
         <FadeIn className={`card auto-card${p.autoApply ? ' on' : ''}`} delay={0.03}>
           <div className="card-body">
             <div className="auto-row">
@@ -234,19 +257,6 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
               />
             </div>
 
-            <div className="field">
-              <label className="label" htmlFor="f-age">Only jobs posted within</label>
-              <select
-                id="f-age" className="input" value={String(p.maxJobAgeDays)}
-                onChange={(e) => setP((s) => ({ ...s, maxJobAgeDays: Number(e.target.value) }))}
-              >
-                <option value="3">3 days</option>
-                <option value="7">7 days</option>
-                <option value="14">14 days</option>
-                <option value="30">30 days</option>
-              </select>
-            </div>
-
             <div className="field" style={{ marginBottom: 0 }}>
               <label className="label" htmlFor="f-tailor">Resume tailoring</label>
               <select
@@ -271,6 +281,7 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
           </div>
         </FadeIn>
       </div>
+      )}
 
       <div className="savebar">
         <AnimatePresence>
@@ -286,7 +297,7 @@ export function AutoApplyForm({ seed }: { seed: PrefSeed }) {
           )}
         </AnimatePresence>
         <button className="btn btn-primary" type="button" onClick={save} disabled={busy}>
-          {busy ? 'Saving and scoring…' : 'Save filters'}
+          {busy ? 'Saving and scoring…' : mode === 'auto' ? 'Save auto apply' : mode === 'search' ? 'Save and update jobs' : 'Save filters'}
         </button>
       </div>
     </div>

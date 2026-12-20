@@ -964,3 +964,35 @@ html { transition: background-color .25s ease; }
   .modal-foot { justify-content: stretch; }
   .modal-foot .btn { flex: 1; justify-content: center; }
 }
+
+/* ---------- Preferences panels ---------- */
+.stack { display: grid; gap: 16px; }
+.prefs-panel { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); margin-bottom: 18px; }
+.prefs-panel > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 14px 18px; font-weight: 600; font-size: 15px; }
+.prefs-panel > summary::-webkit-details-marker { display: none; }
+.prefs-panel > summary svg { width: 17px; height: 17px; color: var(--accent); }
+.prefs-panel > summary .dim { font-weight: 450; font-size: 13px; }
+.prefs-panel[open] > summary { border-bottom: 1px solid var(--line); }
+.prefs-body { padding: 16px; }
+.prefs-body .card { box-shadow: none; }
+@media (max-width: 720px) { .prefs-panel > summary .dim { display: none; } }
+
+/* ---------- Resume view ---------- */
+.rv { border: 1px solid var(--line); border-radius: var(--r); padding: 28px 30px; background: var(--bg); font-size: 13.5px; line-height: 1.55; color: var(--soft); }
+.rv-head { text-align: center; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.rv-head h3 { font-size: 22px; letter-spacing: -.02em; color: var(--ink); }
+.rv-headline { font-size: 14px; color: var(--accent); font-weight: 560; margin-top: 2px; }
+.rv-contact { font-size: 12.5px; color: var(--mute); margin-top: 6px; word-break: break-word; }
+.rv-sec { margin-top: 16px; }
+.rv-sec h4 { font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); font-weight: 700; padding-bottom: 5px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.rv-entry { margin-bottom: 10px; }
+.rv-row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.rv-row b { color: var(--ink); font-weight: 620; }
+.rv-row span { font-size: 12.5px; color: var(--mute); white-space: nowrap; }
+.rv-sub { font-size: 12.5px; color: var(--mute); font-style: italic; }
+.rv ul { padding-left: 18px; margin-top: 4px; display: grid; gap: 3px; }
+.rv-skill { margin-bottom: 3px; }
+.rv-skill b { color: var(--ink); font-weight: 600; }
+.profile-auto { margin-top: 28px; }
+.profile-auto .sec-head p { color: var(--mute); font-size: 14px; margin-top: 4px; }
+@media (max-width: 720px) { .rv { padding: 20px 16px; } .rv-row { flex-direction: column; gap: 0; } }

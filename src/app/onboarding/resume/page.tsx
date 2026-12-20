@@ -6,6 +6,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { safeNext } from '@/lib/safe-next';
 import { ResumeBuilder } from '@/components/ResumeBuilder';
 import { emptyResume, resumeDataSchema, type ResumeData } from '@/lib/resume/schema';
+import { textToResumeData } from '@/lib/resume/from-text';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,14 +18,32 @@ export default async function ResumeBuilderPage({ searchParams }: { searchParams
 
   const [{ data: profile }, { data: resume }] = await Promise.all([
     supabase.from('profiles').select('full_name, phone, city, state, country, linkedin_url, website_url').eq('id', user.id).maybeSingle(),
-    supabase.from('resumes').select('parsed').eq('user_id', user.id).eq('is_default', true).maybeSingle(),
+    supabase.from('resumes').select('parsed, parsed_text').eq('user_id', user.id).eq('is_default', true).maybeSingle(),
   ]);
 
-  // Edit the saved builder resume if there is one; otherwise start from the profile.
+  // Edit the saved builder resume if there is one; else the uploaded resume,
+  // read into the builder's fields; else start from the profile.
   const saved = resumeDataSchema.safeParse((resume?.parsed as { builder?: unknown } | null)?.builder);
+  const profileSeed = {
+    fullName: profile?.full_name ?? '',
+    email: user.email ?? '',
+    phone: profile?.phone ?? '',
+    linkedin: profile?.linkedin_url ?? '',
+  };
+  const fromUpload = !saved.success && (resume?.parsed_text?.trim().length ?? 0) > 120
+    ? textToResumeData(resume!.parsed_text!, profileSeed)
+    : null;
+  if (fromUpload) {
+    // Contact details the user confirmed in setup beat what was read from a PDF.
+    fromUpload.fullName = profile?.full_name || fromUpload.fullName;
+    fromUpload.email = fromUpload.email || user.email || '';
+    fromUpload.phone = profile?.phone || fromUpload.phone;
+    fromUpload.linkedin = profile?.linkedin_url || fromUpload.linkedin;
+    fromUpload.location = fromUpload.location || [profile?.city, profile?.state, profile?.country].filter(Boolean).join(', ');
+  }
   const initial: ResumeData = saved.success
     ? saved.data
-    : emptyResume({
+    : fromUpload ?? emptyResume({
         fullName: profile?.full_name ?? '',
         email: user.email ?? '',
         phone: profile?.phone ?? '',

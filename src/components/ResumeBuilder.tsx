@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Award, BookOpen, Briefcase, Download, FolderGit2, Languages, Plus, Sparkles, Trash2, User, Wrench } from 'lucide-react';
-import type { Education, Experience, Project, ResumeData } from '@/lib/resume/schema';
+import { resumeToText, type Education, type Experience, type Project, type ResumeData } from '@/lib/resume/schema';
 import { EASE } from '@/components/motion';
 
 const emptyExp = (): Experience => ({ role: '', company: '', location: '', start: '', end: '', bullets: [''] });
@@ -70,15 +70,24 @@ export function ResumeBuilder({ initial, userKey, next }: { initial: ResumeData;
   const [err, setErr] = useState('');
   const urlRef = useRef<string | null>(null);
 
+  // The draft remembers which resume it started from, so a newly uploaded
+  // resume (or one saved from another device) is never hidden by an old draft.
+  const base = useMemo(() => resumeToText(initial), [initial]);
+
   // Pick up an unsaved draft from this browser.
   useEffect(() => {
     try {
-      const draft = localStorage.getItem(storeKey);
+      const raw = localStorage.getItem(storeKey);
       // Restored after mount on purpose: localStorage does not exist on the server.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (draft) setD((cur) => ({ ...cur, ...JSON.parse(draft) }));
+      const draft = raw ? (JSON.parse(raw) as { base?: string; data?: Partial<ResumeData> }) : null;
+      if (draft?.data && draft.base === base) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setD((cur) => ({ ...cur, ...draft.data }));
+      } else if (raw) {
+        localStorage.removeItem(storeKey);
+      }
     } catch { /* storage unavailable */ }
-  }, [storeKey]);
+  }, [storeKey, base]);
 
   const set = <K extends keyof ResumeData>(k: K, v: ResumeData[K]) => setD((s) => ({ ...s, [k]: v }));
   const patch = <K extends 'experience' | 'education' | 'projects' | 'certifications' | 'skills'>(k: K, i: number, v: Partial<ResumeData[K][number]>) =>
@@ -107,10 +116,10 @@ export function ResumeBuilder({ initial, userKey, next }: { initial: ResumeData;
   useEffect(() => {
     const t = setTimeout(() => {
       void render(d);
-      try { localStorage.setItem(storeKey, JSON.stringify(d)); } catch { /* ignore */ }
+      try { localStorage.setItem(storeKey, JSON.stringify({ base, data: d })); } catch { /* ignore */ }
     }, 450);
     return () => clearTimeout(t);
-  }, [d, render, storeKey]);
+  }, [d, render, storeKey, base]);
 
   useEffect(() => () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current); }, []);
 

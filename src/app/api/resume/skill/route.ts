@@ -26,8 +26,13 @@ export async function POST(request: NextRequest) {
 
   const body = (await request.json().catch(() => null)) as { skill?: unknown; note?: unknown } | null;
   const name = cleanSkill(body?.skill);
-  const skill = name ? withNote(name, body?.note) : null;
-  if (!skill) return NextResponse.json({ error: 'Pick a skill to add.' }, { status: 400 });
+  if (!name) return NextResponse.json({ error: 'Pick a skill to add.' }, { status: 400 });
+  // Where it was used is required: a skill with context is honest and reads
+  // better to an employer than a bare keyword.
+  if (typeof body?.note !== 'string' || body.note.trim().length < 3) {
+    return NextResponse.json({ error: `Say where you used ${name}: a project, job or course.` }, { status: 400 });
+  }
+  const skill = withNote(name, body.note);
 
   const { data: resume, error } = await supabase
     .from('resumes').select('id, parsed_text, parsed').eq('user_id', user.id).eq('is_default', true).maybeSingle();

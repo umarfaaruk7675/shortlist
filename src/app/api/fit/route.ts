@@ -39,7 +39,10 @@ export async function GET(request: NextRequest) {
   const years = estimateYears(resume.parsed_text);
   const coverage = computeCoverage(jd, inventory, { resumeTitleText: headline, candidateYears: years, jobTitle: job.title as string });
   const caps = coverage.breakdown.caps ?? [];
-  const has = (c: string) => inventory.has(c);
+  // The saved skill list is the one the profile shows; trust either source so
+  // the popup never contradicts the profile page.
+  const stored = new Set(((resume.parsed as { skills?: string[] } | null)?.skills ?? []).map((x) => x.toLowerCase()));
+  const has = (c: string) => inventory.has(c) || stored.has(c.toLowerCase());
 
   // The posting's own requirement lines, so the popup can show what is asked
   // even when none of it maps to a skill we recognise.

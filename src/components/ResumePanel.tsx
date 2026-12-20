@@ -1,64 +1,56 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { FileUp } from 'lucide-react';
+import { FileUp, PencilLine } from 'lucide-react';
 
-export function ResumePanel({ initial, skills }: { initial: string; skills: string[] }) {
+/**
+ * The profile's resume card: the resume laid out neatly (rendered by the
+ * server and passed in as children), its recognised skills, and two ways to
+ * change it: edit in the resume builder, or replace it from a file. There is
+ * no raw text box any more; edits happen in the builder.
+ */
+export function ResumePanel({ skills, hasResume, children }: { skills: string[]; hasResume: boolean; children: React.ReactNode }) {
   const router = useRouter();
-  const [text, setText] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const [parsing, setParsing] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  async function upload(file: File) {
-    setParsing(true);
+  async function replace(file: File) {
+    setBusy(true);
     setMsg(null);
     try {
       const body = new FormData();
       body.append('file', file);
-      const res = await fetch('/api/resume/parse', { method: 'POST', body });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) setMsg({ ok: false, text: json.error ?? 'Could not read that file.' });
-      else {
-        setText(json.text);
-        setMsg({ ok: true, text: `Read ${Number(json.characters ?? 0).toLocaleString()} characters. Save to keep it.` });
-      }
-    } catch {
-      setMsg({ ok: false, text: 'Upload failed. Check your connection.' });
-    } finally {
-      setParsing(false);
-    }
-  }
-
-  async function save() {
-    setBusy(true);
-    setMsg(null);
-    try {
-      const res = await fetch('/api/resume', {
+      const parsed = await fetch('/api/resume/parse', { method: 'POST', body });
+      const pj = await parsed.json().catch(() => ({}));
+      if (!parsed.ok) { setMsg({ ok: false, text: pj.error ?? 'Could not read that file.' }); return; }
+      const saved = await fetch('/api/resume', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ resume: { label: 'Default', text } }),
+        body: JSON.stringify({ resume: { label: 'Default', text: pj.text } }),
       });
-      const json = await res.json().catch(() => ({}));
-      setMsg(res.ok ? { ok: true, text: json.message ?? 'Saved.' } : { ok: false, text: json.error ?? 'Could not save.' });
-      if (res.ok) router.refresh();
+      const sj = await saved.json().catch(() => ({}));
+      if (!saved.ok) { setMsg({ ok: false, text: sj.error ?? 'Could not save it.' }); return; }
+      setMsg({ ok: true, text: 'Resume replaced. Your matches are being scored again.' });
+      router.refresh();
     } catch {
-      setMsg({ ok: false, text: 'Save failed. Check your connection.' });
+      setMsg({ ok: false, text: 'Upload failed. Check your connection.' });
     } finally {
       setBusy(false);
     }
   }
 
-  const tooShort = text.trim().length < 120;
-
   return (
     <div className="card-body">
       <div className="resbar">
-        <button className="btn btn-ghost btn-sm" type="button" onClick={() => fileRef.current?.click()} disabled={parsing}>
-          {parsing ? <span className="spin" /> : <FileUp />} {parsing ? 'Reading…' : 'Replace from file'}
+        <Link className="btn btn-primary btn-sm" href="/onboarding/resume?next=/dashboard/settings">
+          <PencilLine /> {hasResume ? 'Edit in resume builder' : 'Build my resume'}
+        </Link>
+        <button className="btn btn-ghost btn-sm" type="button" onClick={() => fileRef.current?.click()} disabled={busy}>
+          {busy ? <span className="spin" /> : <FileUp />} {busy ? 'Reading…' : 'Replace from file'}
         </button>
         <span className="fine">PDF, .docx or text, up to 5 MB</span>
         <input
@@ -66,9 +58,17 @@ export function ResumePanel({ initial, skills }: { initial: string; skills: stri
           type="file"
           accept=".pdf,.docx,.txt,.md,application/pdf"
           hidden
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void replace(f); e.target.value = ''; }}
         />
       </div>
+
+      <AnimatePresence>
+        {msg && (
+          <motion.p className={`msg ${msg.ok ? 'msg-ok' : 'msg-err'}`} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            {msg.text}
+          </motion.p>
+        )}
+      </AnimatePresence>
 
       {skills.length > 0 && (
         <div className="field">
@@ -79,39 +79,7 @@ export function ResumePanel({ initial, skills }: { initial: string; skills: stri
         </div>
       )}
 
-      <div className="field">
-        <label className="label" htmlFor="resume-text">Resume text</label>
-        <textarea
-          id="resume-text"
-          className="input"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          rows={16}
-          placeholder="Paste your resume here, or upload a file above."
-        />
-        <span className="fine">
-          {text.length.toLocaleString()} characters{tooShort ? ', at least 120 needed' : ''}. Matching reads this text, not the file&apos;s layout.
-        </span>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-        <AnimatePresence>
-          {msg && (
-            <motion.span
-              className={`msg ${msg.ok ? 'msg-ok' : 'msg-err'}`}
-              initial={{ opacity: 0, x: 8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0 }}
-              style={{ marginRight: 'auto' }}
-            >
-              {msg.text}
-            </motion.span>
-          )}
-        </AnimatePresence>
-        <button className="btn btn-primary" type="button" onClick={save} disabled={busy || tooShort}>
-          {busy ? 'Saving…' : 'Save resume'}
-        </button>
-      </div>
+      {hasResume ? children : <p className="fine">No resume yet. Build one or upload a file.</p>}
     </div>
   );
 }

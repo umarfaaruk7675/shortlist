@@ -188,7 +188,8 @@ function Row({ ok, children }: { ok: boolean; children: React.ReactNode }) {
 }
 
 /** Missing skills with "I have this", plus an optional note of where it was used. */
-function AddMissing({ skills, onAdded }: { skills: string[]; onAdded: () => void }) {
+export function AddMissing({ skills, onAdded }: { skills: string[]; onAdded?: () => void }) {
+  const router = useRouter();
   const [pick, setPick] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -204,13 +205,13 @@ function AddMissing({ skills, onAdded }: { skills: string[]; onAdded: () => void
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) { const j = res ? await res.json().catch(() => ({})) : {}; setErr(j.error ?? 'Could not add that.'); return; }
-    setDone((d) => [...d, pick]); setPick(null); setNote(''); onAdded();
+    setDone((d) => [...d, pick]); setPick(null); setNote(''); if (onAdded) onAdded(); else router.refresh();
   }
 
   return (
     <section className="fit-sec fit-add">
       <h3>Have any of these? Add them</h3>
-      <p className="hint">Resumes get out of date. If you really have a skill, add it and where you used it. It goes on the resume employers see.</p>
+      <p className="hint">Resumes get out of date. If you really have a skill, add it with where you used it (a project, job or course). It goes on the resume employers see.</p>
       <div className="chips">
         {skills.map((s) => {
           const added = done.includes(s);
@@ -224,11 +225,11 @@ function AddMissing({ skills, onAdded }: { skills: string[]; onAdded: () => void
       </div>
       {pick && (
         <div className="fit-note">
-          <label className="label" htmlFor="fit-note">Where did you use {pick}? <span className="dim">(optional)</span></label>
+          <label className="label" htmlFor="fit-note">Where did you use {pick}? <span className="req">required</span></label>
           <div className="inline-add">
             <input id="fit-note" className="input" maxLength={60} value={note} onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. final year project, internship at Acme" />
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save()}>{busy ? 'Adding…' : `Add ${pick}`}</button>
+              placeholder="e.g. final year project, internship at Acme" required minLength={3} />
+            <button type="button" className="btn btn-primary" disabled={busy || note.trim().length < 3} onClick={() => void save()}>{busy ? 'Adding…' : `Add ${pick}`}</button>
           </div>
         </div>
       )}

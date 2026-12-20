@@ -129,7 +129,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           {titles.slice(0, 3).map((t: string) => <span className="fpill" key={t}>{t}</span>)}
           {prefs?.remote_only && <span className="fpill">Remote only</span>}
           <span className="fpill">Match <b>&ge; {threshold}</b></span>
-          <Link className="fpill link" href="/dashboard/auto"><SlidersHorizontal /> Change filters</Link>
+          <Link className="fpill link" href="/dashboard/jobs#preferences"><SlidersHorizontal /> Change preferences</Link>
         </div>
       </div>
 

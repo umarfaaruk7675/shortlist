@@ -1,7 +1,9 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Globe, MapPin, Search, SearchX } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Globe, MapPin, Search, SearchX, SlidersHorizontal } from 'lucide-react';
 import { countryFilter, describeCountries } from '@/lib/geo';
 import { entryMode, SENIOR_TITLE_PATTERN } from '@/lib/match/fit';
+import { AutoApplyForm } from '@/components/AutoApplyForm';
+import { prefSeed } from '@/lib/pref-seed';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { MatchCard, type MatchCardData } from '@/components/MatchCard';
 
@@ -54,7 +56,7 @@ export default async function Jobs({
   // open to them, so nobody has to scroll past roles they cannot take.
   const [{ data: prefs }, { data: profile }] = user
     ? await Promise.all([
-        supabase.from('user_preferences').select('min_match_score, regions, levels').eq('user_id', user.id).maybeSingle(),
+        supabase.from('user_preferences').select('*').eq('user_id', user.id).maybeSingle(),
         supabase.from('profiles').select('country').eq('id', user.id).maybeSingle(),
       ])
     : [{ data: null }, { data: null }];
@@ -127,6 +129,11 @@ export default async function Jobs({
         </div>
       </div>
 
+      <details className="prefs-panel" id="preferences" open={(prefs?.titles ?? []).length === 0 ? true : undefined}>
+        <summary><SlidersHorizontal /> Job preferences <span className="dim">titles, countries, level, companies to skip</span></summary>
+        <div className="prefs-body"><AutoApplyForm seed={prefSeed(prefs)} mode="search" /></div>
+      </details>
+
       <form className="search" action="/dashboard/jobs" method="get" role="search">
         <label className="search-q">
           <Search aria-hidden="true" />
@@ -161,7 +168,7 @@ export default async function Jobs({
               <Link href={link({ where: undefined, page: undefined })}>Only {describeCountries(mine)} and remote</Link>
             </>
           )}
-          <Link href="/dashboard/auto" className="muted">Change countries</Link>
+          <a href="#preferences" className="muted">Change countries</a>
         </div>
       )}
 
