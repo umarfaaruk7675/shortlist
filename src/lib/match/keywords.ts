@@ -18,7 +18,7 @@
  * re-orders real experience so an ATS can see it. It never invents a skill.
  */
 
-import { VARIANT_INDEX, CANONICAL_INDEX, type SkillEntry } from './taxonomy';
+import { VARIANT_INDEX, CANONICAL_INDEX, IMPLIED_BY, type SkillEntry } from './taxonomy';
 
 export interface Keyword {
   canonical: string;
@@ -451,6 +451,7 @@ export function computeCoverage(
   /** A requirement is met directly, or by any alternative the JD allowed. */
   const satisfied = (canonical: string): boolean => {
     if (inventory.has(canonical)) return true;
+    if ((IMPLIED_BY[canonical] ?? []).some((s) => inventory.has(s))) return true;
     const group = jd.alternativeGroups.find((g) => g.includes(canonical));
     return group ? group.some((alt) => inventory.has(alt)) : false;
   };
@@ -461,7 +462,7 @@ export function computeCoverage(
     mustWeight += k.weight;
     if (satisfied(k.canonical)) {
       mustHit += k.weight;
-      if (inventory.has(k.canonical)) covered.push(k);
+      covered.push(k);
     } else {
       missingMust.push(k);
     }

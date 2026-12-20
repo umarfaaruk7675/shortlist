@@ -9,7 +9,7 @@ import { safeNext } from '../src/lib/safe-next';
 import { unsupportedLetters, winAnsi } from '../src/lib/resume/pdf';
 import { countryFilter, jobFitsCountries } from '../src/lib/geo';
 import { SEED_BOARDS } from '../src/lib/boards';
-import { estimateYears, toPlainText } from '../src/lib/match/keywords';
+import { analyzeJd, computeCoverage, estimateYears, inventoryResume, toPlainText } from '../src/lib/match/keywords';
 import { passesFilters, scoreJob } from '../src/lib/match/pipeline';
 
 let failed = 0;
@@ -116,5 +116,18 @@ const lead = scoreJob({ id: 'x', title: 'Lead AI Engineer', descriptionText: lea
 check('fresher is not a strong match for a 3+ year Lead role', !!lead && lead.score < 60);
 const seniorJob = { id: 'y', title: 'Senior Engineer', descriptionText: leadJd, location: 'Remote', isRemote: true, companyName: 'X', postedAt: null };
 check('senior titles are hidden when the user wants entry level', !passesFilters(seniorJob, { ...crit, levels: ['entry'] }));
+
+// Skill detection only names skills the resume actually states.
+const inv = inventoryResume('Built NLP data pipelines covering ingestion. Model evaluation with mAP and F1. Paper went through peer review. Spring 2024 semester. Containerization basics. Tools: OpenCV, YOLOv11, PyTorch.');
+const names = [...inv.keys()];
+check('"data pipelines" is not read as ETL', names.includes('data pipelines') && !names.includes('etl'));
+check('"model evaluation" is not read as LLM evaluation', names.includes('model evaluation') && !names.includes('llm evaluation'));
+check('"peer review" is not read as code review', !names.includes('code review'));
+check('"Spring 2024" is not read as Spring Boot', !names.includes('spring boot'));
+check('"containerization" is not read as Docker', !names.includes('docker'));
+check('OpenCV and YOLO are listed as themselves, not as computer vision', names.includes('opencv') && names.includes('yolo') && !names.includes('computer vision'));
+const cvJd = analyzeJd('Requirements:\n- Strong experience in computer vision and deep learning\n- Python', 'Computer Vision Engineer');
+const cvCov = computeCoverage(cvJd, inventoryResume('Python developer. Built detection with OpenCV, YOLOv11 and PyTorch.'), { candidateYears: 2 });
+check('OpenCV, YOLO and PyTorch meet a computer vision and deep learning requirement', !cvCov.missingMust.some((k) => k.canonical === 'computer vision' || k.canonical === 'deep learning'));
 
 if (failed) { console.error(`${failed} audit check(s) failed`); process.exit(1); }

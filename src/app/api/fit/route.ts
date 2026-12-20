@@ -1,3 +1,4 @@
+import { IMPLIED_BY } from '@/lib/match/taxonomy';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { analyzeJd, bandLines, computeCoverage, estimateYears, inventoryResume } from '@/lib/match/keywords';
@@ -39,10 +40,11 @@ export async function GET(request: NextRequest) {
   const years = estimateYears(resume.parsed_text);
   const coverage = computeCoverage(jd, inventory, { resumeTitleText: headline, candidateYears: years, jobTitle: job.title as string });
   const caps = coverage.breakdown.caps ?? [];
-  // The saved skill list is the one the profile shows; trust either source so
-  // the popup never contradicts the profile page.
-  const stored = new Set(((resume.parsed as { skills?: string[] } | null)?.skills ?? []).map((x) => x.toLowerCase()));
-  const has = (c: string) => inventory.has(c) || stored.has(c.toLowerCase());
+  // Read fresh from the resume text, the same way the profile page does, so
+  // both always use the current skill list.
+  // A requirement also counts as met when the resume names a more specific
+  // skill that shows it (OpenCV for computer vision), same as the score.
+  const has = (c: string) => inventory.has(c) || (IMPLIED_BY[c] ?? []).some((x) => inventory.has(x));
 
   // The posting's own requirement lines, so the popup can show what is asked
   // even when none of it maps to a skill we recognise.

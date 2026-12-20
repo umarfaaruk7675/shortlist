@@ -8,6 +8,7 @@ import { AutoApplyForm } from '@/components/AutoApplyForm';
 import { prefSeed } from '@/lib/pref-seed';
 import { resumeDataSchema } from '@/lib/resume/schema';
 import { textToResumeData } from '@/lib/resume/from-text';
+import { inventoryResume } from '@/lib/match/keywords';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,9 +47,9 @@ export default async function Profile() {
   const fileName = `${(view?.fullName || profile?.full_name || 'Resume').replace(/[^\p{L}\p{N} ]/gu, '').trim().replace(/\s+/g, '_')}_Resume.pdf`;
 
   const wa: WorkAuth = (profile?.work_auth as WorkAuth) ?? {};
-  const skills: string[] = Array.isArray((resume?.parsed as { skills?: string[] })?.skills)
-    ? (resume!.parsed as { skills: string[] }).skills
-    : [];
+  // Always read from the resume text with the current skill list, never a
+  // list saved at upload time, so a fix to skill detection shows straight away.
+  const skills: string[] = resume?.parsed_text ? [...inventoryResume(resume.parsed_text).keys()] : [];
 
   const rows: [string, string][] = [
     ['Name', profile?.full_name || '\u2014'],
