@@ -101,7 +101,14 @@ ABSOLUTE CONSTRAINTS:
    relevant experience higher. That is the entire scope of your edit.
 5. Keep it to the same length or shorter.
 
-${ATS_FORMAT_RULES}
+FORMAT FOR THIS REWRITE:
+- Plain text, one column, no markdown (no **, #, tables or emoji).
+- Keep the section headings the resume already uses.
+- Copy every line that contains a date exactly as it is, character for character:
+  employer, title, city and dates stay together on that line.
+- Bullets start with "- ". Do not spell out acronyms or add expansions.
+- Do not add any word, name, tool or number that is not already in the resume,
+  except the exact keyword spellings listed above.
 
 CURRENT RÉSUMÉ:
 ${input.resumeText}`;
@@ -146,6 +153,7 @@ const REWORD_VERBS = new Set([
   'the', 'a', 'an', 'and', 'with', 'for', 'to', 'in', 'on', 'of', 'by', 'as', 'at', 'from', 'across',
   'experienced', 'skilled', 'proficient', 'responsible', 'results', 'summary', 'experience', 'projects',
   'education', 'skills', 'certifications', 'achievements', 'languages', 'profile', 'objective',
+  'professional', 'technical', 'work', 'key', 'core', 'competencies', 'highlights', 'present',
 ]);
 
 const clean = (raw: string) => raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, '');
@@ -189,10 +197,14 @@ function lineFacts(line: string): string[] {
  */
 export function validateNoNewTerms(
   originalResume: string,
-  generatedResume: string
+  generatedResume: string,
+  /** JD spellings of skills the candidate verifiably has (surfaceableKeywords). */
+  allowedSpellings: string[] = []
 ): { ok: boolean; problems: string[] } {
   const before = allTokens(originalResume);
-  const added = [...new Set(factTokens(generatedResume))].filter((t) => !before.has(t));
+  for (const s of allowedSpellings) for (const t of allTokens(s)) before.add(t);
+  const added = [...new Set(factTokens(generatedResume))]
+    .filter((t) => !before.has(t) && !REWORD_VERBS.has(t));
 
   const dates = (t: string) => new Set((t.match(MONTH_YEAR) ?? []).map((d) => d.toLowerCase().replace(/\s+/g, ' ')));
   const genDates = dates(generatedResume);

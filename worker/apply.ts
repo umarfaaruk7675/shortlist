@@ -31,7 +31,7 @@ import { splitName, type Applicant } from './answers';
 import { resumePdf } from './resume-pdf';
 import { mailer, sendDigest, type Digest } from './notify';
 import { analyzeJd, computeCoverage, estimateYears, inventoryResume } from '../src/lib/match/keywords';
-import { buildTailorPrompt, validateFactsPreserved, validateNoFabrication, validateNoNewTerms } from '../src/lib/tailor';
+import { buildTailorPrompt, surfaceableKeywords, validateFactsPreserved, validateNoFabrication, validateNoNewTerms } from '../src/lib/tailor';
 import { completeOrNull } from '../src/lib/llm';
 import { countriesIn } from '../src/lib/geo';
 import { renderResumePdf, unsupportedLetters } from '../src/lib/resume/pdf';
@@ -108,10 +108,15 @@ async function tailored(original: string, jobTitle: string, company: string, des
   if (!res?.text || res.text.length < 200) return { text: original, note: 'sent as written (no model available)' };
   const fab = validateNoFabrication(inventory, res.text);
   const facts = validateFactsPreserved(original, res.text);
-  const terms = validateNoNewTerms(original, res.text);
+  const spellings = surfaceableKeywords(jd, inventory).map((k) => k.surfacedAs);
+  const terms = validateNoNewTerms(original, res.text, spellings);
   if (!fab.ok || !facts.ok || !terms.ok) {
-    // Count only: the details can include resume content and logs are public.
-    return { text: original, note: `rewrite discarded (${fab.invented.length + facts.missing.length + terms.problems.length} check(s) failed); original sent` };
+    // Categories and counts only: the details are resume content and logs are public.
+    const kinds = (prefix: string) => terms.problems.filter((p) => p.startsWith(prefix)).length;
+    return {
+      text: original,
+      note: `rewrite discarded (new skills ${fab.invented.length}, lost facts ${facts.missing.length}, new terms ${kinds('added')}, changed dates ${kinds('changed')}, altered dated lines ${kinds('altered')}); original sent`,
+    };
   }
   return { text: res.text, note: `reworded by ${res.provider}` };
 }

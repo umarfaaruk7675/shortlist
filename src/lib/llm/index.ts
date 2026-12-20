@@ -106,7 +106,7 @@ export function isConfigured(): boolean {
 }
 
 async function callOpenAiCompatible(
-  cfg: ProviderConfig, model: string, prompt: string, maxTokens: number, signal: AbortSignal
+  cfg: ProviderConfig, model: string, prompt: string, maxTokens: number, signal: AbortSignal, retried = false
 ): Promise<string> {
   const base = cfg.baseUrl.replace('ACCOUNT_ID', encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID ?? ''));
   const res = await fetch(`${base}/chat/completions`, {
@@ -129,6 +129,15 @@ async function callOpenAiCompatible(
     signal,
   });
 
+  if (res.status === 429 && !retried) {
+    // Free tiers cap tokens per minute. Wait as long as the provider asks
+    // (capped) and try once more instead of giving up on the rewrite.
+    const body = await res.text();
+    const hinted = Number(res.headers.get('retry-after')) || Number(body.match(/try again in ([\d.]+)s/i)?.[1]);
+    const waitMs = Math.min(45_000, Math.max(2_000, Number.isFinite(hinted) && hinted > 0 ? hinted * 1000 + 500 : 20_000));
+    await new Promise((r) => setTimeout(r, waitMs));
+    return callOpenAiCompatible(cfg, model, prompt, maxTokens, signal, true);
+  }
   if (!res.ok) {
     throw new Error(`${cfg.envKey.split('_')[0]} returned ${res.status}: ${(await res.text()).slice(0, 200)}`);
   }
@@ -175,7 +184,8 @@ export async function complete(
   const model = process.env.LLM_MODEL || cfg.defaultModel;
 
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 60_000);
+  // Room for one rate-limit wait (up to 45s) plus the retried call.
+  const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 120_000);
   try {
     const text = cfg.dialect === 'anthropic'
       ? await callAnthropic(cfg, model, prompt, opts.maxTokens ?? 2048, ctl.signal)

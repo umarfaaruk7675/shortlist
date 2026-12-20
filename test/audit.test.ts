@@ -94,6 +94,12 @@ check('"Europe only (London office)" is open to Germany', jobFitsCountries('Remo
 check('public log hides employer error text', publicDetail('The form rejected an answer: Ravi Kumar, 12 Main St') === 'details saved in the app');
 check('public log keeps own messages', publicDetail('Requires a cover letter') === 'Requires a cover letter');
 
+// Prompt and validator agree
+const mlCv = 'Ravi Kumar\nData Analyst at Acme Corp, Jan 2022 - Present\n- Built ML models in Python';
+check('JD spelling of a verified skill is allowed', validateNoNewTerms(mlCv, mlCv.replace('ML models', 'Machine Learning models'), ['Machine Learning']).ok);
+check('the same spelling without permission fails', !validateNoNewTerms(mlCv, mlCv.replace('ML models', 'Machine Learning models')).ok);
+check('standard section headings are allowed', validateNoNewTerms(mlCv, 'PROFESSIONAL EXPERIENCE\n' + mlCv).ok);
+
 // Aggregators and descriptions
 check('aggregators are not seeded', !SEED_BOARDS.some((b) => ['jobgether', 'remotewoman', 'tsmg'].includes(b.slug)));
 check('real employers are still seeded', SEED_BOARDS.some((b) => b.slug === 'andurilindustries'));
