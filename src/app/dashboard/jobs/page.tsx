@@ -173,6 +173,7 @@ export default async function Jobs({
             const pay = money(j.salary_min, j.salary_max, j.salary_currency);
             const card: MatchCardData = {
               id: scored?.id ?? null,
+              jobId: j.id,
               score: scored?.score ?? null,
               title: j.title,
               company: j.companies?.name ?? 'Unknown company',

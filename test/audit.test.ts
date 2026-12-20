@@ -8,6 +8,8 @@ import { validateNoNewTerms } from '../src/lib/tailor';
 import { safeNext } from '../src/lib/safe-next';
 import { unsupportedLetters, winAnsi } from '../src/lib/resume/pdf';
 import { countryFilter, jobFitsCountries } from '../src/lib/geo';
+import { SEED_BOARDS } from '../src/lib/boards';
+import { toPlainText } from '../src/lib/match/keywords';
 
 let failed = 0;
 const check = (name: string, ok: boolean) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) failed++; };
@@ -91,5 +93,10 @@ check('decomposed accent is composed, not dropped', winAnsi('Jose\u0301') === 'J
 check('"Europe only (London office)" is open to Germany', jobFitsCountries('Remote - Europe only (London office)', true, ['Germany']));
 check('public log hides employer error text', publicDetail('The form rejected an answer: Ravi Kumar, 12 Main St') === 'details saved in the app');
 check('public log keeps own messages', publicDetail('Requires a cover letter') === 'Requires a cover letter');
+
+// Aggregators and descriptions
+check('aggregators are not seeded', !SEED_BOARDS.some((b) => ['jobgether', 'remotewoman', 'tsmg'].includes(b.slug)));
+check('real employers are still seeded', SEED_BOARDS.some((b) => b.slug === 'andurilindustries'));
+check('description keeps list bullets and entities', toPlainText('<p>We&rsquo;re hiring</p><ul><li>Python</li><li>SQL</li></ul>') === 'We’re hiring\n• Python\n• SQL');
 
 if (failed) { console.error(`${failed} audit check(s) failed`); process.exit(1); }

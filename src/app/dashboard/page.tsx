@@ -9,13 +9,14 @@ export const dynamic = 'force-dynamic';
 
 interface MatchRow {
   id: string;
+  job_id: string;
   score: number;
   status: string;
   saved: boolean;
   breakdown: Record<string, unknown> & { covered?: string[]; missing?: string[] };
   jobs: {
     title: string; location: string | null; is_remote: boolean;
-    apply_url: string; posted_at: string | null;
+    apply_url: string; posted_at: string | null; closed_at: string | null;
     companies: { name: string } | null;
   } | null;
 }
@@ -62,7 +63,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const [{ data: matches }, { data: prefs }, { data: apps }, { count: resumeCount }] = await Promise.all([
     supabase
       .from('matches')
-      .select('id, score, status, saved, breakdown, jobs(title, location, is_remote, apply_url, posted_at, companies(name))')
+      .select('id, job_id, score, status, saved, breakdown, jobs(title, location, is_remote, apply_url, posted_at, closed_at, companies(name))')
       .eq('user_id', user!.id)
       // Applied ones live in the tracker below; the feed is for deciding.
       .not('status', 'in', '(dismissed,applied)')
@@ -86,6 +87,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const rows = (matches ?? [])
     .filter((m) => m.jobs && jobFitsCountries(m.jobs.location, m.jobs.is_remote, wanted))
     .filter((m) => !prefs?.remote_only || m.jobs!.is_remote)
+    .filter((m) => !m.jobs!.closed_at)
     .slice(0, 9);
   const threshold = prefs?.min_match_score ?? 80;
   const allApps = apps ?? [];
@@ -94,6 +96,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const cards: MatchCardData[] = rows.map((m) => ({
     id: m.id,
+    jobId: m.job_id,
     score: m.score,
     title: m.jobs?.title ?? 'Untitled role',
     company: m.jobs?.companies?.name ?? 'Unknown',

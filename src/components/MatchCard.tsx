@@ -2,14 +2,17 @@
 
 import type { CSSProperties } from 'react';
 import { useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, Bookmark, BookmarkCheck, Clock, MapPin, X } from 'lucide-react';
+import { ArrowUpRight, Bookmark, BookmarkCheck, Clock, FileText, MapPin, X } from 'lucide-react';
 import { EASE } from '@/components/motion';
 
 export interface MatchCardData {
   /** Match row id. Null for a job that has not been scored for this user yet. */
   id: string | null;
+  /** Job id, for the details page. */
+  jobId: string;
   score: number | null;
   title: string;
   company: string;
@@ -96,7 +99,7 @@ export function MatchCard({ m, index, threshold }: { m: MatchCardData; index: nu
             )}
           </div>
 
-          <h3 className="jcard-title">{m.title}</h3>
+          <h3 className="jcard-title"><Link href={`/dashboard/jobs/${m.jobId}`}>{m.title}</Link></h3>
 
           <div className="jcard-meta">
             <span><Clock />{m.posted}</span>
@@ -130,6 +133,9 @@ export function MatchCard({ m, index, threshold }: { m: MatchCardData; index: nu
                 </button>
               </>
             )}
+            <Link className="act" href={`/dashboard/jobs/${m.jobId}`}>
+              <FileText /> Details
+            </Link>
             <a className="act go" href={m.applyUrl} target="_blank" rel="noopener noreferrer nofollow">
               Apply <ArrowUpRight />
             </a>

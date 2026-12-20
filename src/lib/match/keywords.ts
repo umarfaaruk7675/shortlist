@@ -75,14 +75,24 @@ export interface Coverage {
 export function toPlainText(html: string): string {
   return html
     .replace(/<\s*(script|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, ' ')
-    .replace(/<\s*(li|p|div|br|h[1-6]|tr)[^>]*>/gi, '\n')
+    // List items keep a bullet so the job page can show them as a list.
+    .replace(/<\s*li[^>]*>/gi, '\n• ')
+    .replace(/<\s*(p|div|br|h[1-6]|tr)[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
-    .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(Number(d)))
+    .replace(/&quot;/gi, '"')
+    .replace(/&(apos|#39);/gi, "'")
+    .replace(/&(rsquo|lsquo);/gi, '’')
+    .replace(/&(rdquo|ldquo);/gi, '"')
+    .replace(/&(ndash|mdash);/gi, '-')
+    .replace(/&hellip;/gi, '...')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
     .replace(/[ \t\u00a0]+/g, ' ')
+    .replace(/ *\n */g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

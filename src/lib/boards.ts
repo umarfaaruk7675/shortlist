@@ -23,7 +23,22 @@ export interface SeedBoard {
   name: string;
 }
 
-export const SEED_BOARDS: SeedBoard[] = [
+/**
+ * Boards that are not an employer's own careers page: aggregators that repost
+ * other companies' jobs (their apply links go to the aggregator), freelance
+ * marketplaces, and mass gig postings. Shortliz promises jobs straight from
+ * the company, so these are never seeded or polled. Keyed "provider:slug".
+ */
+export const EXCLUDED_BOARDS = new Set([
+  'lever:jobgether',      // aggregator: reposts other companies' jobs
+  'greenhouse:remotewoman', // job board for remote roles at other companies
+  'lever:toptal',         // freelance network sign-up, not employer roles
+  'ashby:braintrust',     // freelance marketplace
+  'ashby:mercor',         // AI contractor marketplace for client projects
+  'lever:tsmg',           // thousands of long-open data-collection gig posts
+]);
+
+const ALL_SEED_BOARDS: SeedBoard[] = [
   { provider: 'lever', slug: 'tsmg', name: 'Tsmg' },
   { provider: 'greenhouse', slug: 'prolificacademicltd', name: 'Prolificacademicltd' },
   { provider: 'lever', slug: 'jobgether', name: 'Jobgether' },
@@ -1410,3 +1425,7 @@ export const SEED_BOARDS: SeedBoard[] = [
   { provider: 'greenhouse', slug: 'woltglobal2', name: 'Woltglobal2' },
   { provider: 'greenhouse', slug: 'yld', name: 'Yld' },
 ];
+
+export const SEED_BOARDS: SeedBoard[] = ALL_SEED_BOARDS.filter(
+  (b) => !EXCLUDED_BOARDS.has(`${b.provider}:${b.slug}`)
+);

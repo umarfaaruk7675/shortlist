@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { authorizeCron } from '@/lib/cron';
 import { listJobsSafe } from '@/lib/ats/connectors';
-import { SEED_BOARDS } from '@/lib/boards';
+import { EXCLUDED_BOARDS, SEED_BOARDS } from '@/lib/boards';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Board rotation query failed. Run the latest Supabase migration.' }, { status: 500 });
   }
 
-  let boards = (known ?? []).map((c) => ({
+  let boards = (known ?? []).filter((c) => !EXCLUDED_BOARDS.has(`${c.provider}:${c.board_slug}`)).map((c) => ({
     id: c.id as string, provider: c.provider as 'greenhouse' | 'lever' | 'ashby',
     slug: c.board_slug as string, name: c.name as string,
   }));
@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
       .eq('active', true)
       .order('last_polled_at', { ascending: true, nullsFirst: true })
       .limit(MAX_BOARDS_PER_RUN);
-    boards = (refreshed ?? []).map((c) => ({
+    boards = (refreshed ?? []).filter((c) => !EXCLUDED_BOARDS.has(`${c.provider}:${c.board_slug}`)).map((c) => ({
       id: c.id as string, provider: c.provider as 'greenhouse' | 'lever' | 'ashby',
       slug: c.board_slug as string, name: c.name as string,
     }));
