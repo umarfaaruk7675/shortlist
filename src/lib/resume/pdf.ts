@@ -9,7 +9,7 @@
  */
 
 import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import { compact, dateRange, type ResumeData } from './schema';
+import { compact, dateRange, profileKind, type ResumeData } from './schema';
 
 /** The standard fonts cover WinAnsi only; swap out what they cannot draw. */
 export function winAnsi(s: string): string {
@@ -122,7 +122,10 @@ export async function renderResumePdf(raw: ResumeData): Promise<Uint8Array> {
     const p = split(left, right_, lf, rf, s, color);
     const now = y; y = p.base;
     if (leftUrl) link(MX, p.lw, s, leftUrl);
-    if (rightUrl && right_) link(p.rx, p.rw, s, rightUrl);
+    if (rightUrl && right_) {
+      link(p.rx, p.rw, s, rightUrl);
+      page.drawLine({ start: { x: p.rx, y: y - 1.4 }, end: { x: p.rx + p.rw, y: y - 1.4 }, thickness: 0.45, color: SOFT });
+    }
     y = now;
   };
 
@@ -155,32 +158,45 @@ export async function renderResumePdf(raw: ResumeData): Promise<Uint8Array> {
     { t: d.email, url: d.email ? `mailto:${d.email}` : undefined },
     { t: d.phone },
     { t: d.location },
-    { t: bare(d.linkedin), url: d.linkedin || undefined },
-    { t: bare(d.github ?? ''), url: d.github || undefined },
-    { t: bare(d.website), url: d.website || undefined },
+    // Profiles show as their name (LinkedIn, GitHub, Portfolio) with the link
+    // behind it, the way recruiters expect, instead of a long URL.
+    { t: d.linkedin ? 'LinkedIn' : '', url: d.linkedin || undefined },
+    { t: d.github ? 'GitHub' : '', url: d.github || undefined },
+    { t: d.website ? 'Portfolio' : '', url: d.website || undefined },
+    ...d.profiles.map((x) => ({
+      t: x.kind && x.kind !== 'Other' ? x.kind : profileKind(x.url) || bare(x.url).split('/')[0]!,
+      url: x.url,
+    })),
   ].filter((c) => c.t);
-  const contact = items.map((c) => c.t);
-  if (contact.length) {
+  if (items.length) {
     const cs = body - 1;
+    const sep = '  |  ';
     // Fit as many items as possible on each centred line.
-    let rows: string[][] = [[]];
-    for (const c of contact) {
+    // Contact details on the first line, profile links on the next.
+    let rows: (typeof items)[] = [[]];
+    let linksStarted = false;
+    for (const c of items) {
+      const isProfile = !!c.url && !c.url.startsWith('mailto:');
+      if (isProfile && !linksStarted) { linksStarted = true; if (rows[rows.length - 1]!.length) rows.push([]); }
       const tryRow = [...rows[rows.length - 1]!, c];
-      if (width(winAnsi(tryRow.join('  |  ')), font, cs) > right - MX && rows[rows.length - 1]!.length) rows.push([c]);
+      if (width(winAnsi(tryRow.map((x) => x.t).join(sep)), font, cs) > right - MX && rows[rows.length - 1]!.length) rows.push([c]);
       else rows[rows.length - 1] = tryRow;
     }
     rows = rows.filter((r) => r.length);
     for (const r of rows) {
-      const t = winAnsi(r.join('  |  '));
-      let x = (W - width(t, font, cs)) / 2;
-      page.drawText(t, { x, y, size: cs, font, color: SOFT });
-      for (const c of r) {
-        const w = width(winAnsi(c), font, cs);
-        const url = items.find((i) => i.t === c)?.url;
-        if (url) link(x, w, cs, url);
-        x += w + width('  |  ', font, cs);
-      }
-      y -= cs * 1.4;
+      let x = (W - width(winAnsi(r.map((c) => c.t).join(sep)), font, cs)) / 2;
+      r.forEach((c, k) => {
+        const t = winAnsi(c.t);
+        const w = width(t, font, cs);
+        // Named links (LinkedIn, GitHub...) are underlined so they read as links.
+        const named = !!c.url && !c.url.startsWith('mailto:');
+        page.drawText(t, { x, y, size: cs, font, color: named ? INK : SOFT });
+        if (named) page.drawLine({ start: { x, y: y - 1.4 }, end: { x: x + w, y: y - 1.4 }, thickness: 0.45, color: SOFT });
+        if (c.url) link(x, w, cs, c.url);
+        x += w;
+        if (k < r.length - 1) { page.drawText(sep, { x, y, size: cs, font, color: SOFT }); x += width(sep, font, cs); }
+      });
+      y -= cs * 1.45;
     }
   }
   y -= 2;
@@ -201,7 +217,7 @@ export async function renderResumePdf(raw: ResumeData): Promise<Uint8Array> {
     heading('Projects');
     d.projects.forEach((p, i) => {
       if (i) y -= 4;
-      splitLinked(p.name, bare(p.link), bold, font, body, INK, p.link || undefined, p.link || undefined);
+      splitLinked(p.name, p.link ? (/github\.com/i.test(p.link) ? 'GitHub' : 'Live demo') : '', bold, font, body, INK, p.link || undefined, p.link || undefined);
       if (p.tech) para(p.tech, italic, body, MX, SOFT);
       p.bullets.forEach(bullet);
     });
@@ -212,7 +228,7 @@ export async function renderResumePdf(raw: ResumeData): Promise<Uint8Array> {
     d.publications.forEach((x, i) => {
       if (i) y -= 3;
       splitLinked(x.title, x.year, bold, font, body, INK, x.link || undefined);
-      if (x.venue || x.link) splitLinked(x.venue, bare(x.link), italic, font, body - 0.6, SOFT, undefined, x.link || undefined);
+      if (x.venue || x.link) splitLinked(x.venue, x.link ? 'Read paper' : '', italic, font, body - 0.6, SOFT, undefined, x.link || undefined);
     });
   }
 

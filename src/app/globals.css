@@ -824,6 +824,8 @@ body:has(.app), body:has(.ob) { background: var(--canvas); }
 .rb-skill { display: grid; grid-template-columns: 170px 1fr auto; gap: 8px; margin-bottom: 8px; }
 .rb-cert { display: grid; grid-template-columns: 1.6fr 1fr 90px auto; gap: 8px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px dashed var(--line); }
 .rb-cert .rb-link { grid-column: 1 / 4; font-size: 13px; }
+.rb-profile { display: grid; grid-template-columns: 170px 1fr auto; gap: 8px; margin-bottom: 8px; }
+@media (max-width: 560px) { .rb-profile { grid-template-columns: 1fr auto; } .rb-profile select { grid-column: 1 / -1; } }
 .rb-side { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 12px; }
 .rb-preview { overflow: hidden; }
 .rb-preview-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--line-2); }

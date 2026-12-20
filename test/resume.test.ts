@@ -32,5 +32,7 @@ const d = emptyResume({
   check('old saved resumes without publications still parse', resumeDataSchema.safeParse({ fullName: 'A', email: 'a@b.co' }).success);
   const withPubs = resumeToText({ ...d, publications: [{ title: 'Paper', venue: 'Journal', year: '2025', link: '' }] });
   check('publications appear in the resume text', withPubs.includes('PUBLICATIONS') && withPubs.includes('Paper, Journal, 2025'));
+  const prof = textToResumeData('Asha Rao\nasha@example.com | https://leetcode.com/u/asha | https://www.kaggle.com/asha | https://asha.dev/');
+  check('coding profiles are read into their own list', prof.profiles.map((x) => x.kind).join(',') === 'LeetCode,Kaggle' && prof.website.includes('asha.dev'));
   if (failed) { console.error(`${failed} resume check(s) failed`); process.exit(1); }
 })();

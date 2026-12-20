@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Award, BookOpen, Briefcase, Download, FolderGit2, Languages, Plus, Sparkles, Trash2, User, Wrench } from 'lucide-react';
-import { resumeToText, type Education, type Experience, type Project, type ResumeData } from '@/lib/resume/schema';
+import { PROFILE_KINDS, profileKind, resumeToText, type Education, type Experience, type Project, type ResumeData } from '@/lib/resume/schema';
 import { EASE } from '@/components/motion';
 
 const emptyExp = (): Experience => ({ role: '', company: '', location: '', start: '', end: '', bullets: [''] });
@@ -174,6 +174,32 @@ export function ResumeBuilder({ initial, userKey, next }: { initial: ResumeData;
               <Field label="LinkedIn" value={d.linkedin} onChange={(v) => set('linkedin', v)} placeholder="linkedin.com/in/your-name" opt />
               <Field label="GitHub" value={d.github ?? ''} onChange={(v) => set('github', v)} placeholder="github.com/your-name" opt />
               <Field label="Portfolio or website" value={d.website} onChange={(v) => set('website', v)} placeholder="your-name.vercel.app" opt />
+            </div>
+
+            <div className="field" style={{ marginBottom: 0 }}>
+              <span className="label">More profiles <span className="opt">LeetCode, Kaggle, HackerRank and more</span></span>
+              <p className="hint" style={{ marginTop: 0 }}>On the resume each one shows as its name, like LinkedIn or GitHub, and opens the link when clicked.</p>
+              <AnimatePresence initial={false}>
+                {(d.profiles ?? []).map((x, i) => (
+                  <motion.div key={i} className="rb-profile" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                    <select className="input" value={x.kind || 'Other'} aria-label="Platform"
+                      onChange={(e) => set('profiles', d.profiles.map((p, j) => (j === i ? { ...p, kind: e.target.value } : p)))}>
+                      {PROFILE_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
+                    </select>
+                    <input className="input" value={x.url} placeholder="leetcode.com/u/your-name" inputMode="url" aria-label="Profile link"
+                      onChange={(e) => {
+                        const url = e.target.value;
+                        const guess = profileKind(url);
+                        set('profiles', d.profiles.map((p, j) => (j === i ? { url, kind: guess && (!p.kind || p.kind === 'Other') ? guess : p.kind } : p)));
+                      }} />
+                    <button type="button" className="btn btn-quiet btn-sm" aria-label="Remove profile"
+                      onClick={() => set('profiles', d.profiles.filter((_, j) => j !== i))}><Trash2 /></button>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+              {(d.profiles ?? []).length < 8 && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => set('profiles', [...(d.profiles ?? []), { kind: 'LeetCode', url: '' }])}><Plus /> Add profile</button>
+              )}
             </div>
           </Section>
 

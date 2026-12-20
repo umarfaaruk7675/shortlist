@@ -1,4 +1,4 @@
-import { emptyResume, type ResumeData } from './schema';
+import { emptyResume, profileKind, type ResumeData } from './schema';
 
 /**
  * Best-effort conversion of plain resume text (from an uploaded PDF or DOCX)
@@ -105,7 +105,9 @@ export function textToResumeData(text: string, fallback: { email?: string; fullN
   const urls = [...joined.replace(EMAIL, '').matchAll(new RegExp(URL, 'gi'))].map((m) => m[1]!);
   d.linkedin = clip(urls.find((u) => /linkedin\.com/i.test(u)) ?? fallback.linkedin ?? '', 200);
   d.github = clip(urls.find((u) => /github\.com/i.test(u)) ?? '', 200);
-  d.website = clip(urls.find((u) => !/linkedin\.com|github\.com/i.test(u) && /\//.test(u)) ?? '', 200);
+  // Coding profiles (LeetCode, Kaggle...) go to their own list, not the website.
+  d.profiles = urls.filter((u) => profileKind(u)).slice(0, 8).map((u) => ({ kind: profileKind(u), url: clip(u, 300) }));
+  d.website = clip(urls.find((u) => !/linkedin\.com|github\.com/i.test(u) && !profileKind(u) && /\//.test(u)) ?? '', 200);
   const nameLine = header.find((l) => !EMAIL.test(l) && !PHONE.test(l) && l.split(/\s+/).length <= 5 && !/\d/.test(l));
   d.fullName = clip(nameLine ?? fallback.fullName ?? '', 120);
   const after = header.slice(nameLine ? header.indexOf(nameLine) + 1 : 0);
