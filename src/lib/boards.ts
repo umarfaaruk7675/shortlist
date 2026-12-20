@@ -40,6 +40,16 @@ export const EXCLUDED_BOARDS = new Set([
 ]);
 
 const ALL_SEED_BOARDS: SeedBoard[] = [
+  // Adzuna India categories (licensed feed). Polled only once ADZUNA_APP_ID and ADZUNA_APP_KEY are set. Need migration 0016.
+  { provider: 'adzuna', slug: 'it-jobs', name: 'Adzuna it' },
+  { provider: 'adzuna', slug: 'graduate-jobs', name: 'Adzuna graduate' },
+  { provider: 'adzuna', slug: 'customer-services-jobs', name: 'Adzuna customer services' },
+  { provider: 'adzuna', slug: 'accounting-finance-jobs', name: 'Adzuna accounting finance' },
+  { provider: 'adzuna', slug: 'engineering-jobs', name: 'Adzuna engineering' },
+  { provider: 'adzuna', slug: 'sales-jobs', name: 'Adzuna sales' },
+  { provider: 'adzuna', slug: 'admin-jobs', name: 'Adzuna admin' },
+  { provider: 'adzuna', slug: 'hr-jobs', name: 'Adzuna hr' },
+  { provider: 'adzuna', slug: 'scientific-qa-jobs', name: 'Adzuna scientific qa' },
   // India: Workday career sites and amazon.jobs (checked Dec 2026). Need migration 0015.
   { provider: 'workday', slug: 'accenture|wd103|AccentureCareers', name: 'Accenture' },
   { provider: 'workday', slug: 'elevancehealth|wd1|carelonglobal_in', name: 'Carelon Global Solutions India' },

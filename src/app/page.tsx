@@ -195,6 +195,7 @@ export default async function Landing() {
               <h4>Account</h4>
               <Link href="/login">Log in</Link>
               <Link href="/login?mode=signup">Create an account</Link>
+              <Link href="/post-job">Post a job (free)</Link>
               <Link href="/privacy">Privacy policy</Link>
               <Link href="/terms">Terms of use</Link>
             </div>

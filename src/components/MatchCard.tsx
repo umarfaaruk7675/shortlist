@@ -26,6 +26,8 @@ export interface MatchCardData {
   missing: string[];
   /** Optional extra line: department, salary. */
   extra?: string | null;
+  /** Where the job came from, when it matters: "Verified employer", "via Adzuna". */
+  badge?: string | null;
 }
 
 const LOGO_TONES = ['#6e3deb', '#0f766e', '#c2410c', '#1d4ed8', '#be185d', '#475569', '#7c3aed', '#047857'];
@@ -87,7 +89,7 @@ export function MatchCard({ m, index, threshold }: { m: MatchCardData; index: nu
             <div className="jcard-co">
               <span className="jcard-logo" style={{ background: tone(m.company) }}>{initials(m.company)}</span>
               <div>
-                <b>{m.company}</b>
+                <b>{m.company}{m.badge && <em className={`jcard-badge${m.badge === 'Verified employer' ? ' ok' : ''}`}>{m.badge}</em>}</b>
                 <span title={m.place || undefined}>{m.remote ? 'Remote' : shortPlace(m.place) || 'Location not listed'}</span>
               </div>
             </div>

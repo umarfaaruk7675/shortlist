@@ -166,7 +166,9 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
                             href={fit.applyUrl} target="_blank" rel="noopener noreferrer nofollow"
                             onClick={() => setOpen(false)}
                           >
-                            {fit.verdict === 'good' ? `Apply on ${fit.company}'s site` : 'Apply anyway'} <ArrowUpRight />
+                            {fit.applyUrl.startsWith('mailto:')
+                              ? (fit.verdict === 'good' ? 'Email your resume to HR' : 'Email HR anyway')
+                              : fit.verdict === 'good' ? `Apply on ${fit.company}'s site` : 'Apply anyway'} <ArrowUpRight />
                           </a>
                         </>
                       )}

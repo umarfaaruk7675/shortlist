@@ -70,6 +70,7 @@ export function SiteNav() {
 
         <div className="nav-cta">
           <ThemeToggle />
+          <Link className="btn btn-quiet btn-sm nav-employers" href="/post-job">For employers</Link>
           <Link className="btn btn-quiet btn-sm" href="/login">Log in</Link>
           <Link className="btn btn-primary btn-sm" href="/login?mode=signup">Get started</Link>
           <button
@@ -109,6 +110,7 @@ export function SiteNav() {
               {LINKS.map((l) => (
                 <a key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}</a>
               ))}
+              <a href="/post-job" onClick={() => setOpen(false)}>For employers: post a job</a>
               <hr />
               <Link className="btn btn-ghost btn-block" href="/login" onClick={() => setOpen(false)}>Log in</Link>
               <Link className="btn btn-primary btn-block" href="/login?mode=signup" onClick={() => setOpen(false)}>Get started</Link>

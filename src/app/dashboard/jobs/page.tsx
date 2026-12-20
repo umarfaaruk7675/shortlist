@@ -13,7 +13,7 @@ const PAGE_SIZE = 24;
 
 interface JobRow {
   id: string; title: string; location: string | null; is_remote: boolean;
-  apply_url: string; posted_at: string | null; department: string | null;
+  apply_url: string; posted_at: string | null; department: string | null; provider?: string | null;
   salary_min: number | null; salary_max: number | null; salary_currency: string | null;
   companies: { name: string } | null;
 }
@@ -69,7 +69,7 @@ export default async function Jobs({
   const build = (withGeo: boolean, withYears = true) => {
     let query = supabase
       .from('jobs')
-      .select('id, title, location, is_remote, apply_url, posted_at, department, salary_min, salary_max, salary_currency, companies(name)', { count: 'estimated' })
+      .select('id, title, location, is_remote, apply_url, posted_at, department, salary_min, salary_max, salary_currency, provider, companies(name)', { count: 'estimated' })
       .is('closed_at', null);
     if (q) query = query.ilike('title', `%${q}%`);
     if (remoteOnly) query = query.eq('is_remote', true);
@@ -205,6 +205,7 @@ export default async function Jobs({
               covered: [],
               missing: [],
               extra: [j.department, pay].filter(Boolean).join(' · ') || null,
+              badge: j.provider === 'direct' ? 'Verified employer' : j.provider === 'adzuna' ? 'via Adzuna' : null,
             };
             return <MatchCard key={j.id} m={card} index={i} threshold={threshold} />;
           })}

@@ -1,4 +1,4 @@
-import { amazon, parseWorkdaySlug, smartrecruiters, workable, workday } from '../src/lib/ats/connectors';
+import { adzuna, amazon, parseWorkdaySlug, smartrecruiters, workable, workday } from '../src/lib/ats/connectors';
 
 let failed = 0;
 const check = (name: string, ok: boolean) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) failed++; };
@@ -80,6 +80,22 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   const amz = await amazon.listJobs('IND');
   check('Amazon asks for India, newest first', amzUrl.includes('country[]=IND') && amzUrl.includes('sort=recent'));
   check('Amazon role has India location, link and qualifications', amz[0]?.location === 'Hyderabad, Telangana, India' && amz[0]?.applyUrl === 'https://www.amazon.jobs/en/jobs/2876543/virtual-cs' && (amz[0]?.descriptionText ?? '').includes('Basic qualifications'));
+
+  // Adzuna: refuses to run without keys (retryable, so nothing closes), then reads India results.
+  delete process.env.ADZUNA_APP_ID; delete process.env.ADZUNA_APP_KEY;
+  let adzErr = '';
+  try { await adzuna.listJobs('it-jobs'); } catch (e) { adzErr = (e as Error).message; }
+  check('Adzuna without keys fails instead of closing jobs', /keys are not set/.test(adzErr));
+  process.env.ADZUNA_APP_ID = 'id'; process.env.ADZUNA_APP_KEY = 'key';
+  let adzUrl = '';
+  globalThis.fetch = (async (url: string) => { adzUrl = url; return json({ count: 2, results: [
+    { id: 4412, title: '<strong>Junior</strong> Python Developer', description: 'Python and SQL. 0-1 years.', created: '2026-12-19T08:00:00Z', redirect_url: 'https://www.adzuna.in/land/ad/4412', company: { display_name: 'Acme Analytics Pvt Ltd' }, location: { display_name: 'Hyderabad, Telangana' }, salary_min: 300000, salary_max: 500000, salary_is_predicted: '0', contract_time: 'full_time' },
+    { id: 4413, title: 'Support Associate', description: 'Customer support.', redirect_url: 'https://www.adzuna.in/land/ad/4413', company: { display_name: 'Beta Corp' }, location: { display_name: 'India' }, salary_min: 250000, salary_is_predicted: '1' },
+  ] }); }) as unknown as typeof fetch;
+  const adz = await adzuna.listJobs('it-jobs');
+  check('Adzuna asks for India, the category, newest first', adzUrl.includes('/jobs/in/search/1') && adzUrl.includes('category=it-jobs') && adzUrl.includes('sort_by=date'));
+  check('Adzuna keeps the real employer and an India location', adz[0]?.companyName === 'Acme Analytics Pvt Ltd' && adz[0]?.location === 'Hyderabad, Telangana, India' && adz[0]?.title === 'Junior Python Developer');
+  check('Adzuna shows real salaries and hides predicted ones', adz[0]?.salaryMin === 300000 && adz[0]?.salaryCurrency === 'INR' && adz[1]?.salaryMin === null);
 
   if (failed) { console.error(`${failed} connector check(s) failed`); process.exit(1); }
 })();

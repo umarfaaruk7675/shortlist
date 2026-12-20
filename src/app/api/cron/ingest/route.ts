@@ -4,6 +4,23 @@ import { authorizeCron } from '@/lib/cron';
 import { listJobsSafe } from '@/lib/ats/connectors';
 import { EXCLUDED_BOARDS, SEED_BOARDS } from '@/lib/boards';
 import { extractYearsRequired } from '@/lib/match/keywords';
+import { adzunaConfigured } from '@/lib/ats/connectors';
+import type { AtsProvider } from '@/lib/ats/types';
+
+/** A board the ingest should fetch this run. */
+function pollable(c: { provider: string; board_slug: string }): boolean {
+  if (EXCLUDED_BOARDS.has(`${c.provider}:${c.board_slug}`)) return false;
+  // Employer posts and Adzuna's per-employer rows are never fetched; Adzuna
+  // category boards only once its keys are set.
+  if (c.provider === 'direct' || c.board_slug.startsWith('co:')) return false;
+  if (c.provider === 'adzuna' && !adzunaConfigured()) return false;
+  return true;
+}
+
+/** "Acme Pvt. Ltd" -> "acme-pvt-ltd", for one company row per Adzuna employer. */
+function employerSlug(name: string): string {
+  return `co:${name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'unnamed'}`;
+}
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -34,6 +51,15 @@ export async function GET(request: NextRequest) {
   const { data: pruned, error: pruneErr } = await supabase.rpc('prune_old_jobs', { p_cutoff: cutoff });
   if (pruneErr) console.error('retention prune skipped', pruneErr.message);
 
+  // Adzuna jobs and employer posts are not re-listed by a board, so they close
+  // by age: Adzuna after 14 days, employer posts after the 30 days promised.
+  await supabase.from('jobs').update({ closed_at: new Date().toISOString() })
+    .eq('provider', 'adzuna').is('closed_at', null).lt('posted_at', new Date(Date.now() - 14 * 86_400_000).toISOString())
+    .then(({ error }) => { if (error) console.error('adzuna close skipped', error.message); });
+  await supabase.from('jobs').update({ closed_at: new Date().toISOString() })
+    .eq('provider', 'direct').is('closed_at', null).lt('posted_at', cutoff)
+    .then(({ error }) => { if (error) console.error('direct close skipped', error.message); });
+
   // Leave headroom under Vercel's 300s ceiling so the run can always finish
   // writing and return a summary rather than being killed mid-upsert.
   const TIME_BUDGET_MS = 240_000;
@@ -53,8 +79,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Board rotation query failed. Run the latest Supabase migration.' }, { status: 500 });
   }
 
-  let boards = (known ?? []).filter((c) => !EXCLUDED_BOARDS.has(`${c.provider}:${c.board_slug}`)).map((c) => ({
-    id: c.id as string, provider: c.provider as 'greenhouse' | 'lever' | 'ashby',
+  let boards = (known ?? []).filter(pollable).map((c) => ({
+    id: c.id as string, provider: c.provider as AtsProvider,
     slug: c.board_slug as string, name: c.name as string,
   }));
 
@@ -73,7 +99,7 @@ export async function GET(request: NextRequest) {
     // Before migration 0015 the database does not know 'workday' or 'amazon':
     // seed everything else instead of losing the whole chunk.
     if (error && /enum|ats_provider/i.test(error.message)) {
-      const known = chunk.filter((b) => !['workday', 'amazon'].includes(b.provider));
+      const known = chunk.filter((b) => !['workday', 'amazon', 'direct', 'adzuna'].includes(b.provider));
       ({ data, error } = await supabase.from('companies')
         .upsert(known, { onConflict: 'provider,board_slug', ignoreDuplicates: true }).select('id'));
     }
@@ -93,8 +119,8 @@ export async function GET(request: NextRequest) {
       .eq('active', true)
       .order('last_polled_at', { ascending: true, nullsFirst: true })
       .limit(MAX_BOARDS_PER_RUN);
-    boards = (refreshed ?? []).filter((c) => !EXCLUDED_BOARDS.has(`${c.provider}:${c.board_slug}`)).map((c) => ({
-      id: c.id as string, provider: c.provider as 'greenhouse' | 'lever' | 'ashby',
+    boards = (refreshed ?? []).filter(pollable).map((c) => ({
+      id: c.id as string, provider: c.provider as AtsProvider,
       slug: c.board_slug as string, name: c.name as string,
     }));
   }
@@ -155,10 +181,24 @@ export async function GET(request: NextRequest) {
       if (closeErr) console.error('close missing postings failed', closeErr.message);
       if (!result.jobs.length) continue;
 
+      // Adzuna lists many employers per category: file each job under its
+      // own employer (an inactive company row the rotation never polls), so
+      // the feed shows the real company name.
+      const employerIds = new Map<string, string>();
+      if (board.provider === 'adzuna') {
+        const names = [...new Set(result.jobs.map((j) => j.companyName))];
+        const { data: emp, error: empErr } = await supabase.from('companies')
+          .upsert(names.map((n) => ({ name: n.slice(0, 120), provider: 'adzuna', board_slug: employerSlug(n), active: false })), { onConflict: 'provider,board_slug' })
+          .select('id, board_slug');
+        if (empErr) { failures.push({ board: `adzuna/${board.slug}`, error: empErr.message, retryable: true }); continue; }
+        const bySlug = new Map((emp ?? []).map((e) => [e.board_slug as string, e.id as string]));
+        for (const n of names) { const id = bySlug.get(employerSlug(n)); if (id) employerIds.set(n, id); }
+      }
+
       // Postings older than the retention window would be pruned again next
       // run; do not re-insert them only to delete them.
       const rows = result.jobs.filter((j) => !j.postedAt || !(new Date(j.postedAt).getTime() < Date.parse(cutoff))).map((j) => ({
-        company_id: board.id,
+        company_id: employerIds.get(j.companyName) ?? board.id,
         provider: j.provider,
         ats_job_id: j.atsJobId,
         title: j.title,

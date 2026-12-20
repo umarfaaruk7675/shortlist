@@ -526,8 +526,70 @@ export const amazon: Connector = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Adzuna (licensed job feed; needs ADZUNA_APP_ID and ADZUNA_APP_KEY)
+// ---------------------------------------------------------------------------
+
+interface AdzJob {
+  id?: string | number; title?: string; description?: string; created?: string; redirect_url?: string;
+  company?: { display_name?: string }; location?: { display_name?: string; area?: string[] };
+  salary_min?: number; salary_max?: number; salary_is_predicted?: string | number;
+  contract_time?: string; contract_type?: string; category?: { label?: string };
+}
+
+const ADZ_PAGE = 50;
+const ADZ_PAGES = 3;
+
+export function adzunaConfigured(): boolean {
+  return !!(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY);
+}
+
+/**
+ * Adzuna's official search API for India. The board slug is a category tag
+ * (it-jobs, graduate-jobs...). Newest first, last week only. Each job keeps
+ * its real employer in companyName; the ingest files it under that employer.
+ */
+export const adzuna: Connector = {
+  provider: 'adzuna',
+  async listJobs(slug) {
+    if (!adzunaConfigured()) throw new AtsError('adzuna keys are not set', undefined, true);
+    const id = encodeURIComponent(process.env.ADZUNA_APP_ID!);
+    const key = encodeURIComponent(process.env.ADZUNA_APP_KEY!);
+    const all: AdzJob[] = [];
+    for (let page = 1; page <= ADZ_PAGES; page++) {
+      const data = await getJson<{ results?: AdzJob[]; count?: number }>(
+        `https://api.adzuna.com/v1/api/jobs/in/search/${page}?app_id=${id}&app_key=${key}&results_per_page=${ADZ_PAGE}&category=${encodeURIComponent(slug)}&sort_by=date&max_days_old=7&content-type=application/json`
+      );
+      if (!data || !Array.isArray(data.results)) throw new AtsError(`adzuna ${slug}: response has no job list`, undefined, true);
+      all.push(...data.results);
+      if (data.results.length < ADZ_PAGE) break;
+    }
+    return all.filter((j) => j.id != null && j.title && j.redirect_url).map((j) => {
+      const predicted = String(j.salary_is_predicted ?? '0') === '1';
+      return finalize({
+        provider: 'adzuna',
+        atsJobId: String(j.id),
+        companyName: j.company?.display_name?.trim() || 'Company not named',
+        boardSlug: slug,
+        title: j.title!.replace(/<[^>]+>/g, ''),
+        descriptionHtml: j.description ?? null,
+        location: j.location?.display_name ? (/india/i.test(j.location.display_name) ? j.location.display_name : `${j.location.display_name}, India`) : 'India',
+        workplaceType: null,
+        department: j.category?.label ?? null,
+        employmentType: j.contract_time === 'part_time' ? 'Part time' : j.contract_type === 'contract' ? 'Contract' : j.contract_time === 'full_time' ? 'Full time' : null,
+        // Adzuna estimates some salaries; only real ones are shown.
+        salaryMin: predicted ? null : j.salary_min ?? null,
+        salaryMax: predicted ? null : j.salary_max ?? null,
+        salaryCurrency: predicted || (!j.salary_min && !j.salary_max) ? null : 'INR',
+        applyUrl: j.redirect_url!,
+        postedAt: j.created ?? null,
+      });
+    });
+  },
+};
+
 export const CONNECTORS: Record<string, Connector> = {
-  greenhouse, lever, ashby, smartrecruiters, workable, workday, amazon,
+  greenhouse, lever, ashby, smartrecruiters, workable, workday, amazon, adzuna,
 };
 
 export function connectorFor(provider: AtsProvider): Connector | null {

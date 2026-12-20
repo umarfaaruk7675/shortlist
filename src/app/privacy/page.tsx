@@ -17,6 +17,7 @@ export default function Privacy() {
         <li><b>Job preferences:</b> titles, countries, experience level, companies to skip, and auto apply settings.</li>
         <li><b>Activity:</b> the jobs matched to you, the ones you save or pass on, and every application we prepare or send, with its status.</li>
       </ul>
+      <p><b>If you post a job as an employer,</b> we keep the job details, your name and your work email. The email is used only to send the verification code and is not shown to candidates; the apply email or link you give is.</p>
       <p>We do not ask for, and auto apply never fills in, demographic questions such as gender, race, caste, religion, disability or veteran status. Those are left for you.</p>
 
       <h2>Why we use it</h2>
@@ -35,6 +36,7 @@ export default function Privacy() {
         <li><b>GitHub Actions</b> runs the background jobs that fetch new postings and send applications.</li>
         <li><b>An AI model provider</b> (currently Groq) receives your resume text and a job description when a resume is reworded for a posting. It is used only to produce that rewrite.</li>
         <li><b>An email provider</b> (Resend or Gmail) delivers the emails we send you.</li>
+        <li><b>Adzuna</b> supplies some job listings. Opening one of those takes you to the listing through Adzuna.</li>
         <li><b>Employers and their hiring systems</b> (such as Greenhouse, Lever and Ashby) receive your application when you or auto apply sends one. Their own privacy notices then apply.</li>
       </ul>
       <p>Some of these services may process data outside India.</p>
