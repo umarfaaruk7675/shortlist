@@ -7,7 +7,7 @@
  * The model is used later, for one job at a time, only to re-word a resume.
  */
 
-import { analyzeJd, inventoryResume, computeCoverage, estimateYears, type Coverage } from './keywords';
+import { analyzeJd, inventoryResume, computeCoverage, estimateYears, titleLevel, type Coverage } from './keywords';
 import { describeGaps } from '../tailor';
 import { jobFitsCountries } from '../geo';
 
@@ -28,6 +28,8 @@ export interface UserCriteria {
   minMatchScore: number;
   maxJobAgeDays: number;
   excludedCompanies: string[];
+  /** Levels the user wants (internship, entry, mid, experienced). Empty = any. */
+  levels?: string[];
 }
 
 export interface ScoredMatch {
@@ -49,6 +51,13 @@ export function passesFilters(job: ScorableJob, c: UserCriteria): boolean {
     if (Number.isFinite(ageDays) && ageDays > c.maxJobAgeDays) return false;
   }
 
+  // A level the user did not ask for is not shown. Titles that say nothing
+  // about level always pass.
+  if (c.levels?.length) {
+    const level = titleLevel(job.title);
+    if (level === 'senior' && !c.levels.includes('experienced')) return false;
+    if (level === 'internship' && !c.levels.includes('internship')) return false;
+  }
   if (c.titles.length) {
     const t = job.title.toLowerCase();
     if (!c.titles.some((want) => t.includes(want.toLowerCase()))) return false;
@@ -74,6 +83,7 @@ export function scoreJob(
   const coverage = computeCoverage(jd, inventory, {
     resumeTitleText: resumeTitle,
     candidateYears: estimateYears(resumeText),
+    jobTitle: job.title,
   });
   const gaps = describeGaps(coverage, jd);
 

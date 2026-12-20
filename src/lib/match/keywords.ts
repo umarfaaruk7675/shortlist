@@ -65,6 +65,12 @@ export interface Coverage {
     niceToHaveCoverage: number;
     titleAlignment: number;
     seniorityFit: number;
+    /** Years the posting asks for (stated, or implied by a senior title). */
+    yearsRequired?: number | null;
+    /** Years of work the resume shows (internships at half). */
+    candidateYears?: number | null;
+    /** Why the score was held down, in plain words. */
+    caps?: string[];
   };
 }
 
@@ -360,14 +366,69 @@ export function inventoryResume(resumeText: string): Map<string, ResumeSkill> {
 }
 
 /** Rough years of experience from date ranges like "Jan 2021 - Present". */
-export function estimateYears(resumeText: string): number | null {
-  const re = /(19|20)\d{2}/g;
-  const years = (resumeText.match(re) ?? []).map(Number);
-  if (years.length < 2) return null;
-  const earliest = Math.min(...years);
-  const now = new Date().getFullYear();
-  const span = now - earliest;
-  return span > 0 && span <= 50 ? span : null;
+const MONTHS: Record<string, number> = {
+  jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11,
+};
+const RANGE_RE = /\b(?:(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.?\s+)?((?:19|20)\d{2})\s*(?:-|–|—|to)\s*(?:(?:(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.?\s+)?((?:19|20)\d{2})|(present|current|now|till date|date))\b/gi;
+const EDU_HEADING = /^\s*(education|academic|academics|qualifications?|educational background|certifications?)\b/i;
+const OTHER_HEADING = /^\s*(experience|work experience|professional experience|employment|work history|projects?|skills|summary|profile|achievements|publications|internships?)\b/i;
+const EDU_LINE = /\b(b\.?\s?tech|m\.?\s?tech|b\.?e\b|b\.?sc|m\.?sc|bachelor|master|mba|ph\.?d|diploma|degree|university|college|school|institute of|cgpa|gpa|ssc|hsc|intermediate|class (x|xii|10|12))\b/i;
+const INTERN_LINE = /\b(intern|internship|trainee|apprentice)\b/i;
+
+/**
+ * Years of work experience, from the date ranges of roles. Education and
+ * certification dates do not count (a 2021-2025 degree is not four years of
+ * work), and internships count at half. Overlapping roles are merged. Returns
+ * 0 for a resume with no work ranges, so a fresher reads as a fresher, and
+ * null only when the resume has no dates at all.
+ */
+export function estimateYears(resumeText: string, now = new Date()): number | null {
+  if (!/(19|20)\d{2}/.test(resumeText)) return null;
+  const nowMonth = now.getFullYear() * 12 + now.getMonth();
+  const spans: Array<{ from: number; to: number; weight: number }> = [];
+  let inEducation = false;
+  const lines = resumeText.split('\n');
+  lines.forEach((line, idx) => {
+    if (EDU_HEADING.test(line) && line.trim().length < 40) { inEducation = true; return; }
+    if (OTHER_HEADING.test(line) && line.trim().length < 40) { inEducation = false; return; }
+    if (inEducation || EDU_LINE.test(line)) return;
+    const context = `${lines[idx - 1] ?? ''} ${line}`;
+    const weight = INTERN_LINE.test(context) ? 0.5 : 1;
+    for (const m of line.matchAll(RANGE_RE)) {
+      const fromMonth = Number(m[2]) * 12 + (m[1] ? MONTHS[m[1].slice(0, 3).toLowerCase()]! : 0);
+      const toMonth = m[5]
+        ? nowMonth
+        : Number(m[4]) * 12 + (m[3] ? MONTHS[m[3].slice(0, 3).toLowerCase()]! : 11);
+      if (toMonth >= fromMonth && toMonth <= nowMonth + 1 && toMonth - fromMonth < 600) {
+        spans.push({ from: fromMonth, to: toMonth + 1, weight });
+      }
+    }
+  });
+  if (!spans.length) return 0;
+  // Merge overlaps per weight class so two concurrent jobs are not counted twice.
+  let months = 0;
+  for (const w of [1, 0.5]) {
+    const list = spans.filter((s) => s.weight === w).sort((a, b) => a.from - b.from);
+    let cur: { from: number; to: number } | null = null;
+    for (const s of list) {
+      if (cur && s.from <= cur.to) cur.to = Math.max(cur.to, s.to);
+      else { if (cur) months += (cur.to - cur.from) * w; cur = { from: s.from, to: s.to }; }
+    }
+    if (cur) months += (cur.to - cur.from) * w;
+  }
+  return Math.round((months / 12) * 10) / 10;
+}
+
+const SENIOR_TITLE = /\b(senior|sr\.?|lead|staff|principal|head|director|manager|architect|vp|chief|founding)\b/i;
+const JUNIOR_TITLE = /\b(junior|jr\.?|entry|graduate|grad|associate|trainee|fresher|new grad|early career)\b/i;
+const INTERN_TITLE = /\b(intern|internship|co-?op|apprentice)\b/i;
+
+/** The level a job title asks for, as far as the title says. */
+export function titleLevel(title: string): 'internship' | 'junior' | 'senior' | 'unknown' {
+  if (INTERN_TITLE.test(title)) return 'internship';
+  if (SENIOR_TITLE.test(title)) return 'senior';
+  if (JUNIOR_TITLE.test(title)) return 'junior';
+  return 'unknown';
 }
 
 // --------------------------------------------------------------------------
@@ -377,7 +438,7 @@ export function estimateYears(resumeText: string): number | null {
 export function computeCoverage(
   jd: JdAnalysis,
   inventory: Map<string, ResumeSkill>,
-  opts: { resumeTitleText?: string; candidateYears?: number | null } = {}
+  opts: { resumeTitleText?: string; candidateYears?: number | null; jobTitle?: string } = {}
 ): Coverage {
   const covered: Keyword[] = [];
   const missingMust: Keyword[] = [];
@@ -414,8 +475,11 @@ export function computeCoverage(
     }
   }
 
-  const mustHaveCoverage = mustWeight ? mustHit / mustWeight : 1;
-  const niceToHaveCoverage = niceWeight ? niceHit / niceWeight : 1;
+  // Few recognised requirements say little: two matched keywords out of two
+  // is not a 100% fit. Blend toward an even prior worth three keywords.
+  const PRIOR = 3;
+  const mustHaveCoverage = (mustHit + PRIOR * 0.5) / (mustWeight + PRIOR);
+  const niceToHaveCoverage = niceWeight ? (niceHit + 1) / (niceWeight + 2) : 0.5;
 
   // Title alignment: how many words of the job title appear in the resume's own
   // headline/title area. Catches "QA Engineer" applying to "Data Engineer".
@@ -424,22 +488,36 @@ export function computeCoverage(
     ? jd.titleTokens.filter((t) => titleHaystack.includes(t)).length / jd.titleTokens.length
     : 0.5;
 
-  // Seniority: full credit at or above the bar, partial below, never negative.
+  // Seniority: the posting's stated years, or what its title implies.
+  const level = titleLevel(opts.jobTitle ?? '');
+  const required = jd.yearsRequired ?? (level === 'senior' ? 4 : null);
+  const years = opts.candidateYears;
   let seniorityFit = 1;
-  if (jd.yearsRequired != null && opts.candidateYears != null) {
-    seniorityFit = Math.max(0, Math.min(1, opts.candidateYears / jd.yearsRequired));
-  }
+  if (required != null && years != null) seniorityFit = Math.max(0, Math.min(1, years / required));
 
-  const score = Math.round(
-    100 * (0.55 * mustHaveCoverage + 0.15 * niceToHaveCoverage + 0.2 * titleAlignment + 0.1 * seniorityFit)
+  let score = Math.round(
+    100 * (0.5 * mustHaveCoverage + 0.1 * niceToHaveCoverage + 0.15 * titleAlignment + 0.25 * seniorityFit)
   );
+
+  // Hard ceilings: no keyword overlap makes up for missing years. A role asking
+  // for 3+ years, or a Lead/Senior title, is not a strong match for a fresher.
+  const caps: string[] = [];
+  if (required != null && years != null && years + 0.5 < required) {
+    const gap = required - years;
+    const cap = gap >= 3 ? 45 : gap >= 2 ? 55 : 65;
+    if (score > cap) { score = cap; caps.push(`asks for ${required}+ years; resume shows about ${years}`); }
+  }
+  if (level === 'senior' && years != null && years < 3 && score > 50) {
+    score = 50;
+    caps.push('senior or lead role');
+  }
 
   return {
     score: Math.max(0, Math.min(100, score)),
     covered,
     missingMust,
     missingNice,
-    breakdown: { mustHaveCoverage, niceToHaveCoverage, titleAlignment, seniorityFit },
+    breakdown: { mustHaveCoverage, niceToHaveCoverage, titleAlignment, seniorityFit, yearsRequired: required, candidateYears: years ?? null, caps },
   };
 }
 

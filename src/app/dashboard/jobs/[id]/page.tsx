@@ -81,7 +81,11 @@ export default async function JobDetails({ params }: { params: Promise<{ id: str
 
   const company = job.companies?.name ?? 'Company';
   const pay = money(job.salary_min, job.salary_max, job.salary_currency);
-  const breakdown = (match?.breakdown ?? {}) as { covered?: unknown; missing?: unknown };
+  const breakdown = (match?.breakdown ?? {}) as {
+    covered?: unknown; missing?: unknown;
+    yearsRequired?: number | null; candidateYears?: number | null; caps?: unknown;
+  };
+  const caps = Array.isArray(breakdown.caps) ? (breakdown.caps as string[]) : [];
   const covered = Array.isArray(breakdown.covered) ? (breakdown.covered as string[]) : [];
   const missing = Array.isArray(breakdown.missing) ? (breakdown.missing as string[]) : [];
   const text = job.description_text?.trim() ?? '';
@@ -105,6 +109,13 @@ export default async function JobDetails({ params }: { params: Promise<{ id: str
           {match && (
             <div className="job-match">
               <b>{match.score}% match</b>
+              {breakdown.yearsRequired != null && (
+                <span className="dim">
+                  Experience: asks for {breakdown.yearsRequired}+ years
+                  {breakdown.candidateYears != null && `, your resume shows about ${breakdown.candidateYears}`}
+                </span>
+              )}
+              {caps.length > 0 && <span className="job-cap">Score held down: {caps.join('; ')}</span>}
               {covered.length > 0 && (
                 <div className="chips">{covered.slice(0, 10).map((k) => <span className="kw kw-y" key={`y${k}`}>{k}</span>)}</div>
               )}

@@ -9,7 +9,8 @@ import { safeNext } from '../src/lib/safe-next';
 import { unsupportedLetters, winAnsi } from '../src/lib/resume/pdf';
 import { countryFilter, jobFitsCountries } from '../src/lib/geo';
 import { SEED_BOARDS } from '../src/lib/boards';
-import { toPlainText } from '../src/lib/match/keywords';
+import { estimateYears, toPlainText } from '../src/lib/match/keywords';
+import { passesFilters, scoreJob } from '../src/lib/match/pipeline';
 
 let failed = 0;
 const check = (name: string, ok: boolean) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) failed++; };
@@ -104,5 +105,16 @@ check('standard section headings are allowed', validateNoNewTerms(mlCv, 'PROFESS
 check('aggregators are not seeded', !SEED_BOARDS.some((b) => ['jobgether', 'remotewoman', 'tsmg'].includes(b.slug)));
 check('real employers are still seeded', SEED_BOARDS.some((b) => b.slug === 'andurilindustries'));
 check('description keeps list bullets and entities', toPlainText('<p>We&rsquo;re hiring</p><ul><li>Python</li><li>SQL</li></ul>') === 'We’re hiring\n• Python\n• SQL');
+
+// Experience-aware scoring
+const fresher = 'Ravi Kumar\nAI/ML Engineer\nExperience\nAI Intern | Viswam AI | May 2025 - Jul 2025\n- Built LLM pipelines in Python\nSkills\nPython, TypeScript, LLM, CI/CD\nEducation\nB.Tech CSE, 2021 - 2025';
+check('degree years are not work experience', (estimateYears(fresher, new Date('2026-12-20')) ?? 9) < 0.5);
+check('a full-time role counts in full', estimateYears('Experience\nEngineer | Acme | Jun 2019 - Jun 2023', new Date('2026-12-20')) === 4.1);
+const leadJd = 'Requirements\n- At least 3 years shipping production software\n- Strong TypeScript, CI/CD, LLM experience';
+const crit = { titles: [], regions: [], remoteOnly: false, minMatchScore: 80, maxJobAgeDays: 0, excludedCompanies: [] };
+const lead = scoreJob({ id: 'x', title: 'Lead AI Engineer', descriptionText: leadJd, location: 'Remote', isRemote: true, companyName: 'X', postedAt: null }, fresher, 'AI/ML Engineer', crit);
+check('fresher is not a strong match for a 3+ year Lead role', !!lead && lead.score < 60);
+const seniorJob = { id: 'y', title: 'Senior Engineer', descriptionText: leadJd, location: 'Remote', isRemote: true, companyName: 'X', postedAt: null };
+check('senior titles are hidden when the user wants entry level', !passesFilters(seniorJob, { ...crit, levels: ['entry'] }));
 
 if (failed) { console.error(`${failed} audit check(s) failed`); process.exit(1); }

@@ -824,3 +824,4 @@ textarea.input { height: auto; padding: 12px 14px; line-height: 1.55; resize: ve
 .cursor-dot { width: 6px; height: 6px; background: var(--accent); box-shadow: 0 0 10px rgba(110, 61, 235, .45); }
 @media (pointer: coarse), (prefers-reduced-motion: reduce) { .cursor-layer { display: none; } }
 @media print { .cursor-layer { display: none; } }
+.job-cap { font-size: 13px; color: var(--warn); font-weight: 560; }

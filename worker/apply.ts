@@ -103,7 +103,7 @@ async function tailored(original: string, jobTitle: string, company: string, des
   if (mode !== 'reword' || !description) return { text: original, note: 'sent as written' };
   const jd = analyzeJd(description, jobTitle);
   const inventory = inventoryResume(original);
-  const coverage = computeCoverage(jd, inventory, { resumeTitleText: '', candidateYears: estimateYears(original) });
+  const coverage = computeCoverage(jd, inventory, { resumeTitleText: '', candidateYears: estimateYears(original), jobTitle });
   const res = await completeOrNull(buildTailorPrompt({ resumeText: original, inventory, jd, coverage, jobTitle, companyName: company, mode: 'reword' }), { maxTokens: 3000 });
   if (!res?.text || res.text.length < 200) return { text: original, note: 'sent as written (no model available)' };
   const fab = validateNoFabrication(inventory, res.text);

@@ -22,6 +22,7 @@ export interface SkillEntry {
     | 'testing'
     | 'cloud'
     | 'data'
+    | 'ai'
     | 'devops'
     | 'database'
     | 'practice'
@@ -74,6 +75,12 @@ export const SKILLS: SkillEntry[] = [
   { canonical: 'django', variants: ['django'], family: 'framework' },
   { canonical: 'fastapi', variants: ['fastapi'], family: 'framework' },
   { canonical: 'flask', variants: ['flask'], family: 'framework' },
+  { canonical: 'vue', variants: ['vue', 'vue.js', 'vuejs'], family: 'framework' },
+  { canonical: 'angular', variants: ['angular', 'angularjs'], family: 'framework' },
+  { canonical: 'express', variants: ['express.js', 'expressjs'], family: 'framework' },
+  { canonical: 'tailwind css', variants: ['tailwind css', 'tailwindcss', 'tailwind'], family: 'framework' },
+  { canonical: 'react native', variants: ['react native'], family: 'framework' },
+  { canonical: 'flutter', variants: ['flutter'], family: 'framework' },
 
   // cloud / devops
   { canonical: 'aws', variants: ['aws', 'amazon web services'], family: 'cloud' },
@@ -98,12 +105,35 @@ export const SKILLS: SkillEntry[] = [
   { canonical: 'etl', variants: ['etl', 'elt', 'data pipeline', 'data pipelines'], family: 'data' },
   { canonical: 'machine learning', variants: ['machine learning', 'ml'], family: 'data' },
 
+  // AI / ML
+  { canonical: 'deep learning', variants: ['deep learning', 'neural networks', 'neural network'], family: 'ai' },
+  { canonical: 'pytorch', variants: ['pytorch', 'torch'], family: 'ai' },
+  { canonical: 'tensorflow', variants: ['tensorflow', 'keras'], family: 'ai' },
+  { canonical: 'scikit-learn', variants: ['scikit-learn', 'sklearn', 'scikit learn'], family: 'ai' },
+  { canonical: 'nlp', variants: ['nlp', 'natural language processing'], family: 'ai' },
+  { canonical: 'computer vision', variants: ['computer vision', 'opencv', 'image recognition', 'object detection', 'yolo'], family: 'ai' },
+  { canonical: 'llm', variants: ['llm', 'llms', 'large language model', 'large language models'], family: 'ai' },
+  { canonical: 'generative ai', variants: ['generative ai', 'genai', 'gen ai'], family: 'ai' },
+  { canonical: 'rag', variants: ['rag', 'retrieval augmented generation', 'retrieval-augmented generation'], family: 'ai' },
+  { canonical: 'ai agents', variants: ['ai agents', 'llm agents', 'agentic', 'autonomous agents', 'multi-agent'], family: 'ai' },
+  { canonical: 'prompt engineering', variants: ['prompt engineering', 'prompt design'], family: 'ai' },
+  { canonical: 'langchain', variants: ['langchain', 'langgraph'], family: 'ai' },
+  { canonical: 'llamaindex', variants: ['llamaindex', 'llama index'], family: 'ai' },
+  { canonical: 'vector database', variants: ['vector database', 'vector databases', 'vector db', 'pinecone', 'weaviate', 'pgvector', 'faiss', 'chromadb', 'qdrant', 'milvus'], family: 'ai' },
+  { canonical: 'fine-tuning', variants: ['fine-tuning', 'fine tuning', 'finetuning', 'lora'], family: 'ai' },
+  { canonical: 'hugging face', variants: ['hugging face', 'huggingface'], family: 'ai' },
+  { canonical: 'mlops', variants: ['mlops', 'mlflow', 'model deployment'], family: 'ai' },
+  { canonical: 'llm evaluation', variants: ['llm evaluation', 'llm evals', 'evals', 'model evaluation'], family: 'ai' },
+
   // databases
   { canonical: 'postgresql', variants: ['postgresql', 'postgres'], family: 'database' },
   { canonical: 'mysql', variants: ['mysql'], family: 'database' },
   { canonical: 'mongodb', variants: ['mongodb', 'mongo'], family: 'database' },
   { canonical: 'sql server', variants: ['sql server', 'mssql', 't-sql', 'tsql'], family: 'database' },
   { canonical: 'redis', variants: ['redis'], family: 'database' },
+  { canonical: 'supabase', variants: ['supabase'], family: 'database' },
+  { canonical: 'firebase', variants: ['firebase', 'firestore'], family: 'database' },
+  { canonical: 'elasticsearch', variants: ['elasticsearch', 'opensearch'], family: 'database' },
 
   // practices / tools
   { canonical: 'agile', variants: ['agile', 'scrum', 'kanban', 'sprint'], family: 'practice' },
@@ -114,6 +144,11 @@ export const SKILLS: SkillEntry[] = [
   { canonical: 'microservices', variants: ['microservices', 'microservice architecture'], family: 'practice' },
   { canonical: 'tdd', variants: ['tdd', 'test driven development', 'test-driven development'], family: 'practice' },
   { canonical: 'code review', variants: ['code review', 'peer review'], family: 'practice' },
+  { canonical: 'gdpr', variants: ['gdpr', 'data protection regulation'], family: 'practice' },
+  { canonical: 'feature flags', variants: ['feature flags', 'feature flag', 'feature toggles'], family: 'practice' },
+  { canonical: 'multi-tenant', variants: ['multi-tenant', 'multitenant', 'multi-tenancy'], family: 'practice' },
+  { canonical: 'system design', variants: ['system design', 'distributed systems', 'scalable systems'], family: 'practice' },
+  { canonical: 'linux', variants: ['linux', 'unix'], family: 'devops' },
 ];
 
 /**

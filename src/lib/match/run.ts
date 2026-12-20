@@ -18,10 +18,11 @@ export interface PrefRow {
   auto_apply: boolean | null;
   max_job_age_days: number | null;
   excluded_companies: string[] | null;
+  levels: string[] | null;
 }
 
 export const PREF_COLUMNS =
-  'user_id, titles, regions, remote_only, min_match_score, daily_cap, auto_apply, max_job_age_days, excluded_companies';
+  'user_id, titles, regions, remote_only, min_match_score, daily_cap, auto_apply, max_job_age_days, excluded_companies, levels';
 
 const JOB_COLUMNS = 'id, title, description_text, location, is_remote, posted_at, companies(name)';
 
@@ -45,6 +46,7 @@ export function criteriaOf(u: PrefRow): UserCriteria {
     minMatchScore: u.min_match_score ?? 80,
     maxJobAgeDays: u.max_job_age_days ?? 7,
     excludedCompanies: u.excluded_companies ?? [],
+    levels: u.levels ?? [],
   };
 }
 
