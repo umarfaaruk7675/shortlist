@@ -66,7 +66,7 @@ export default async function Jobs({
   const levels: string[] = (prefs?.levels as string[] | null) ?? [];
   const entryOnly = levels.length > 0 && entryMode(levels, null);
 
-  const build = (withGeo: boolean) => {
+  const build = (withGeo: boolean, withYears = true) => {
     let query = supabase
       .from('jobs')
       .select('id, title, location, is_remote, apply_url, posted_at, department, salary_min, salary_max, salary_currency, companies(name)', { count: 'estimated' })
@@ -75,6 +75,8 @@ export default async function Jobs({
     if (remoteOnly) query = query.eq('is_remote', true);
     // Users who asked for internship / entry roles do not see senior titles.
     if (entryOnly) query = query.not('title', 'imatch', SENIOR_TITLE_PATTERN);
+    // ...nor postings that ask for more than a year of experience.
+    if (entryOnly && withYears) query = query.or('years_required.is.null,years_required.lte.1');
     // Server component, rendered per request: reading the clock here is intended.
     // eslint-disable-next-line react-hooks/purity
     if (days > 0) query = query.gte('posted_at', new Date(Date.now() - days * 86_400_000).toISOString());
@@ -86,12 +88,18 @@ export default async function Jobs({
   };
 
   let { data, count, error } = await build(true);
+  // Before migration 0014 there is no years_required column.
+  let yearsApplied = entryOnly;
+  if (error && /years_required/.test(error.message)) {
+    ({ data, count, error } = await build(true, false));
+    yearsApplied = false;
+  }
   let geoApplied = Boolean(geo);
   if (error && geo) {
     // Never leave the page empty because the location filter misbehaved:
     // log it and show every location instead.
     console.error('jobs country filter failed', error.message);
-    ({ data, count, error } = await build(false));
+    ({ data, count, error } = await build(false, yearsApplied));
     geoApplied = false;
   }
 

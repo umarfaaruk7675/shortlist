@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Building2, Clock, MapPin, Wallet } from 'lucide-react';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getUser } from '@/lib/supabase/server';
 import { AddMissing, ApplyCheck } from '@/components/ApplyCheck';
 
 export const dynamic = 'force-dynamic';
@@ -66,7 +66,7 @@ export default async function JobDetails({ params }: { params: Promise<{ id: str
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getUser();
 
   const [{ data: job }, { data: match }] = await Promise.all([
     supabase

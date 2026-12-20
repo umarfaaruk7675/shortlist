@@ -15,22 +15,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // never depend on that alone.
   if (!user) redirect('/login');
 
-  const { data: prefs } = await supabase
-    .from('user_preferences')
-    .select('onboarded_at, daily_cap')
-    .eq('user_id', user.id)
-    .maybeSingle();
+  // Both reads at once: each is a round trip to the database.
+  const since = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+  const [{ data: prefs }, { count: todayCount }] = await Promise.all([
+    supabase.from('user_preferences').select('onboarded_at, daily_cap').eq('user_id', user.id).maybeSingle(),
+    supabase.from('applications').select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id).eq('status', 'submitted').gte('submitted_at', since),
+  ]);
 
   // A half-set-up account has nothing to show, so send it to setup first.
   if (!prefs?.onboarded_at) redirect('/onboarding');
-
-  const since = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
-  const { count: todayCount } = await supabase
-    .from('applications')
-    .select('*', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-    .eq('status', 'submitted')
-    .gte('submitted_at', since);
 
   const cap = prefs.daily_cap ?? 20;
   const left = Math.max(0, cap - (todayCount ?? 0));

@@ -28,8 +28,18 @@ export async function createClient() {
  * the page and any helper that asks for the user share one auth round trip
  * instead of each making its own call to the auth server.
  */
-export const getUser = cache(async () => {
+export interface SessionUser { id: string; email?: string }
+
+/**
+ * getClaims() verifies the signed session token. With Supabase's asymmetric
+ * signing keys that happens locally, with no trip to the auth server; with
+ * the older shared secret it asks the auth server, exactly like getUser().
+ * Either way the identity is verified, never just read from the cookie.
+ */
+export const getUser = cache(async (): Promise<SessionUser | null> => {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  return user;
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub) return null;
+  return { id: claims.sub, email: typeof claims.email === 'string' ? claims.email : undefined };
 });

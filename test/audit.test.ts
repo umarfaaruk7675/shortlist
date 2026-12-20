@@ -9,7 +9,7 @@ import { safeNext } from '../src/lib/safe-next';
 import { unsupportedLetters, winAnsi } from '../src/lib/resume/pdf';
 import { countryFilter, jobFitsCountries } from '../src/lib/geo';
 import { SEED_BOARDS } from '../src/lib/boards';
-import { analyzeJd, computeCoverage, estimateYears, inventoryResume, toPlainText } from '../src/lib/match/keywords';
+import { analyzeJd, computeCoverage, estimateYears, extractYearsRequired, inventoryResume, toPlainText } from '../src/lib/match/keywords';
 import { passesFilters, scoreJob } from '../src/lib/match/pipeline';
 
 let failed = 0;
@@ -129,5 +129,8 @@ check('OpenCV and YOLO are listed as themselves, not as computer vision', names.
 const cvJd = analyzeJd('Requirements:\n- Strong experience in computer vision and deep learning\n- Python', 'Computer Vision Engineer');
 const cvCov = computeCoverage(cvJd, inventoryResume('Python developer. Built detection with OpenCV, YOLOv11 and PyTorch.'), { candidateYears: 2 });
 check('OpenCV, YOLO and PyTorch meet a computer vision and deep learning requirement', !cvCov.missingMust.some((k) => k.canonical === 'computer vision' || k.canonical === 'deep learning'));
+
+check('years asked for are read from "3 - 5 years of full-cycle recruiting"', extractYearsRequired('3 - 5 years of full-cycle recruiting experience, with at least 3+ years focused') === 3);
+check('"founded 12 years ago" is not an experience bar', extractYearsRequired('We were founded 12 years ago. 0-1 years of experience welcome.') === null);
 
 if (failed) { console.error(`${failed} audit check(s) failed`); process.exit(1); }

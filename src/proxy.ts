@@ -23,9 +23,11 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  // getUser() revalidates against the auth server. getSession() only reads the
-  // cookie, which a client could have tampered with, so it must not gate access.
-  const { data: { user } } = await supabase.auth.getUser();
+  // getClaims() verifies the token's signature (locally with asymmetric keys,
+  // else against the auth server) and refreshes a session about to expire.
+  // getSession() only reads the cookie, so it must never gate access.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ?? null;
 
   const path = request.nextUrl.pathname;
   if (!user && PROTECTED.some((p) => path.startsWith(p))) {
@@ -38,6 +40,8 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+// Only pages that need a session. API routes check the user themselves, and
+// the public pages need no auth round trip on every click.
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  matcher: ['/dashboard/:path*', '/onboarding/:path*', '/login', '/auth/:path*'],
 };

@@ -252,6 +252,8 @@ export function extractYearsRequired(jdText: string): number | null {
   const found: number[] = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(jdText)) !== null) {
+    // "founded 12 years ago", "a 5 year warranty": not an experience bar.
+    if (/^\W{0,3}(ago|old|warranty|anniversary|in business|of history)\b/i.test(jdText.slice(re.lastIndex, re.lastIndex + 20))) continue;
     const n = Number(m[1]);
     // Ignore absurd values and "within 2 years" style noise above 20.
     if (n >= 1 && n <= 20) found.push(n);

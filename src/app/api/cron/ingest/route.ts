@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { authorizeCron } from '@/lib/cron';
 import { listJobsSafe } from '@/lib/ats/connectors';
 import { EXCLUDED_BOARDS, SEED_BOARDS } from '@/lib/boards';
+import { extractYearsRequired } from '@/lib/match/keywords';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -169,6 +170,9 @@ export async function GET(request: NextRequest) {
         apply_url: j.applyUrl,
         posted_at: j.postedAt,
         content_hash: j.contentHash,
+        // Years of experience asked for, so Browse can hide roles out of reach
+        // for freshers without reading every description on each page view.
+        years_required: j.descriptionText ? extractYearsRequired(j.descriptionText) : null,
         last_seen_at: new Date().toISOString(),
         closed_at: null,
       }));
@@ -182,7 +186,11 @@ export async function GET(request: NextRequest) {
       // few more round trips and finish.
       for (let k = 0; k < rows.length; k += 200) {
         const chunk = rows.slice(k, k + 200);
-        const { error } = await supabase.from('jobs').upsert(chunk, { onConflict: 'provider,ats_job_id' });
+        let { error } = await supabase.from('jobs').upsert(chunk, { onConflict: 'provider,ats_job_id' });
+        // Before migration 0014 there is no years_required column: keep ingesting.
+        if (error && /years_required/.test(error.message)) {
+          ({ error } = await supabase.from('jobs').upsert(chunk.map((r) => { const c: Record<string, unknown> = { ...r }; delete c.years_required; return c; }), { onConflict: 'provider,ats_job_id' }));
+        }
         if (error) {
           failures.push({ board: `${board.provider}/${board.slug}`, error: error.message, retryable: true });
         } else {

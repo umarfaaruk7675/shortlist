@@ -997,3 +997,16 @@ html { transition: background-color .25s ease; }
 @media (max-width: 720px) { .pdfp-pages { padding: 8px; gap: 8px; } }
 .profile-auto { margin-top: 28px; }
 .profile-auto .sec-head p { color: var(--mute); font-size: 14px; margin-top: 4px; }
+
+/* ---------- Loading skeleton ---------- */
+.skel-page { padding-top: 6px; }
+.skel { background: linear-gradient(90deg, var(--line) 0%, var(--line-2) 50%, var(--line) 100%); background-size: 200% 100%; animation: skel 1.2s ease-in-out infinite; border-radius: 8px; }
+.skel-title { width: 220px; height: 30px; margin-bottom: 10px; }
+.skel-sub { width: 320px; max-width: 70%; height: 14px; margin-bottom: 26px; }
+.skel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.skel-card { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); padding: 18px; display: grid; gap: 12px; }
+.skel-row { display: flex; align-items: center; gap: 10px; }
+.skel-dot { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; }
+.skel-line { height: 11px; }
+@keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
