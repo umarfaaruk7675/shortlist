@@ -26,7 +26,9 @@ export const PROVIDERS: Record<Exclude<ProviderName, 'none'>, ProviderConfig> = 
   groq: {
     baseUrl: 'https://api.groq.com/openai/v1',
     envKey: 'GROQ_API_KEY',
-    defaultModel: 'llama-3.1-8b-instant',
+    // llama-3.1-8b-instant was shut down on 16 Aug 2026; Groq's recommended
+    // replacement for quality work is gpt-oss-120b.
+    defaultModel: 'openai/gpt-oss-120b',
     dialect: 'openai',
     note: 'Free tier, no card. Generous daily token budget and very fast.',
   },
@@ -115,9 +117,14 @@ async function callOpenAiCompatible(
     },
     body: JSON.stringify({
       model,
-      max_tokens: maxTokens,
       temperature: 0.3,
       messages: [{ role: 'user', content: prompt }],
+      // gpt-oss models reason before answering and those tokens count against
+      // the limit: keep reasoning short, leave it out of the reply, and give
+      // the answer room so a resume is not cut off.
+      ...(/gpt-oss/.test(model)
+        ? { max_tokens: maxTokens + 1500, reasoning_effort: 'low', include_reasoning: false }
+        : { max_tokens: maxTokens }),
     }),
     signal,
   });
