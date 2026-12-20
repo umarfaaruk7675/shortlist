@@ -76,7 +76,7 @@ export function digestHtml(d: Digest, appUrl: string): string {
   <tr><td style="padding-top:22px;border-top:1px solid #f2f2f4">
     ${tracker ? `<a href="${esc(tracker)}" style="display:inline-block;background:#0b0b10;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:999px">Open your tracker</a>` : ''}
     <p style="font-size:12px;color:#a1a1aa;line-height:1.6;margin:18px 0 0">Only experience from your own resume was used. Demographic questions were left for you.
-    You get this because Auto apply is on; switch it off in Filters to stop.</p>
+    You get this because Auto apply is on; switch it off in Profile to stop.</p>
   </td></tr>
 </table></td></tr></table></body></html>`;
 }
@@ -91,7 +91,7 @@ export function digestText(d: Digest, appUrl: string): string {
     sent.length ? `Applied for you:\n${sent.map(line).join('\n')}` : '',
     held.length ? `\nNeeds you:\n${held.map(line).join('\n')}` : '',
     appUrl ? `\nTracker: ${appUrl.replace(/\/$/, '')}/dashboard/applications` : '',
-    '\nSwitch off Auto apply in Filters to stop these emails.',
+    '\nSwitch off Auto apply in Profile to stop these emails.',
   ].filter(Boolean).join('\n');
 }
 
@@ -131,6 +131,10 @@ export function mailer(): Transporter | null {
     });
   }
   return null;
+}
+
+export function senderAddress(): string {
+  return sender();
 }
 
 function sender(): string {

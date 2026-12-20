@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { storeOriginal } from '@/lib/resume/store-original';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
@@ -77,6 +78,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
   // resume
   const [resumeText, setResumeText] = useState('');
   const [fileName, setFileName] = useState('');
+  const [origFile, setOrigFile] = useState<File | null>(null);
   const [skills, setSkills] = useState<string[]>([]);
   const [parsing, setParsing] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -138,6 +140,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
       } else {
         setResumeText(json.text);
         setSkills(json.skillsDetected ?? []);
+        setOrigFile(file);
       }
     } catch {
       setErr('Upload failed. Check your connection and try again.');
@@ -182,6 +185,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
         setBusy(false);
         return;
       }
+      if (origFile && resumeText) await storeOriginal(origFile);
       try { sessionStorage.removeItem(STASH_KEY); } catch { /* ignore */ }
       router.push('/dashboard');
       router.refresh();
@@ -293,7 +297,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                         <b>{fileName || 'Your resume'}</b>
                         <span>{resumeText.length.toLocaleString()} characters{skills.length ? ` · ${skills.length} skills recognised` : ''}</span>
                       </div>
-                      <button type="button" onClick={() => { setResumeText(''); setSkills([]); setFileName(''); }} aria-label="Remove resume"><X /></button>
+                      <button type="button" onClick={() => { setResumeText(''); setSkills([]); setFileName(''); setOrigFile(null); }} aria-label="Remove resume"><X /></button>
                     </motion.div>
                   )}
 

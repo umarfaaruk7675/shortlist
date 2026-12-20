@@ -21,7 +21,9 @@ export const projectSchema = z.object({
   name: line(), link: line(200), tech: line(200), bullets: z.array(z.string().trim().max(400)).max(8).default([]),
 });
 
-export const certificationSchema = z.object({ name: line(), issuer: line(120), year: line(20) });
+export const certificationSchema = z.object({ name: line(), issuer: line(120), year: line(20), link: line(300) });
+
+export const publicationSchema = z.object({ title: line(250), venue: line(200), year: line(20), link: line(300) });
 
 export const skillGroupSchema = z.object({ label: line(60), items: line(600) });
 
@@ -34,12 +36,14 @@ export const resumeDataSchema = z.object({
   location: line(120),
   linkedin: line(200),
   website: line(200),
+  github: line(200),
   summary: z.string().trim().max(1200).default(''),
   experience: z.array(experienceSchema).max(10).default([]),
   projects: z.array(projectSchema).max(10).default([]),
   education: z.array(educationSchema).max(6).default([]),
   skills: z.array(skillGroupSchema).max(8).default([]),
-  certifications: z.array(certificationSchema).max(12).default([]),
+  publications: z.array(publicationSchema).max(10).default([]),
+  certifications: z.array(certificationSchema).max(15).default([]),
   achievements: z.array(z.string().trim().max(300)).max(10).default([]),
   languages: line(200),
 });
@@ -48,17 +52,18 @@ export type ResumeData = z.infer<typeof resumeDataSchema>;
 export type Experience = z.infer<typeof experienceSchema>;
 export type Education = z.infer<typeof educationSchema>;
 export type Project = z.infer<typeof projectSchema>;
+export type Publication = z.infer<typeof publicationSchema>;
 
 export const emptyResume = (seed: Partial<ResumeData> = {}): ResumeData => ({
   style: 'classic',
-  fullName: '', headline: '', email: '', phone: '', location: '', linkedin: '', website: '', summary: '',
+  fullName: '', headline: '', email: '', phone: '', location: '', linkedin: '', website: '', github: '', summary: '',
   experience: [], projects: [],
   education: [{ degree: '', school: '', location: '', start: '', end: '', score: '' }],
   skills: [
     { label: 'Languages', items: '' },
     { label: 'Frameworks and tools', items: '' },
   ],
-  certifications: [], achievements: [], languages: '',
+  publications: [], certifications: [], achievements: [], languages: '',
   ...seed,
 });
 
@@ -74,6 +79,7 @@ export function compact(d: ResumeData): ResumeData {
     projects: d.projects.map((p) => ({ ...p, bullets: bullets(p.bullets) })).filter(filled),
     education: d.education.filter(filled),
     skills: d.skills.filter((s) => s.items.trim()),
+    publications: (d.publications ?? []).filter(filled),
     certifications: d.certifications.filter(filled),
     achievements: d.achievements.map((a) => a.trim()).filter(Boolean),
   };
@@ -91,7 +97,7 @@ export function resumeToText(raw: ResumeData): string {
   const out: string[] = [];
   out.push(d.fullName);
   if (d.headline) out.push(d.headline);
-  out.push([d.email, d.phone, d.location, d.linkedin, d.website].filter(Boolean).join(' | '));
+  out.push([d.email, d.phone, d.location, d.linkedin, d.github, d.website].filter(Boolean).join(' | '));
 
   const section = (title: string, body: string[]) => {
     if (!body.length) return;
@@ -107,12 +113,13 @@ export function resumeToText(raw: ResumeData): string {
     p.name + (p.tech ? ` | ${p.tech}` : '') + (p.link ? ` | ${p.link}` : ''),
     ...p.bullets.map((b) => `- ${b}`),
   ]));
+  section('Publications', d.publications.map((x) => [x.title, x.venue, x.year, x.link].filter(Boolean).join(', ')));
   section('Education', d.education.map((e) =>
     [e.degree, e.school, e.location].filter(Boolean).join(', ')
     + (dateRange(e.start, e.end) ? ` (${dateRange(e.start, e.end)})` : '')
     + (e.score ? `, ${e.score}` : '')));
   section('Skills', d.skills.map((s) => (s.label ? `${s.label}: ${s.items}` : s.items)));
-  section('Certifications', d.certifications.map((c) => [c.name, c.issuer, c.year].filter(Boolean).join(', ')));
+  section('Certifications', d.certifications.map((c) => [c.name, c.issuer, c.year, c.link].filter(Boolean).join(', ')));
   section('Achievements', d.achievements.map((a) => `- ${a}`));
   if (d.languages) section('Languages', [d.languages]);
   return out.join('\n').trim();

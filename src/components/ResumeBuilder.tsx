@@ -90,9 +90,9 @@ export function ResumeBuilder({ initial, userKey, next }: { initial: ResumeData;
   }, [storeKey, base]);
 
   const set = <K extends keyof ResumeData>(k: K, v: ResumeData[K]) => setD((s) => ({ ...s, [k]: v }));
-  const patch = <K extends 'experience' | 'education' | 'projects' | 'certifications' | 'skills'>(k: K, i: number, v: Partial<ResumeData[K][number]>) =>
+  const patch = <K extends 'experience' | 'education' | 'projects' | 'certifications' | 'publications' | 'skills'>(k: K, i: number, v: Partial<ResumeData[K][number]>) =>
     setD((s) => ({ ...s, [k]: (s[k] as unknown[]).map((x, j) => (j === i ? { ...(x as object), ...v } : x)) }));
-  const remove = (k: 'experience' | 'education' | 'projects' | 'certifications' | 'skills', i: number) =>
+  const remove = (k: 'experience' | 'education' | 'projects' | 'certifications' | 'publications' | 'skills', i: number) =>
     setD((s) => ({ ...s, [k]: (s[k] as unknown[]).filter((_, j) => j !== i) }));
 
   // Live preview: render the real PDF in the browser, debounced.
@@ -172,7 +172,8 @@ export function ResumeBuilder({ initial, userKey, next }: { initial: ResumeData;
             <Field label="Location" value={d.location} onChange={(v) => set('location', v)} placeholder="Hyderabad, India" />
             <div className="row-2">
               <Field label="LinkedIn" value={d.linkedin} onChange={(v) => set('linkedin', v)} placeholder="linkedin.com/in/your-name" opt />
-              <Field label="GitHub or portfolio" value={d.website} onChange={(v) => set('website', v)} placeholder="github.com/your-name" opt />
+              <Field label="GitHub" value={d.github ?? ''} onChange={(v) => set('github', v)} placeholder="github.com/your-name" opt />
+              <Field label="Portfolio or website" value={d.website} onChange={(v) => set('website', v)} placeholder="your-name.vercel.app" opt />
             </div>
           </Section>
 
@@ -254,6 +255,21 @@ export function ResumeBuilder({ initial, userKey, next }: { initial: ResumeData;
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => set('skills', [...d.skills, { label: '', items: '' }])}><Plus /> Add skill group</button>
           </Section>
 
+          <Section icon={BookOpen} title="Publications">
+            <AnimatePresence initial={false}>
+              {(d.publications ?? []).map((x, i) => (
+                <motion.div key={i} className="rb-cert" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  <input className="input" value={x.title} placeholder="Paper or article title" onChange={(e) => patch('publications', i, { title: e.target.value })} aria-label="Publication title" />
+                  <input className="input" value={x.venue} placeholder="Journal, conference or book" onChange={(e) => patch('publications', i, { venue: e.target.value })} aria-label="Published in" />
+                  <input className="input" value={x.year} placeholder="Year" onChange={(e) => patch('publications', i, { year: e.target.value })} aria-label="Year" />
+                  <button type="button" className="btn btn-quiet btn-sm" onClick={() => remove('publications', i)} aria-label="Remove publication"><Trash2 /></button>
+                  <input className="input rb-link" value={x.link} placeholder="Link, DOI or paper URL (optional)" onChange={(e) => patch('publications', i, { link: e.target.value })} aria-label="Publication link" inputMode="url" />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => set('publications', [...(d.publications ?? []), { title: '', venue: '', year: '', link: '' }])}><Plus /> Add publication</button>
+          </Section>
+
           <Section icon={Award} title="Certifications and achievements">
             <AnimatePresence initial={false}>
               {d.certifications.map((c, i) => (
@@ -262,10 +278,11 @@ export function ResumeBuilder({ initial, userKey, next }: { initial: ResumeData;
                   <input className="input" value={c.issuer} placeholder="Issuer" onChange={(e) => patch('certifications', i, { issuer: e.target.value })} aria-label="Issuer" />
                   <input className="input" value={c.year} placeholder="Year" onChange={(e) => patch('certifications', i, { year: e.target.value })} aria-label="Year" />
                   <button type="button" className="btn btn-quiet btn-sm" onClick={() => remove('certifications', i)} aria-label="Remove certificate"><Trash2 /></button>
+                  <input className="input rb-link" value={c.link ?? ''} placeholder="Credential link (optional)" onChange={(e) => patch('certifications', i, { link: e.target.value })} aria-label="Credential link" inputMode="url" />
                 </motion.div>
               ))}
             </AnimatePresence>
-            <button type="button" className="btn btn-ghost btn-sm" style={{ marginBottom: 18 }} onClick={() => set('certifications', [...d.certifications, { name: '', issuer: '', year: '' }])}><Plus /> Add certification</button>
+            <button type="button" className="btn btn-ghost btn-sm" style={{ marginBottom: 18 }} onClick={() => set('certifications', [...d.certifications, { name: '', issuer: '', year: '', link: '' }])}><Plus /> Add certification</button>
             <Lines label="Achievements, one per line" value={d.achievements.length ? d.achievements : ['']} onChange={(v) => set('achievements', v)} rows={3}
               placeholder="Winner, college hackathon 2024" />
           </Section>

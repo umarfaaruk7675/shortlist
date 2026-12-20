@@ -88,7 +88,7 @@ export function MatchCard({ m, index, threshold }: { m: MatchCardData; index: nu
               <span className="jcard-logo" style={{ background: tone(m.company) }}>{initials(m.company)}</span>
               <div>
                 <b>{m.company}</b>
-                <span>{m.remote ? 'Remote' : m.place || 'Location not listed'}</span>
+                <span title={m.place || undefined}>{m.remote ? 'Remote' : shortPlace(m.place) || 'Location not listed'}</span>
               </div>
             </div>
             {scored ? (
@@ -104,7 +104,7 @@ export function MatchCard({ m, index, threshold }: { m: MatchCardData; index: nu
 
           <div className="jcard-meta">
             <span><Clock />{m.posted}</span>
-            {m.place && !m.remote && <span><MapPin />{m.place}</span>}
+            {m.place && !m.remote && <span title={m.place}><MapPin />{shortPlace(m.place)}</span>}
             {m.extra && <span>{m.extra}</span>}
           </div>
 
@@ -143,4 +143,11 @@ export function MatchCard({ m, index, threshold }: { m: MatchCardData; index: nu
       )}
     </AnimatePresence>
   );
+}
+
+/** "Ann Arbor, MI; Chicago, IL; ..." becomes "Ann Arbor, MI +7 more" on a card. */
+function shortPlace(place: string | null | undefined): string {
+  if (!place) return '';
+  const parts = place.split(/\s*[;|\/]\s*|\s+or\s+/).map((x) => x.trim()).filter(Boolean);
+  return parts.length > 1 ? `${parts[0]} +${parts.length - 1} more` : place;
 }

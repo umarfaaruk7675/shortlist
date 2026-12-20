@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx test/keywords.test.ts && tsx test/tailor.test.ts && tsx test/geo.test.ts && tsx test/resume.test.ts && tsx test/audit.test.ts",
     "worker": "tsx worker/apply.ts",
-    "test:worker": "tsx worker/selftest.ts"
+    "test:worker": "tsx worker/selftest.ts",
+    "postinstall": "node -e \"require('fs').copyFileSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs','public/pdf.worker.min.mjs')\"",
+    "alerts": "tsx worker/alerts.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
@@ -22,6 +24,7 @@
     "next": "^16.5.3",
     "nodemailer": "^10.6.8",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.7.284",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "unpdf": "^3.1.0",

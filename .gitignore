@@ -12,3 +12,4 @@ next-env.d.ts
 coverage/
 worker/node_modules/
 worker-output/
+/public/pdf.worker.min.mjs

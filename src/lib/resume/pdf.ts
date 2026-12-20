@@ -8,7 +8,7 @@
  * browser preview, the download and the copy the apply worker uploads.
  */
 
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { compact, dateRange, type ResumeData } from './schema';
 
 /** The standard fonts cover WinAnsi only; swap out what they cannot draw. */
@@ -57,6 +57,17 @@ export async function renderResumePdf(raw: ResumeData): Promise<Uint8Array> {
   let page: PDFPage = doc.addPage([W, H]);
   let y = H - MT;
 
+  /** A clickable area over text already drawn (links survive in the PDF). */
+  const link = (x: number, w: number, s: number, url: string) => {
+    const href = /^(https?:|mailto:)/i.test(url) ? url : `https://${url}`;
+    const annot = doc.context.obj({
+      Type: 'Annot', Subtype: 'Link', Rect: [x, y - s * 0.25, x + w, y + s * 0.9], Border: [0, 0, 0],
+      A: { Type: 'Action', S: 'URI', URI: PDFString.of(winAnsi(href)) },
+    });
+    page.node.addAnnot(doc.context.register(annot));
+  };
+  const bare = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+
   const ensure = (h: number) => { if (y - h < MB) { page = doc.addPage([W, H]); y = H - MT; } };
   const width = (t: string, f: PDFFont, s: number) => f.widthOfTextAtSize(t, s);
   const text = (t: string, x: number, f: PDFFont, s: number, color = INK) =>
@@ -102,7 +113,17 @@ export async function renderResumePdf(raw: ResumeData): Promise<Uint8Array> {
     }
     text(l, MX, lf, s, color);
     if (right_) text(right_, right - rw, rf, s, color);
+    const placed = { lw: width(l, lf, s), rx: right - rw, rw, base: y };
     y -= lead;
+    return placed;
+  };
+  /** split() with links on the left and/or right text. */
+  const splitLinked = (left: string, right_: string, lf: PDFFont, rf: PDFFont, s: number, color: ReturnType<typeof rgb>, leftUrl?: string, rightUrl?: string) => {
+    const p = split(left, right_, lf, rf, s, color);
+    const now = y; y = p.base;
+    if (leftUrl) link(MX, p.lw, s, leftUrl);
+    if (rightUrl && right_) link(p.rx, p.rw, s, rightUrl);
+    y = now;
   };
 
   const heading = (t: string) => {
@@ -130,7 +151,15 @@ export async function renderResumePdf(raw: ResumeData): Promise<Uint8Array> {
     page.drawText(winAnsi(d.headline), { x: (W - hw) / 2, y, size: body + 0.6, font: italic, color: SOFT });
     y -= lead;
   }
-  const contact = [d.email, d.phone, d.location, d.linkedin.replace(/^https?:\/\/(www\.)?/, ''), d.website.replace(/^https?:\/\/(www\.)?/, '')].filter(Boolean);
+  const items: { t: string; url?: string }[] = [
+    { t: d.email, url: d.email ? `mailto:${d.email}` : undefined },
+    { t: d.phone },
+    { t: d.location },
+    { t: bare(d.linkedin), url: d.linkedin || undefined },
+    { t: bare(d.github ?? ''), url: d.github || undefined },
+    { t: bare(d.website), url: d.website || undefined },
+  ].filter((c) => c.t);
+  const contact = items.map((c) => c.t);
   if (contact.length) {
     const cs = body - 1;
     // Fit as many items as possible on each centred line.
@@ -143,7 +172,14 @@ export async function renderResumePdf(raw: ResumeData): Promise<Uint8Array> {
     rows = rows.filter((r) => r.length);
     for (const r of rows) {
       const t = winAnsi(r.join('  |  '));
-      page.drawText(t, { x: (W - width(t, font, cs)) / 2, y, size: cs, font, color: SOFT });
+      let x = (W - width(t, font, cs)) / 2;
+      page.drawText(t, { x, y, size: cs, font, color: SOFT });
+      for (const c of r) {
+        const w = width(winAnsi(c), font, cs);
+        const url = items.find((i) => i.t === c)?.url;
+        if (url) link(x, w, cs, url);
+        x += w + width('  |  ', font, cs);
+      }
       y -= cs * 1.4;
     }
   }
@@ -165,9 +201,18 @@ export async function renderResumePdf(raw: ResumeData): Promise<Uint8Array> {
     heading('Projects');
     d.projects.forEach((p, i) => {
       if (i) y -= 4;
-      split(p.name, p.link.replace(/^https?:\/\/(www\.)?/, ''), bold, font, body);
+      splitLinked(p.name, bare(p.link), bold, font, body, INK, p.link || undefined, p.link || undefined);
       if (p.tech) para(p.tech, italic, body, MX, SOFT);
       p.bullets.forEach(bullet);
+    });
+  }
+
+  if (d.publications.length) {
+    heading('Publications');
+    d.publications.forEach((x, i) => {
+      if (i) y -= 3;
+      splitLinked(x.title, x.year, bold, font, body, INK, x.link || undefined);
+      if (x.venue || x.link) splitLinked(x.venue, bare(x.link), italic, font, body - 0.6, SOFT, undefined, x.link || undefined);
     });
   }
 
@@ -183,23 +228,30 @@ export async function renderResumePdf(raw: ResumeData): Promise<Uint8Array> {
 
   if (d.skills.length) {
     heading('Skills');
-    for (const s of d.skills) {
-      if (!s.label) { para(s.items); continue; }
-      const label = `${winAnsi(s.label)}: `;
-      const lw = width(label, bold, body);
-      const lines = wrap(s.items, font, body, right - MX - lw);
-      lines.forEach((l, i) => {
+    // One value column for every group, so the skills line up down the page.
+    // Labels wider than the column wrap inside it.
+    const labels = d.skills.map((s) => (s.label ? `${winAnsi(s.label)}:` : ''));
+    const col = Math.min(Math.max(...labels.map((l) => width(l, bold, body)), 0) + 10, (right - MX) * 0.3);
+    d.skills.forEach((s, k) => {
+      if (!s.label) { para(s.items); return; }
+      const ll = wrap(labels[k]!, bold, body, col - 8);
+      const vl = wrap(s.items, font, body, right - MX - col);
+      for (let i = 0; i < Math.max(ll.length, vl.length); i++) {
         ensure(lead);
-        if (i === 0) text(label, MX, bold, body, INK);
-        text(l, MX + lw, font, body, SOFT);
+        if (ll[i]) text(ll[i]!, MX, bold, body, INK);
+        if (vl[i]) text(vl[i]!, MX + col, font, body, SOFT);
         y -= lead;
-      });
-    }
+      }
+      y -= 1.5;
+    });
   }
 
   if (d.certifications.length) {
     heading('Certifications');
-    for (const c of d.certifications) split([c.name, c.issuer].filter(Boolean).join(', '), c.year, font, font, body, SOFT);
+    for (const c of d.certifications) {
+      const label = [c.name, c.issuer].filter(Boolean).join(', ') + (c.link ? '  |  Credential' : '');
+      splitLinked(label, c.year, font, font, body, SOFT, c.link || undefined);
+    }
   }
 
   if (d.achievements.length) { heading('Achievements'); d.achievements.forEach(bullet); }

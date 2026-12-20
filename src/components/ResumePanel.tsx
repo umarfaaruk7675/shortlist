@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { FileUp, PencilLine } from 'lucide-react';
+import { storeOriginal } from '@/lib/resume/store-original';
 
 /**
  * The profile's resume card: the resume laid out neatly (rendered by the
@@ -34,6 +35,7 @@ export function ResumePanel({ skills, hasResume, children }: { skills: string[];
       });
       const sj = await saved.json().catch(() => ({}));
       if (!saved.ok) { setMsg({ ok: false, text: sj.error ?? 'Could not save it.' }); return; }
+      await storeOriginal(file);
       setMsg({ ok: true, text: 'Resume replaced. Your matches are being scored again.' });
       router.refresh();
     } catch {

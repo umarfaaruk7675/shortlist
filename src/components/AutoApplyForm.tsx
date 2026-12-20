@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { Info, X, Zap } from 'lucide-react';
@@ -18,6 +18,7 @@ export interface PrefSeed {
   tailor: 'off' | 'reword';
   maxJobAgeDays: number;
   excludedCompanies: string[];
+  jobAlerts: boolean;
 }
 
 const LEVELS = [
@@ -65,6 +66,7 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
   const [excludeDraft, setExcludeDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   function addTitle() {
     const t = titleDraft.trim();
@@ -93,7 +95,17 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
       setMsg(res.ok
         ? { ok: true, text: typeof json.matches === 'number' && json.matches > 0 ? `Saved. ${json.matches} new matches found.` : 'Saved. New jobs are checked every few hours.' }
         : { ok: false, text: json.error ?? 'Could not save.' });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        router.refresh();
+        // On Browse jobs the form sits in a collapsible panel: close it once
+        // saved so the updated job list is right there.
+        const panel = mode === 'search' ? rootRef.current?.closest('details') : null;
+        if (panel) {
+          panel.open = false;
+          panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          setMsg(null);
+        }
+      }
     } catch {
       setMsg({ ok: false, text: 'Save failed. Check your connection.' });
     } finally {
@@ -102,7 +114,7 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
   }
 
   return (
-    <div className={mode === 'all' ? 'split' : 'stack'}>
+    <div ref={rootRef} className={mode === 'all' ? 'split' : 'stack'}>
       {showSearch && (
       <FadeIn className="card">
         <div className="card-head"><h2>What to look for</h2></div>
@@ -155,6 +167,11 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
           <label className="check">
             <input type="checkbox" checked={p.remoteOnly} onChange={(e) => setP((s) => ({ ...s, remoteOnly: e.target.checked }))} />
             Remote roles only
+          </label>
+
+          <label className="check">
+            <input type="checkbox" checked={p.jobAlerts} onChange={(e) => setP((s) => ({ ...s, jobAlerts: e.target.checked }))} />
+            Email me when new matching jobs arrive
           </label>
 
           <div className="field" style={{ marginBottom: 0 }}>

@@ -8,7 +8,7 @@ import { emptyResume, type ResumeData } from './schema';
  * in the summary or an "Other" list rather than being dropped.
  */
 
-type SectionKey = 'summary' | 'experience' | 'projects' | 'education' | 'skills' | 'certifications' | 'achievements' | 'languages';
+type SectionKey = 'summary' | 'experience' | 'projects' | 'education' | 'skills' | 'certifications' | 'publications' | 'achievements' | 'languages';
 
 const SECTIONS: Array<[SectionKey, RegExp]> = [
   ['summary', /^(summary|professional summary|profile|about me|objective|career objective)$/i],
@@ -17,7 +17,8 @@ const SECTIONS: Array<[SectionKey, RegExp]> = [
   ['education', /^(education|academic background|academics|qualifications?|educational qualifications?)$/i],
   ['skills', /^(skills|technical skills|key skills|core skills|skills and tools|tech stack|technologies)$/i],
   ['certifications', /^(certifications?|certificates|courses|licenses and certifications)$/i],
-  ['achievements', /^(achievements|awards|honou?rs|publications|research|accomplishments|awards and achievements)$/i],
+  ['publications', /^(publications?|research|research papers?|papers|publications and research)$/i],
+  ['achievements', /^(achievements|awards|honou?rs|accomplishments|awards and achievements)$/i],
   ['languages', /^(languages|languages known)$/i],
 ];
 type Section = SectionKey | 'header';
@@ -87,7 +88,7 @@ export function textToResumeData(text: string, fallback: { email?: string; fullN
 
   // Group lines by section.
   const groups: Record<Section, string[]> = {
-    header: [], summary: [], experience: [], projects: [], education: [], skills: [], certifications: [], achievements: [], languages: [],
+    header: [], summary: [], experience: [], projects: [], education: [], skills: [], certifications: [], publications: [], achievements: [], languages: [],
   };
   let cur: Section = 'header';
   for (const line of lines) {
@@ -103,7 +104,8 @@ export function textToResumeData(text: string, fallback: { email?: string; fullN
   d.phone = clip((joined.replace(EMAIL, '').match(PHONE)?.[1] ?? fallback.phone ?? ''), 40);
   const urls = [...joined.replace(EMAIL, '').matchAll(new RegExp(URL, 'gi'))].map((m) => m[1]!);
   d.linkedin = clip(urls.find((u) => /linkedin\.com/i.test(u)) ?? fallback.linkedin ?? '', 200);
-  d.website = clip(urls.find((u) => !/linkedin\.com/i.test(u) && /\//.test(u)) ?? '', 200);
+  d.github = clip(urls.find((u) => /github\.com/i.test(u)) ?? '', 200);
+  d.website = clip(urls.find((u) => !/linkedin\.com|github\.com/i.test(u) && /\//.test(u)) ?? '', 200);
   const nameLine = header.find((l) => !EMAIL.test(l) && !PHONE.test(l) && l.split(/\s+/).length <= 5 && !/\d/.test(l));
   d.fullName = clip(nameLine ?? fallback.fullName ?? '', 120);
   const after = header.slice(nameLine ? header.indexOf(nameLine) + 1 : 0);
@@ -200,7 +202,14 @@ export function textToResumeData(text: string, fallback: { email?: string; fullN
   d.certifications = groups.certifications.map(stripBullet).slice(0, 12).map((c) => {
     const { rest, end } = splitDates(c);
     const p = parts(rest);
-    return { name: clip(p[0] ?? rest, 160), issuer: clip(p[1] ?? '', 120), year: clip(end, 20) };
+    const url = (c.match(/https?:\/\/\S+/) ?? [''])[0]!;
+    return { name: clip(p[0] ?? rest, 160), issuer: clip(p[1] ?? '', 120), year: clip(end, 20), link: clip(url, 300) };
+  });
+  d.publications = groups.publications.map(stripBullet).slice(0, 10).map((x) => {
+    const url = (x.match(/https?:\/\/\S+/) ?? [''])[0]!;
+    const { rest, end } = splitDates(x.replace(url, '').trim());
+    const p = parts(rest);
+    return { title: clip(p[0] ?? rest, 250), venue: clip(p.slice(1).join(', '), 200), year: clip(end, 20), link: clip(url, 300) };
   });
   d.achievements = groups.achievements.map(stripBullet).slice(0, 10).map((a) => clip(a, 300));
   d.languages = clip(groups.languages.map(stripBullet).join(', '), 200);

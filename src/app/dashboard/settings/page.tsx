@@ -3,7 +3,7 @@ import { PencilLine } from 'lucide-react';
 import { FadeIn } from '@/components/motion';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { ResumePanel } from '@/components/ResumePanel';
-import { ResumeView } from '@/components/ResumeView';
+import { PdfPreview } from '@/components/PdfPreview';
 import { AutoApplyForm } from '@/components/AutoApplyForm';
 import { prefSeed } from '@/lib/pref-seed';
 import { resumeDataSchema } from '@/lib/resume/schema';
@@ -27,12 +27,13 @@ export default async function Profile() {
 
   const [{ data: profile }, { data: resume }, { data: prefs }] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user!.id).maybeSingle(),
-    supabase.from('resumes').select('id, label, parsed_text, parsed').eq('user_id', user!.id).eq('is_default', true).maybeSingle(),
+    supabase.from('resumes').select('id, label, parsed_text, parsed, storage_path').eq('user_id', user!.id).eq('is_default', true).maybeSingle(),
     supabase.from('user_preferences').select('*').eq('user_id', user!.id).maybeSingle(),
   ]);
 
-  // Show the builder version when there is one, else the upload read into
-  // the same layout.
+  // Preview order: the builder version when there is one (it is the latest
+  // edit), else the PDF the user uploaded exactly as it is, else a PDF
+  // rendered from the resume text (old accounts, .docx or pasted text).
   const built = resumeDataSchema.safeParse((resume?.parsed as { builder?: unknown } | null)?.builder);
   const hasResume = (resume?.parsed_text?.trim().length ?? 0) > 0;
   const view = built.success
@@ -40,6 +41,9 @@ export default async function Profile() {
     : hasResume
       ? textToResumeData(resume!.parsed_text!, { email: user?.email ?? '', fullName: profile?.full_name ?? '' })
       : null;
+  const filePath = !built.success && resume?.storage_path?.endsWith('.pdf') ? resume.storage_path : null;
+  const signed = filePath ? (await supabase.storage.from('resumes').createSignedUrl(filePath, 3600)).data?.signedUrl : null;
+  const fileName = `${(view?.fullName || profile?.full_name || 'Resume').replace(/[^\p{L}\p{N} ]/gu, '').trim().replace(/\s+/g, '_')}_Resume.pdf`;
 
   const wa: WorkAuth = (profile?.work_auth as WorkAuth) ?? {};
   const skills: string[] = Array.isArray((resume?.parsed as { skills?: string[] })?.skills)
@@ -71,7 +75,7 @@ export default async function Profile() {
       <div className="split">
         <FadeIn className="card">
           <div className="card-head"><h2>Your resume</h2><span>{skills.length} SKILLS</span></div>
-          <ResumePanel skills={skills} hasResume={hasResume}>{view && <ResumeView d={view} />}</ResumePanel>
+          <ResumePanel skills={skills} hasResume={hasResume}>{signed ? <PdfPreview src={signed} fileName={fileName} /> : view && <PdfPreview data={view} fileName={fileName} />}</ResumePanel>
         </FadeIn>
 
         <div className="split-side">

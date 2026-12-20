@@ -53,3 +53,29 @@ jobs:
         run: |
           set -o pipefail
           curl -fsS --max-time 320 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/match" | head -c 300; echo
+
+      # New job alerts: one email per user with the best new matches. Needs
+      # SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY and the worker's email
+      # secrets; without them this step logs a line and does nothing.
+      - uses: actions/checkout@v4
+        if: env.SKIP != '1'
+
+      - uses: actions/setup-node@v4
+        if: env.SKIP != '1'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Send new job alerts
+        if: env.SKIP != '1'
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run alerts

@@ -11,6 +11,7 @@ export const maxDuration = 60;
 
 const bodySchema = preferencesSchema.extend({
   levels: z.array(z.enum(['internship', 'entry', 'mid', 'experienced'])).max(4).default([]),
+  jobAlerts: z.boolean().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
 
   // onboarded_at is deliberately not touched here: finishing setup is the only
   // thing that sets it, and editing filters later must not clear it.
-  const { error } = await supabase.from('user_preferences').upsert({
+  const row: Record<string, unknown> = {
     user_id: user.id,
     titles: p.titles,
     regions: p.regions,
@@ -47,7 +48,14 @@ export async function POST(request: NextRequest) {
     max_job_age_days: p.maxJobAgeDays,
     excluded_companies: p.excludedCompanies,
     updated_at: new Date().toISOString(),
-  });
+  };
+  let { error } = await supabase.from('user_preferences').upsert(
+    p.jobAlerts === undefined ? row : { ...row, job_alerts: p.jobAlerts }
+  );
+  // Before migration 0013 the job_alerts column does not exist: save the rest.
+  if (error && p.jobAlerts !== undefined && /job_alerts/.test(error.message)) {
+    ({ error } = await supabase.from('user_preferences').upsert(row));
+  }
 
   if (error) {
     console.error('preferences save failed', error.message);

@@ -1,6 +1,7 @@
 import { renderResumePdf } from '../src/lib/resume/pdf';
 import { compact, emptyResume, resumeDataSchema, resumeToText } from '../src/lib/resume/schema';
 import { inventoryResume } from '../src/lib/match/keywords';
+import { textToResumeData } from '../src/lib/resume/from-text';
 
 let failed = 0;
 const check = (name: string, ok: boolean) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) failed++; };
@@ -25,5 +26,11 @@ const d = emptyResume({
   const long = await renderResumePdf({ ...d, experience: Array.from({ length: 10 }, () => ({ ...d.experience[0]!, bullets: Array(10).fill('A long bullet point that wraps across more than one line so the page fills up and has to break onto a second page cleanly.') })) });
   check('long resumes break onto more pages', long.length > modern.length);
   check('schema rejects a missing name', !resumeDataSchema.safeParse({ ...d, fullName: '' }).success);
+  const parsed = textToResumeData('Asha Rao\nasha@example.com | github.com/asha\n\nPUBLICATIONS\n- Deep Learning for Fire Detection, AI Healthcare Book, 2025 https://doi.org/10.1/x\n\nCERTIFICATIONS\n- AWS Cloud Practitioner, Amazon, 2024 https://aws.amazon.com/cert/1');
+  check('publications are read from an upload', parsed.publications.length === 1 && parsed.publications[0]!.year === '2025' && parsed.publications[0]!.link.startsWith('https://doi.org'));
+  check('certificate links are read from an upload', parsed.certifications[0]?.link.startsWith('https://aws.amazon.com') === true);
+  check('old saved resumes without publications still parse', resumeDataSchema.safeParse({ fullName: 'A', email: 'a@b.co' }).success);
+  const withPubs = resumeToText({ ...d, publications: [{ title: 'Paper', venue: 'Journal', year: '2025', link: '' }] });
+  check('publications appear in the resume text', withPubs.includes('PUBLICATIONS') && withPubs.includes('Paper, Journal, 2025'));
   if (failed) { console.error(`${failed} resume check(s) failed`); process.exit(1); }
 })();

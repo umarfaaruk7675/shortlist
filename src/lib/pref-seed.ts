@@ -13,5 +13,6 @@ export function prefSeed(p: Record<string, unknown> | null | undefined): PrefSee
     tailor: ((p?.tailor as 'off' | 'reword') ?? 'reword'),
     maxJobAgeDays: (p?.max_job_age_days as number) ?? 7,
     excludedCompanies: (p?.excluded_companies as string[]) ?? [],
+    jobAlerts: (p?.job_alerts as boolean) ?? true,
   };
 }

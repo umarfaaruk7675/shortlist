@@ -130,7 +130,7 @@ export default async function Jobs({
       </div>
 
       <details className="prefs-panel" id="preferences" open={(prefs?.titles ?? []).length === 0 ? true : undefined}>
-        <summary><SlidersHorizontal /> Job preferences <span className="dim">titles, countries, level, companies to skip</span></summary>
+        <summary><SlidersHorizontal /> Job preferences <span className="dim">{prefSummary(prefs) || 'titles, countries, level, companies to skip'}</span></summary>
         <div className="prefs-body"><AutoApplyForm seed={prefSeed(prefs)} mode="search" /></div>
       </details>
 
@@ -223,4 +223,18 @@ export default async function Jobs({
       </p>
     </>
   );
+}
+
+const LEVEL_NAMES: Record<string, string> = { internship: 'Internship', entry: 'Entry level', mid: 'Mid level', experienced: 'Experienced' };
+
+/** One line of what is saved, shown on the closed preferences panel. */
+function prefSummary(p: Record<string, unknown> | null | undefined): string {
+  const seed = prefSeed(p);
+  const parts = [
+    seed.titles.slice(0, 3).join(', ') + (seed.titles.length > 3 ? ` +${seed.titles.length - 3}` : ''),
+    seed.regions.slice(0, 3).join(', ') + (seed.regions.length > 3 ? ` +${seed.regions.length - 3}` : ''),
+    seed.levels.map((l) => LEVEL_NAMES[l] ?? l).join(', '),
+    seed.remoteOnly ? 'Remote only' : '',
+  ];
+  return parts.filter(Boolean).join(' · ');
 }
