@@ -136,12 +136,12 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
                       <td>
                         <span className={`badge b-${r.status}`}>{r.status.replace('_', ' ')}</span>
                         {r.needs_human_reason && <span className="why">{r.needs_human_reason}</span>}
-                        {(r.status === 'needs_human' || r.status === 'failed') && r.jobs?.apply_url && (
+                        {(r.status === 'needs_human' || r.status === 'failed' || (r.status === 'queued' && /^Dry run: (?!Ready)/.test(r.last_error ?? ''))) && r.jobs?.apply_url && (
                           <a className="link" style={{ display: 'inline-block', marginTop: 6, fontSize: 12.5 }} href={r.jobs.apply_url} target="_blank" rel="noopener noreferrer nofollow">
                             Apply yourself &rarr;
                           </a>
                         )}
-                        {r.last_error && <span className="why">{r.last_error.slice(0, 70)}</span>}
+                        {r.last_error && <span className="why">{r.last_error.slice(0, 120)}</span>}
                       </td>
                       <td className="dim">{short(r.submitted_at ?? r.queued_at)}</td>
                     </tr>

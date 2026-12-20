@@ -116,15 +116,35 @@ async function tailored(original: string, jobTitle: string, company: string, des
   return { text: res.text, note: `reworded by ${res.provider}` };
 }
 
+/**
+ * A dry run never changes status, but the user should still see what would
+ * happen. The preview goes in last_error with a "Dry run:" prefix on rows
+ * that are still queued; a live run overwrites it.
+ */
+async function recordPreview(supabase: SupabaseClient, app: AppRow, outcome: Outcome) {
+  const note =
+    outcome.status === 'dry_run'
+      ? (outcome.stops.length ? `Would stop: ${outcome.stops[0]}` : 'Ready: the form can be filled and submitted.')
+      : outcome.status === 'needs_human' ? outcome.reason
+      : outcome.status === 'failed' ? outcome.error
+      : outcome.status === 'cancelled' ? outcome.reason
+      : '';
+  if (!note) return;
+  const { error } = await supabase.from('applications')
+    .update({ last_error: `Dry run: ${note}`.slice(0, 500) })
+    .eq('id', app.id).eq('status', 'queued');
+  if (error) console.error(`could not save preview ${app.id.slice(0, 8)}:`, redact(error.message));
+}
+
 async function record(supabase: SupabaseClient, app: AppRow, outcome: Outcome) {
-  if (!LIVE) return;
+  if (!LIVE) return recordPreview(supabase, app, outcome);
   const answers = Object.fromEntries(outcome.answers.filter((a) => a.action !== 'skip').map((a) => [a.label, a.value ?? a.action]));
   const now = new Date().toISOString();
   const patch =
     outcome.status === 'submitted'
       ? { status: 'submitted', submitted_at: now, confirmation_ref: outcome.ref.slice(0, 500), answers, last_error: null, needs_human_reason: null }
       : outcome.status === 'needs_human'
-        ? { status: 'needs_human', needs_human_reason: outcome.reason, answers }
+        ? { status: 'needs_human', needs_human_reason: outcome.reason, answers, last_error: null }
         : outcome.status === 'cancelled'
           ? { status: 'abandoned', last_error: outcome.reason.slice(0, 500), answers }
           : outcome.status === 'failed'
