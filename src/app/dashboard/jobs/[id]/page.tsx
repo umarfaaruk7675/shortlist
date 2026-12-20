@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ArrowUpRight, Building2, Clock, MapPin, Wallet } from 'lucide-react';
+import { ArrowLeft, Building2, Clock, MapPin, Wallet } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { AddSkills } from '@/components/AddSkills';
+import { ApplyCheck } from '@/components/ApplyCheck';
 
 export const dynamic = 'force-dynamic';
 
@@ -127,9 +128,7 @@ export default async function JobDetails({ params }: { params: Promise<{ id: str
           {job.closed_at ? (
             <p className="msg-err">This posting has closed.</p>
           ) : (
-            <a className="btn btn-primary" href={job.apply_url} target="_blank" rel="noopener noreferrer nofollow">
-              Apply on {company}&rsquo;s site <ArrowUpRight />
-            </a>
+            <ApplyCheck jobId={job.id} applyUrl={job.apply_url} className="btn btn-primary" label={`Apply on ${company}\u2019s site`} />
           )}
         </div>
       </header>

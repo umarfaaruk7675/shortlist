@@ -5,8 +5,9 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, Bookmark, BookmarkCheck, Clock, FileText, MapPin, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Clock, FileText, MapPin, X } from 'lucide-react';
 import { EASE } from '@/components/motion';
+import { ApplyCheck } from '@/components/ApplyCheck';
 
 export interface MatchCardData {
   /** Match row id. Null for a job that has not been scored for this user yet. */
@@ -136,9 +137,7 @@ export function MatchCard({ m, index, threshold }: { m: MatchCardData; index: nu
             <Link className="act" href={`/dashboard/jobs/${m.jobId}`}>
               <FileText /> Details
             </Link>
-            <a className="act go" href={m.applyUrl} target="_blank" rel="noopener noreferrer nofollow">
-              Apply <ArrowUpRight />
-            </a>
+            <ApplyCheck jobId={m.jobId} applyUrl={m.applyUrl} />
           </div>
         </motion.article>
       )}

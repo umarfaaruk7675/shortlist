@@ -5,7 +5,7 @@ import { rescoreAfterResumeChange } from '@/lib/match/run';
 import { rateLimit } from '@/lib/ratelimit';
 import { inventoryResume } from '@/lib/match/keywords';
 import { resumeDataSchema, resumeToText } from '@/lib/resume/schema';
-import { addSkillToBuilder, addSkillToText, cleanSkill } from '@/lib/resume/add-skill';
+import { addSkillToBuilder, addSkillToText, cleanSkill, withNote } from '@/lib/resume/add-skill';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -24,8 +24,9 @@ export async function POST(request: NextRequest) {
   const limit = await rateLimit(`skill:${user.id}`, 30, 3600);
   if (!limit.allowed) return NextResponse.json({ error: 'Too many changes in the last hour. Try again shortly.' }, { status: 429 });
 
-  const body = (await request.json().catch(() => null)) as { skill?: unknown } | null;
-  const skill = cleanSkill(body?.skill);
+  const body = (await request.json().catch(() => null)) as { skill?: unknown; note?: unknown } | null;
+  const name = cleanSkill(body?.skill);
+  const skill = name ? withNote(name, body?.note) : null;
   if (!skill) return NextResponse.json({ error: 'Pick a skill to add.' }, { status: 400 });
 
   const { data: resume, error } = await supabase

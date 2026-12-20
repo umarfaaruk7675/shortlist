@@ -7,8 +7,17 @@ export function cleanSkill(raw: unknown): string | null {
   return s.length >= 1 && s.length <= 60 ? s : null;
 }
 
+/** Compare on the skill name only: "Docker (college project)" is Docker. */
+const base = (s: string) => s.replace(/\(.*?\)/g, '').trim().toLowerCase();
 const has = (list: string, skill: string) =>
-  list.split(/[,;|•·]/).some((x) => x.trim().toLowerCase() === skill.toLowerCase());
+  list.split(/[,;|•·]/).some((x) => base(x) === base(skill));
+
+/** "Docker" plus an optional note of where it was used: "Docker (college project)". */
+export function withNote(skill: string, note: unknown): string {
+  if (typeof note !== 'string') return skill;
+  const n = note.replace(/[\u0000-\u001f<>()]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  return n ? `${skill} (${n})` : skill;
+}
 
 /** Add a skill to a builder resume: to an "Other" group, or the last group. */
 export function addSkillToBuilder(data: ResumeData, skill: string): ResumeData {

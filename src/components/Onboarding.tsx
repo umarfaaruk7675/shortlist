@@ -39,12 +39,20 @@ export interface OnboardingSeed {
 
 const STEPS = ['Resume', 'About you', 'Work eligibility', 'Job feed'];
 
-const LEVELS = [
-  { id: 'internship', label: 'Internship' },
-  { id: 'entry', label: 'Entry level' },
-  { id: 'mid', label: 'Mid level' },
-  { id: 'experienced', label: 'Experienced' },
-];
+/** Experience, asked plainly. Each answer maps to the levels the feed shows. */
+const EXPERIENCE = [
+  { id: 'student', label: 'Student', hint: 'Still studying', levels: ['internship', 'entry'] },
+  { id: 'fresher', label: 'Fresher', hint: 'Under 1 year', levels: ['internship', 'entry'] },
+  { id: 'early', label: '1 to 3 years', hint: 'Early career', levels: ['entry', 'mid'] },
+  { id: 'mid', label: '3 to 5 years', hint: 'Mid level', levels: ['mid', 'experienced'] },
+  { id: 'senior', label: '5+ years', hint: 'Senior', levels: ['experienced'] },
+] as const;
+
+function experienceOf(levels: string[]): string {
+  const key = [...levels].sort().join(',');
+  const hit = EXPERIENCE.find((e) => [...e.levels].sort().join(',') === key);
+  return hit?.id ?? '';
+}
 
 /** The questions application forms ask over and over. Answer once here. */
 const PREF_QUESTIONS = [
@@ -92,6 +100,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
   const [titles, setTitles] = useState<string[]>(seed.titles);
   const [titleDraft, setTitleDraft] = useState('');
   const [levels, setLevels] = useState<string[]>(seed.levels);
+  const [experience, setExperience] = useState<string>(() => experienceOf(seed.levels));
   const [remoteOnly, setRemoteOnly] = useState(seed.remoteOnly);
   const [showMore, setShowMore] = useState(false);
   const [dir, setDir] = useState(1);
@@ -505,18 +514,23 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                   </div>
 
                   <div className="field">
-                    <span className="label">Level</span>
-                    <div className="seg">
-                      {LEVELS.map((l) => (
+                    <span className="label">Your experience <span className="req">required</span></span>
+                    <div className="exp-grid" role="radiogroup" aria-label="Your experience">
+                      {EXPERIENCE.map((e) => (
                         <button
-                          key={l.id}
+                          key={e.id}
                           type="button"
-                          aria-pressed={levels.includes(l.id)}
-                          className={levels.includes(l.id) ? 'on' : ''}
-                          onClick={() => setLevels((xs) => xs.includes(l.id) ? xs.filter((x) => x !== l.id) : [...xs, l.id])}
-                        >{l.label}</button>
+                          role="radio"
+                          aria-checked={experience === e.id}
+                          className={`exp-opt${experience === e.id ? ' on' : ''}`}
+                          onClick={() => { setExperience(e.id); setLevels([...e.levels]); }}
+                        >
+                          <b>{e.label}</b>
+                          <span>{e.hint}</span>
+                        </button>
                       ))}
                     </div>
+                    <span className="hint">We only show roles that fit. Students and freshers will not see jobs asking for years of experience.</span>
                   </div>
 
                   <label className="check">
@@ -550,6 +564,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
             {step === 0 && !resumeText && seed.hasResume && <span className="need">Your saved resume is kept unless you upload a new one.</span>}
             {step === 2 && workCountries.length === 0 && <span className="need">Add at least one country you would work in.</span>}
             {step === 3 && titles.length === 0 && <span className="need">Add at least one job title.</span>}
+            {step === 3 && titles.length > 0 && !experience && <span className="need">Pick your experience.</span>}
             <span className="spacer" />
             {step < 3 ? (
               <button
@@ -561,7 +576,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                 Continue <ArrowRight className="arrow" />
               </button>
             ) : (
-              <button className="btn btn-accent" type="button" disabled={busy || titles.length === 0} onClick={finish}>
+              <button className="btn btn-accent" type="button" disabled={busy || titles.length === 0 || !experience} onClick={finish}>
                 {busy ? 'Finding your matches…' : 'Finish setup'} {!busy && <ArrowRight className="arrow" />}
               </button>
             )}
