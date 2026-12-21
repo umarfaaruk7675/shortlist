@@ -45,19 +45,36 @@ export async function GET(request: NextRequest) {
   const MAX_JOBS = 20_000;
   const jobRows: Array<Record<string, unknown>> = [];
 
-  for (let from = 0; from < MAX_JOBS; from += PAGE) {
-    const { data: page, error: jobErr } = await supabase
-      .from('jobs')
-      .select('id, title, description_text, location, is_remote, posted_at, companies(name)')
-      .is('closed_at', null)
-      .gte('last_seen_at', horizon)
-      .order('posted_at', { ascending: false, nullsFirst: false })
-      .order('id', { ascending: true })
-      .range(from, from + PAGE - 1);
-
-    if (jobErr) return NextResponse.json({ error: jobErr.message }, { status: 500 });
+  // Keyset paging (newest first, then by id), not OFFSET: an offset query
+  // re-reads every row before it, which timed out once the table grew past
+  // ~40k open jobs. Each page now starts right after the last row seen.
+  const COLS = 'id, title, description_text, location, is_remote, posted_at, companies(name)';
+  let cursor: { posted: string; id: string } | null = null;
+  while (jobRows.length < MAX_JOBS) {
+    let q = supabase.from('jobs').select(COLS)
+      .is('closed_at', null).gte('last_seen_at', horizon).not('posted_at', 'is', null)
+      .order('posted_at', { ascending: false }).order('id', { ascending: true }).limit(PAGE);
+    if (cursor) q = q.or(`posted_at.lt."${cursor.posted}",and(posted_at.eq."${cursor.posted}",id.gt.${cursor.id})`);
+    const { data: page, error: jobErr } = await q;
+    if (jobErr) return NextResponse.json({ error: `job pull failed: ${jobErr.message}`, pulled: jobRows.length }, { status: 500 });
     if (!page?.length) break;
     jobRows.push(...page);
+    const last = page[page.length - 1] as { posted_at: string; id: string };
+    cursor = { posted: last.posted_at, id: last.id };
+    if (page.length < PAGE) break;
+  }
+  // Then postings with no date, by id, if there is room.
+  let lastId: string | null = null;
+  while (jobRows.length < MAX_JOBS) {
+    let q = supabase.from('jobs').select(COLS)
+      .is('closed_at', null).gte('last_seen_at', horizon).is('posted_at', null)
+      .order('id', { ascending: true }).limit(PAGE);
+    if (lastId) q = q.gt('id', lastId);
+    const { data: page, error: jobErr } = await q;
+    if (jobErr) return NextResponse.json({ error: `job pull failed: ${jobErr.message}`, pulled: jobRows.length }, { status: 500 });
+    if (!page?.length) break;
+    jobRows.push(...page);
+    lastId = (page[page.length - 1] as { id: string }).id;
     if (page.length < PAGE) break;
   }
 

@@ -42,7 +42,11 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          curl -fsS --max-time 320 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/ingest" | head -c 600; echo
+          # Print the reply either way, so a failure shows its reason in the log.
+          code=$(curl -sS --max-time 320 -o reply.json -w '%{http_code}' -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/ingest")
+          head -c 600 reply.json; echo
+          echo "HTTP $code"
+          test "$code" = "200"
 
       - name: Score them for every user
         if: env.SKIP != '1'
@@ -52,7 +56,11 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          curl -fsS --max-time 320 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/match" | head -c 300; echo
+          # Print the reply either way, so a failure shows its reason in the log.
+          code=$(curl -sS --max-time 320 -o reply.json -w '%{http_code}' -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/match")
+          head -c 600 reply.json; echo
+          echo "HTTP $code"
+          test "$code" = "200"
 
       # New job alerts: one email per user with the best new matches. Needs
       # SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY and the worker's email
