@@ -1020,7 +1020,6 @@ const ALL_SEED_BOARDS: SeedBoard[] = [
   { provider: 'ashby', slug: 'liqid-lig', name: 'Liqid Lig' },
   { provider: 'ashby', slug: 'plentific', name: 'Plentific' },
   { provider: 'ashby', slug: 'comand-ai', name: 'Comand Ai' },
-  { provider: 'ashby', slug: 'ai-bio', name: 'Ai Bio' },
   { provider: 'ashby', slug: 'qorelo', name: 'Qorelo' },
   { provider: 'ashby', slug: 'bliro', name: 'Bliro' },
   { provider: 'ashby', slug: 'keyrock', name: 'Keyrock' },

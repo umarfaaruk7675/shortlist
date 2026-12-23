@@ -45,38 +45,72 @@ export async function GET(request: NextRequest) {
   const MAX_JOBS = 20_000;
   const jobRows: Array<Record<string, unknown>> = [];
 
-  // Keyset paging (newest first, then by id), not OFFSET: an offset query
-  // re-reads every row before it, which timed out once the table grew past
-  // ~40k open jobs. Each page now starts right after the last row seen.
-  const COLS = 'id, title, description_text, location, is_remote, posted_at, companies(name)';
+  // Two light steps instead of one heavy one. Reading 1,000 full descriptions
+  // per query timed out right after a big ingest, so first list just the ids
+  // (newest first, keyset paged on the (posted_at, id) index), then fetch the
+  // full rows in small batches. A timed-out query is retried once.
+  const COLS = 'id, title, description_text, location, is_remote, posted_at, last_seen_at, companies(name)';
+  const retry = async <T,>(run: () => PromiseLike<{ data: T | null; error: { message: string } | null }>) => {
+    let r = await run();
+    if (r.error && /timeout|canceling statement/i.test(r.error.message)) {
+      await new Promise((ok) => setTimeout(ok, 1500));
+      r = await run();
+    }
+    return r;
+  };
+
+  const ids: string[] = [];
   let cursor: { posted: string; id: string } | null = null;
-  while (jobRows.length < MAX_JOBS) {
-    let q = supabase.from('jobs').select(COLS)
-      .is('closed_at', null).gte('last_seen_at', horizon).not('posted_at', 'is', null)
-      .order('posted_at', { ascending: false }).order('id', { ascending: true }).limit(PAGE);
-    if (cursor) q = q.or(`posted_at.lt."${cursor.posted}",and(posted_at.eq."${cursor.posted}",id.gt.${cursor.id})`);
-    const { data: page, error: jobErr } = await q;
-    if (jobErr) return NextResponse.json({ error: `job pull failed: ${jobErr.message}`, pulled: jobRows.length }, { status: 500 });
-    if (!page?.length) break;
-    jobRows.push(...page);
-    const last = page[page.length - 1] as { posted_at: string; id: string };
-    cursor = { posted: last.posted_at, id: last.id };
-    if (page.length < PAGE) break;
+  while (ids.length < MAX_JOBS) {
+    const c = cursor;
+    const { data: page, error } = await retry(() => {
+      let q = supabase.from('jobs').select('id, posted_at')
+        .is('closed_at', null).not('posted_at', 'is', null)
+        .order('posted_at', { ascending: false }).order('id', { ascending: true }).limit(PAGE);
+      if (c) q = q.or(`posted_at.lt."${c.posted}",and(posted_at.eq."${c.posted}",id.gt.${c.id})`);
+      return q;
+    });
+    if (error) return NextResponse.json({ error: `job list failed: ${error.message}`, listed: ids.length }, { status: 500 });
+    const rows = (page ?? []) as Array<{ id: string; posted_at: string }>;
+    if (!rows.length) break;
+    ids.push(...rows.map((r) => r.id));
+    cursor = { posted: rows[rows.length - 1]!.posted_at, id: rows[rows.length - 1]!.id };
+    if (rows.length < PAGE) break;
   }
-  // Then postings with no date, by id, if there is room.
+  // Postings with no date come last, if there is room.
   let lastId: string | null = null;
-  while (jobRows.length < MAX_JOBS) {
-    let q = supabase.from('jobs').select(COLS)
-      .is('closed_at', null).gte('last_seen_at', horizon).is('posted_at', null)
-      .order('id', { ascending: true }).limit(PAGE);
-    if (lastId) q = q.gt('id', lastId);
-    const { data: page, error: jobErr } = await q;
-    if (jobErr) return NextResponse.json({ error: `job pull failed: ${jobErr.message}`, pulled: jobRows.length }, { status: 500 });
-    if (!page?.length) break;
-    jobRows.push(...page);
-    lastId = (page[page.length - 1] as { id: string }).id;
-    if (page.length < PAGE) break;
+  while (ids.length < MAX_JOBS) {
+    const after = lastId;
+    const { data: page, error } = await retry(() => {
+      let q = supabase.from('jobs').select('id').is('closed_at', null).is('posted_at', null).order('id', { ascending: true }).limit(PAGE);
+      if (after) q = q.gt('id', after);
+      return q;
+    });
+    if (error) return NextResponse.json({ error: `job list failed: ${error.message}`, listed: ids.length }, { status: 500 });
+    const rows = (page ?? []) as Array<{ id: string }>;
+    if (!rows.length) break;
+    ids.push(...rows.map((r) => r.id));
+    lastId = rows[rows.length - 1]!.id;
+    if (rows.length < PAGE) break;
   }
+
+  // Full rows, 150 at a time (a short id list keeps the URL and the query small).
+  const BATCH = 150;
+  const chunks: string[][] = [];
+  for (let k = 0; k < Math.min(ids.length, MAX_JOBS); k += BATCH) chunks.push(ids.slice(k, k + BATCH));
+  for (let k = 0; k < chunks.length; k += 4) {
+    const results = await Promise.all(chunks.slice(k, k + 4).map((chunk) => retry(() => supabase.from('jobs').select(COLS).in('id', chunk))));
+    for (const { data: page, error } of results) {
+      if (error) return NextResponse.json({ error: `job pull failed: ${error.message}`, pulled: jobRows.length }, { status: 500 });
+      for (const r of (page ?? []) as Array<Record<string, unknown>>) {
+        // Only jobs still listed in the last 30 days.
+        if (typeof r.last_seen_at === 'string' && r.last_seen_at >= horizon) jobRows.push(r);
+      }
+    }
+  }
+  // Keep newest-first order for the scorer.
+  const rank = new Map(ids.map((id, n) => [id, n]));
+  jobRows.sort((a, b) => (rank.get(a.id as string) ?? 0) - (rank.get(b.id as string) ?? 0));
 
   const jobs = toScorable(jobRows);
   let totalMatches = 0;
