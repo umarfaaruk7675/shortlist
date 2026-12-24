@@ -1084,3 +1084,7 @@ html { transition: background-color .25s ease; }
 .aas-note a { color: var(--accent-dk); }
 .aas-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 560px) { .aas-grid { grid-template-columns: 1fr; } }
+.role-scope { margin-top: -6px; }
+.role-scope .seg { display: inline-flex; gap: 4px; flex-shrink: 0; }
+.role-scope .seg a { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; font-weight: 560; color: var(--soft); text-decoration: none; background: var(--card); }
+.role-scope .seg a.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }

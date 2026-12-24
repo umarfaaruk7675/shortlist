@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Globe, MapPin, Search, SearchX, SlidersHorizontal } from 'lucide-react';
 import { countryFilter, describeCountries } from '@/lib/geo';
 import { entryMode, SENIOR_TITLE_PATTERN } from '@/lib/match/fit';
+import { rolePlan } from '@/lib/match/roles';
 import { AutoApplyForm } from '@/components/AutoApplyForm';
 import { prefSeed } from '@/lib/pref-seed';
 import { createClient, getUser } from '@/lib/supabase/server';
@@ -38,7 +39,7 @@ function money(min: number | null, max: number | null, cur: string | null) {
 export default async function Jobs({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; remote?: string; days?: string; page?: string; where?: string }>;
+  searchParams: Promise<{ q?: string; remote?: string; days?: string; page?: string; where?: string; scope?: string }>;
 }) {
   const sp = await searchParams;
   const q = (sp.q ?? '').trim();
@@ -46,6 +47,7 @@ export default async function Jobs({
   const days = Math.min(90, Math.max(0, Number(sp.days ?? '0') || 0));
   const page = Math.max(1, Number(sp.page ?? '1') || 1);
   const everywhere = sp.where === 'all';
+  const allRoles = sp.scope === 'all';
   const from = (page - 1) * PAGE_SIZE;
 
   const supabase = await createClient();
@@ -65,6 +67,11 @@ export default async function Jobs({
   const geo = everywhere ? null : countryFilter(mine);
   const levels: string[] = (prefs?.levels as string[] | null) ?? [];
   const entryOnly = levels.length > 0 && entryMode(levels, null);
+  // Roles that fit the titles the user is looking for. A search box query
+  // or "All jobs" shows everything instead.
+  const plan = rolePlan((prefs?.titles as string[] | null) ?? []);
+  const useRoles = !!plan && !q && !allRoles;
+  let roleRe: string | null = useRoles ? plan!.exact : null;
 
   const build = (withGeo: boolean, withYears = true) => {
     let query = supabase
@@ -72,6 +79,7 @@ export default async function Jobs({
       .select('id, title, location, is_remote, apply_url, posted_at, department, salary_min, salary_max, salary_currency, provider, companies(name)', { count: 'estimated' })
       .is('closed_at', null);
     if (q) query = query.ilike('title', `%${q}%`);
+    if (roleRe) query = query.filter('title', 'imatch', roleRe);
     if (remoteOnly) query = query.eq('is_remote', true);
     // Users who asked for internship / entry roles do not see senior titles.
     if (entryOnly) query = query.not('title', 'imatch', SENIOR_TITLE_PATTERN);
@@ -88,6 +96,13 @@ export default async function Jobs({
   };
 
   let { data, count, error } = await build(true);
+  // Few roles that fit exactly: take in similar ones too, so the page is
+  // never nearly empty. The total decides, so every page agrees.
+  let widened = false;
+  if (useRoles && !error && (count ?? 0) < 30) {
+    roleRe = plan!.wide; widened = true;
+    ({ data, count, error } = await build(true));
+  }
   // Before migration 0014 there is no years_required column.
   let yearsApplied = entryOnly;
   if (error && /years_required/.test(error.message)) {
@@ -122,7 +137,7 @@ export default async function Jobs({
 
   const link = (over: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const merged = { q, remote: remoteOnly ? '1' : undefined, days: days ? String(days) : undefined, where: everywhere ? 'all' : undefined, ...over };
+    const merged = { q, remote: remoteOnly ? '1' : undefined, days: days ? String(days) : undefined, where: everywhere ? 'all' : undefined, scope: allRoles ? 'all' : undefined, ...over };
     for (const [k, v] of Object.entries(merged)) if (v) p.set(k, String(v));
     const s = p.toString();
     return `/dashboard/jobs${s ? `?${s}` : ''}`;
@@ -177,6 +192,23 @@ export default async function Jobs({
             </>
           )}
           <a href="#preferences" className="muted">Change countries</a>
+        </div>
+      )}
+
+      {plan && !q && (
+        <div className="scope role-scope">
+          <div className="seg" role="group" aria-label="Which roles">
+            <Link className={!allRoles ? 'on' : ''} href={link({ scope: undefined, page: undefined })}>For your profile</Link>
+            <Link className={allRoles ? 'on' : ''} href={link({ scope: 'all', page: undefined })}>All jobs</Link>
+          </div>
+          {!allRoles && (
+            <span>
+              {widened
+                ? <>Few <b>{plan.exactLabels.join(', ') || (prefs?.titles as string[]).join(', ')}</b> roles right now, so similar ones are included{plan.nearLabels.length ? <>: {plan.nearLabels.join(', ')}</> : null}.</>
+                : <>Showing <b>{plan.exactLabels.join(', ') || (prefs?.titles as string[]).join(', ')}</b> roles that fit what you are looking for.</>}
+            </span>
+          )}
+          <a href="#preferences" className="muted">Change job titles</a>
         </div>
       )}
 
