@@ -15,4 +15,8 @@ const odd = rolePlan(['Blockchain developer'])!;
 check('a title no family knows still matches itself', hits(odd.exact, 'Senior Blockchain Engineer'));
 check('no titles means no role filter', rolePlan([]) === null);
 
+const gig = new RegExp(ai.exclude!, 'i');
+check('AI-training gig titles are left out of an AI engineer profile', gig.test('Transcription - French Language - AI Training') && gig.test('Search Quality Rater') && !gig.test('Machine Learning Engineer'));
+check('someone looking for annotation work still sees it', rolePlan(['Data Annotator'])!.exclude === null);
+
 if (failed) { console.error(`${failed} role check(s) failed`); process.exit(1); }

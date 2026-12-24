@@ -37,6 +37,7 @@ export const EXCLUDED_BOARDS = new Set([
   'ashby:mercor',         // AI contractor marketplace for client projects
   'lever:tsmg',           // thousands of long-open data-collection gig posts
   'ashby:true-talent-solutions-partners', // recruiting agency: every role is a "Client Role"
+  'greenhouse:prolificacademicltd', // paid research-participant and AI-training gigs, not staff roles
 ]);
 
 const ALL_SEED_BOARDS: SeedBoard[] = [

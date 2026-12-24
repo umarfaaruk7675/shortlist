@@ -51,6 +51,17 @@ export async function GET(request: NextRequest) {
   const { data: pruned, error: pruneErr } = await supabase.rpc('prune_old_jobs', { p_cutoff: cutoff });
   if (pruneErr) console.error('retention prune skipped', pruneErr.message);
 
+  // Boards blocked after their jobs were stored (aggregators, gig platforms):
+  // close what is still open, so it leaves every feed on the next run.
+  for (const key of EXCLUDED_BOARDS) {
+    const [provider, slug] = key.split(':');
+    const { data: blocked } = await supabase.from('companies').select('id').eq('provider', provider!).eq('board_slug', slug!);
+    for (const c of blocked ?? []) {
+      await supabase.from('jobs').update({ closed_at: new Date().toISOString() }).eq('company_id', c.id).is('closed_at', null)
+        .then(({ error }) => { if (error) console.error('blocked board close skipped', error.message); });
+    }
+  }
+
   // Adzuna jobs and employer posts are not re-listed by a board, so they close
   // by age: Adzuna after 14 days, employer posts after the 30 days promised.
   await supabase.from('jobs').update({ closed_at: new Date().toISOString() })

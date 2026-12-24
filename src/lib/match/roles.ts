@@ -71,6 +71,18 @@ export function familiesFor(title: string): RoleFamily[] {
   return ROLE_FAMILIES.filter((f) => f.terms.some((term) => new RegExp(`(^|[^a-z0-9])${escapeRe(term)}([^a-z0-9]|$)`).test(t)));
 }
 
+/**
+ * Piece-work titles from AI-training and research platforms ("Transcription -
+ * French - AI Training", "Search rater"). They carry words like "AI" but are
+ * not the careers behind them, so profile matching leaves them out unless the
+ * user's own titles ask for this kind of work.
+ */
+export const GIG_TITLE_REGEX = titleRegex([
+  'ai training', 'ai trainer', 'ai tutor', 'train ai', 'training ai', 'transcription', 'transcriber', 'annotation',
+  'annotator', 'data labeling', 'data labelling', 'labeler', 'labeller', 'rater', 'search evaluator', 'ai evaluator',
+  'research participant', 'participant', 'language expert', 'writing expert', 'freelance writer', 'paid survey',
+]);
+
 export interface RolePlan {
   /** Regex for titles that match what the user asked for. */
   exact: string;
@@ -78,6 +90,8 @@ export interface RolePlan {
   wide: string;
   exactLabels: string[];
   nearLabels: string[];
+  /** Titles to leave out (gig work), or null when the user is after such work. */
+  exclude: string | null;
 }
 
 /**
@@ -104,6 +118,7 @@ export function rolePlan(titles: string[]): RolePlan | null {
   return {
     exact: titleRegex(exactTerms),
     wide: titleRegex([...exactTerms, ...[...near.values()].flatMap((f) => f.terms)]),
+    exclude: clean.some((t) => new RegExp(GIG_TITLE_REGEX, 'i').test(t)) ? null : GIG_TITLE_REGEX,
     exactLabels: [...fams.values()].map((f) => f.label),
     nearLabels: [...near.values()].map((f) => f.label),
   };

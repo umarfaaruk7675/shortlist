@@ -156,7 +156,7 @@ function matchesAny(line: string, cues: string[]): boolean {
  * contains a preferred-cue word ("ideally") but is plainly content, and reading
  * it as a heading silently demotes every requirement that follows it.
  */
-function isHeading(line: string): boolean {
+export function isHeading(line: string): boolean {
   if (/^[-*\u2022\u00b7\u25cf]/.test(line)) return false; // bullets are content
   if (/[.,;]\s*$/.test(line)) return false;                 // sentences are content
   if (/:\s*$/.test(line)) return true;                      // "Requirements:" is a heading

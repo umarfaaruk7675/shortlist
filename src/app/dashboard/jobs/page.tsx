@@ -80,6 +80,7 @@ export default async function Jobs({
       .is('closed_at', null);
     if (q) query = query.ilike('title', `%${q}%`);
     if (roleRe) query = query.filter('title', 'imatch', roleRe);
+    if (roleRe && plan?.exclude) query = query.not('title', 'imatch', plan.exclude);
     if (remoteOnly) query = query.eq('is_remote', true);
     // Users who asked for internship / entry roles do not see senior titles.
     if (entryOnly) query = query.not('title', 'imatch', SENIOR_TITLE_PATTERN);
