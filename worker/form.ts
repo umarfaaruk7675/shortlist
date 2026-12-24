@@ -244,7 +244,7 @@ export async function applyOnPage(
     }
   }
 
-  if (opts.screenshot) await page.screenshot({ path: opts.screenshot, fullPage: true }).catch(() => {});
+  if (opts.screenshot) await page.screenshot({ path: opts.screenshot, fullPage: true, type: 'jpeg', quality: 70 }).catch(() => {});
 
   if (stops.length) {
     if (!opts.submit) return { status: 'dry_run', answers, stops };

@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 interface AppRow {
   id: string; status: string; queued_at: string; submitted_at: string | null;
   last_error: string | null; needs_human_reason: string | null; confirmation_ref: string | null;
+  preview_path?: string | null; preview_url?: string | null;
   jobs: { title: string; apply_url: string; companies: { name: string } | null } | null;
   resumes: { label: string } | null;
 }
@@ -35,14 +36,11 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
   const supabase = await createClient();
   const user = await getUser();
 
-  const [{ data: apps }, { data: saved }] = await Promise.all([
-    supabase
-      .from('applications')
-      .select('id, status, queued_at, submitted_at, last_error, needs_human_reason, confirmation_ref, jobs(title, apply_url, companies(name)), resumes(label)')
-      .eq('user_id', user!.id)
-      .order('queued_at', { ascending: false })
-      .limit(200)
-      .returns<AppRow[]>(),
+  const appCols = 'id, status, queued_at, submitted_at, last_error, needs_human_reason, confirmation_ref, jobs(title, apply_url, companies(name)), resumes(label)';
+  const readApps = (cols: string) => supabase.from('applications').select(cols)
+    .eq('user_id', user!.id).order('queued_at', { ascending: false }).limit(200).returns<AppRow[]>();
+  const [appsFirst, { data: saved }] = await Promise.all([
+    readApps(`${appCols}, preview_path`),
     supabase
       .from('matches')
       .select('id, score, created_at, jobs(title, location, is_remote, apply_url, companies(name))')
@@ -52,6 +50,17 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
       .limit(100)
       .returns<SavedRow[]>(),
   ]);
+  // Before migration 0018 there is no preview_path column.
+  let apps = appsFirst.data;
+  if (appsFirst.error && /preview_path/.test(appsFirst.error.message)) apps = (await readApps(appCols)).data;
+  // Short-lived links to each filled-in form picture.
+  const withPreview = (apps ?? []).filter((a) => a.preview_path);
+  if (withPreview.length) {
+    const { data: signed } = await supabase.storage.from('previews').createSignedUrls(withPreview.map((a) => a.preview_path!), 3600);
+    const byPath = new Map((signed ?? []).map((x) => [x.path, x.signedUrl]));
+    for (const a of withPreview) a.preview_url = byPath.get(a.preview_path!) ?? null;
+  }
+
 
   const rows = apps ?? [];
   const savedRows = saved ?? [];
@@ -142,6 +151,11 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
                           </a>
                         )}
                         {r.last_error && <span className="why">{r.last_error.slice(0, 120)}</span>}
+                        {r.preview_url && (
+                          <a className="link" style={{ display: 'inline-block', marginTop: 6, fontSize: 12.5 }} href={r.preview_url} target="_blank" rel="noopener noreferrer">
+                            View filled form &rarr;
+                          </a>
+                        )}
                       </td>
                       <td className="dim">{short(r.submitted_at ?? r.queued_at)}</td>
                     </tr>

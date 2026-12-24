@@ -22,7 +22,7 @@
  * CHROME_PATH to use an installed Chrome instead of Playwright's.
  */
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { chromium } from 'playwright';
@@ -139,6 +139,21 @@ async function recordPreview(supabase: SupabaseClient, app: AppRow, outcome: Out
     .update({ last_error: `Dry run: ${note}`.slice(0, 500) })
     .eq('id', app.id).eq('status', 'queued');
   if (error) console.error(`could not save preview ${app.id.slice(0, 8)}:`, redact(error.message));
+}
+
+/**
+ * The filled-in form, as a picture the user can open from the Tracker: proof
+ * of exactly what was (or in a dry run, would be) sent. Private storage, one
+ * folder per user. Best effort: before migration 0018 it is simply skipped.
+ */
+async function savePreview(supabase: SupabaseClient, app: AppRow, file: string) {
+  let bytes: Buffer;
+  try { bytes = await readFile(file); } catch { return; }
+  const key = `${app.user_id}/${app.id}.jpg`;
+  const { error: upErr } = await supabase.storage.from('previews').upload(key, bytes, { contentType: 'image/jpeg', upsert: true });
+  if (upErr) { console.error(`preview upload skipped ${app.id.slice(0, 8)}:`, redact(upErr.message)); return; }
+  const { error } = await supabase.from('applications').update({ preview_path: key }).eq('id', app.id);
+  if (error) console.error(`preview link skipped ${app.id.slice(0, 8)}:`, redact(error.message));
 }
 
 async function record(supabase: SupabaseClient, app: AppRow, outcome: Outcome) {
@@ -268,7 +283,7 @@ async function main() {
         let intentRecorded = false;
         try {
           outcome = await applyOnPage(page, job.apply_url, applicant, resumePath, {
-            submit: LIVE, screenshot: path.join(dir, 'form.png'),
+            submit: LIVE, screenshot: path.join(dir, 'form.jpg'),
             beforeSubmit: async () => {
               const gate = await stillWanted(supabase, app, company);
               if (gate === 'go') intentRecorded = true;
@@ -287,6 +302,7 @@ async function main() {
       }
 
       await record(supabase, app, outcome);
+      await savePreview(supabase, app, path.join(OUT, app.id, 'form.jpg'));
 
       if (LIVE && (outcome.status === 'submitted' || outcome.status === 'needs_human') && job && email) {
         const d: Digest = digests.get(app.user_id) ?? { to: email, name: profile?.full_name ?? '', items: [] };

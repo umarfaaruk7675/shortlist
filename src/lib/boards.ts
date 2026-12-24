@@ -59,7 +59,6 @@ const ALL_SEED_BOARDS: SeedBoard[] = [
   { provider: 'workday', slug: 'guidehouse|wd1|External', name: 'Guidehouse' },
   { provider: 'workday', slug: 'intel|wd1|External', name: 'Intel' },
   { provider: 'workday', slug: 'autodesk|wd1|Ext', name: 'Autodesk' },
-  { provider: 'workday', slug: 'veritas|wd1|careers', name: 'Veritas' },
   { provider: 'workday', slug: 'solenis|wd1|Solenis', name: 'Solenis' },
   { provider: 'workday', slug: 'tsys|wd1|TSYS', name: 'TSYS' },
   { provider: 'workday', slug: 'abglobal|wd1|alliancebernsteincareers', name: 'AllianceBernstein' },

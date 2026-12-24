@@ -126,7 +126,7 @@ export async function scoreAndStore(
  * today's cap. Covers matches scored before auto apply was switched on.
  * Submissions are capped again at claim time in the database.
  */
-async function queueEligible(supabase: SupabaseClient, u: PrefRow, resumeId: string): Promise<number> {
+export async function queueEligible(supabase: SupabaseClient, u: PrefRow, resumeId: string): Promise<number> {
   const since = new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString();
   // Count what is waiting or running plus what was submitted today, however
   // long ago it was queued. A failed count stops queueing rather than
@@ -148,7 +148,10 @@ async function queueEligible(supabase: SupabaseClient, u: PrefRow, resumeId: str
     .from('matches')
     .select('id, job_id, score, jobs(id, title, location, is_remote, posted_at, closed_at, provider, companies(name))')
     .eq('user_id', u.user_id)
-    .eq('status', 'new')
+    // 'skipped' means "no gaps, only below the score bar when scored": once
+    // the user lowers the bar those count too. 'held' (gaps) and 'dismissed'
+    // (the user said no) never do.
+    .in('status', ['new', 'skipped'])
     .gte('score', u.min_match_score ?? 80)
     .order('score', { ascending: false })
     .limit(200);
@@ -259,4 +262,49 @@ export async function rescoreAfterResumeChange(supabase: SupabaseClient, userId:
     console.error('clearing old matches failed', err instanceof Error ? err.message : err);
   }
   return scoreUserSoon(supabase, userId);
+}
+
+export interface AutoApplyStats {
+  autoApply: boolean;
+  minScore: number;
+  /** Open, unapplied matches on forms the worker can fill, at or above the bar. */
+  ready: number;
+  /** The same, if the bar were 10 or 20 points lower. */
+  at10Lower: number;
+  at20Lower: number;
+  /** Good matches on sites the worker cannot fill (apply yourself). */
+  manualOnly: number;
+  queued: number;
+}
+
+/** Why auto apply has, or has not, got work to do for one user. */
+export async function autoApplyStats(supabase: SupabaseClient, userId: string): Promise<AutoApplyStats> {
+  const { data: u } = await supabase.from('user_preferences').select('min_match_score, auto_apply').eq('user_id', userId).maybeSingle();
+  const min = u?.min_match_score ?? 80;
+  const [{ data: rows }, { count: queued }] = await Promise.all([
+    supabase.from('matches').select('score, jobs!inner(provider, closed_at)')
+      .eq('user_id', userId).in('status', ['new', 'skipped']).gte('score', Math.max(0, min - 20))
+      .is('jobs.closed_at', null).limit(3000),
+    supabase.from('applications').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('status', ['queued', 'running']),
+  ]);
+  let ready = 0, at10Lower = 0, at20Lower = 0, manualOnly = 0;
+  for (const r of rows ?? []) {
+    const provider = String((r.jobs as unknown as { provider: string }).provider);
+    const s = r.score as number;
+    if (!AUTO_APPLY_PROVIDERS.has(provider)) { if (s >= min) manualOnly++; continue; }
+    if (s >= min) ready++;
+    if (s >= min - 10) at10Lower++;
+    at20Lower++;
+  }
+  return { autoApply: !!u?.auto_apply, minScore: min, ready, at10Lower, at20Lower, manualOnly, queued: queued ?? 0 };
+}
+
+/** Queue this user's eligible matches now, instead of waiting for the next scoring run. */
+export async function queueNow(supabase: SupabaseClient, userId: string): Promise<{ queued: number; reason?: string }> {
+  const { data: u } = await supabase.from('user_preferences').select(PREF_COLUMNS).eq('user_id', userId).maybeSingle<PrefRow>();
+  if (!u) return { queued: 0, reason: 'Finish setup first.' };
+  if (!u.auto_apply) return { queued: 0, reason: 'Turn on auto apply first.' };
+  const { data: resume } = await supabase.from('resumes').select('id').eq('user_id', userId).eq('is_default', true).maybeSingle();
+  if (!resume) return { queued: 0, reason: 'Add your resume first.' };
+  return { queued: await queueEligible(supabase, u, resume.id as string) };
 }

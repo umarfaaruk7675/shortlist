@@ -231,6 +231,10 @@ export async function GET(request: NextRequest) {
       // upsert of a big board (Anthropic, Airwallex) exceeded Postgres's
       // statement timeout and lost the whole board. Smaller statements cost a
       // few more round trips and finish.
+      // A board can list one posting twice (one per location on Workable):
+      // a batch holding the same key twice fails as a whole, so keep the last.
+      const unique = [...new Map(rows.map((r) => [`${r.provider}:${r.ats_job_id}`, r])).values()];
+      rows.length = 0; rows.push(...unique);
       for (let k = 0; k < rows.length; k += 200) {
         const chunk = rows.slice(k, k + 200);
         let { error } = await supabase.from('jobs').upsert(chunk, { onConflict: 'provider,ats_job_id' });
