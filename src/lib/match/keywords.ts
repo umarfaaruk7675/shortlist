@@ -192,15 +192,29 @@ export function bandLines(jdText: string): Array<{ line: string; band: Band }> {
 // JD analysis
 // --------------------------------------------------------------------------
 
+/**
+ * First occurrence of `variant` that does not fall inside an already-claimed
+ * span, or -1. Testing only the first occurrence dropped a skill whose first
+ * hit sat inside a longer one ("java" in "JavaScript and Java").
+ */
+function firstFreeIndex(text: string, variant: string, consumed: Array<[number, number]>): number {
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(variant, from);
+    if (at < 0) return -1;
+    if (!consumed.some(([st, en]) => at >= st && at < en)) return at;
+    from = at + 1;
+  }
+}
+
 /** Canonical skills mentioned in a span, in order of appearance. */
 function canonicalsIn(normLine: string): string[] {
   const found: Array<{ canonical: string; at: number }> = [];
   const consumed: Array<[number, number]> = [];
   for (const { variant, canonical } of VARIANT_INDEX) {
-    const at = normLine.indexOf(variant);
-    if (at < 0) continue;
     if (!countPhrase(normLine, variant)) continue;
-    if (consumed.some(([st, en]) => at >= st && at < en)) continue;
+    const at = firstFreeIndex(normLine, variant, consumed);
+    if (at < 0) continue;
     consumed.push([at, at + variant.length]);
     if (!found.some((f) => f.canonical === canonical)) found.push({ canonical, at });
   }
@@ -294,8 +308,8 @@ export function analyzeJd(jdText: string, jobTitle: string): JdAnalysis {
 
       // Longest-first ordering means a longer variant already claimed this span;
       // skip shorter ones that sit inside it ("selenium" within "selenium webdriver").
-      const idx = norm.indexOf(variant);
-      if (consumed.some(([s, e]) => idx >= s && idx < e)) continue;
+      const idx = firstFreeIndex(norm, variant, consumed);
+      if (idx < 0) continue;
       consumed.push([idx, idx + variant.length]);
 
       const existing = acc.get(canonical);

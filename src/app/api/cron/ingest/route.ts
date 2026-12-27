@@ -51,6 +51,10 @@ export async function GET(request: NextRequest) {
   const { data: pruned, error: pruneErr } = await supabase.rpc('prune_old_jobs', { p_cutoff: cutoff });
   if (pruneErr) console.error('retention prune skipped', pruneErr.message);
 
+  // Rate-limit counters only matter inside their window; clear the old ones.
+  const { error: rlErr } = await supabase.rpc('prune_rate_limits');
+  if (rlErr) console.error('rate limit prune skipped', rlErr.message);
+
   // Boards blocked after their jobs were stored (aggregators, gig platforms):
   // close what is still open, so it leaves every feed on the next run.
   for (const key of EXCLUDED_BOARDS) {
@@ -75,6 +79,9 @@ export async function GET(request: NextRequest) {
   // writing and return a summary rather than being killed mid-upsert.
   const TIME_BUDGET_MS = 240_000;
   const MAX_BOARDS_PER_RUN = 400;
+  // Blocked or unconfigured boards are filtered out after the query, so read
+  // enough extra rows that they do not use up places in the run.
+  const ROTATION_ROWS = MAX_BOARDS_PER_RUN + 100;
 
   // Rotation: stalest first, never-polled before everything. Over successive
   // runs the whole catalogue cycles instead of refreshing the same head.
@@ -83,14 +90,14 @@ export async function GET(request: NextRequest) {
     .select('id, provider, board_slug, name')
     .eq('active', true)
     .order('last_polled_at', { ascending: true, nullsFirst: true })
-    .limit(MAX_BOARDS_PER_RUN);
+    .limit(ROTATION_ROWS);
 
   if (knownErr) {
     console.error('board rotation query failed', knownErr.message);
     return NextResponse.json({ ok: false, error: 'Board rotation query failed. Run the latest Supabase migration.' }, { status: 500 });
   }
 
-  let boards = (known ?? []).filter(pollable).map((c) => ({
+  let boards = (known ?? []).filter(pollable).slice(0, MAX_BOARDS_PER_RUN).map((c) => ({
     id: c.id as string, provider: c.provider as AtsProvider,
     slug: c.board_slug as string, name: c.name as string,
   }));
@@ -129,8 +136,8 @@ export async function GET(request: NextRequest) {
       .select('id, provider, board_slug, name')
       .eq('active', true)
       .order('last_polled_at', { ascending: true, nullsFirst: true })
-      .limit(MAX_BOARDS_PER_RUN);
-    boards = (refreshed ?? []).filter(pollable).map((c) => ({
+      .limit(ROTATION_ROWS);
+    boards = (refreshed ?? []).filter(pollable).slice(0, MAX_BOARDS_PER_RUN).map((c) => ({
       id: c.id as string, provider: c.provider as AtsProvider,
       slug: c.board_slug as string, name: c.name as string,
     }));
@@ -139,6 +146,7 @@ export async function GET(request: NextRequest) {
   let upserted = 0;
   const failures: Array<{ board: string; error: string; retryable: boolean }> = [];
   const CONCURRENCY = 4;
+  const PARTIAL_LISTING = new Set<string>(['smartrecruiters', 'workday', 'amazon', 'adzuna']);
 
   let processed = 0;
   let stoppedEarly = false;
@@ -174,7 +182,7 @@ export async function GET(request: NextRequest) {
       if (result.error) {
         failures.push({ board: `${board.provider}/${board.slug}`, error: result.error, retryable: result.retryable });
         // Non-retryable means the board is gone, not merely busy. Count those
-        // so retire_dead_boards() can eventually deactivate it.
+        // so retire_dead_boards() below can deactivate it.
         if (!result.retryable) {
           await supabase.rpc('increment_board_failure', { p_company_id: board.id }).then(
             () => undefined,
@@ -185,11 +193,16 @@ export async function GET(request: NextRequest) {
       }
       // The fetch succeeded, so anything this board no longer lists has closed.
       // Done before the empty check: an empty board closes all its postings.
-      const { error: closeErr } = await supabase.rpc('close_missing_postings', {
-        p_company_id: board.id,
-        p_seen: result.jobs.map((j) => j.atsJobId),
-      });
-      if (closeErr) console.error('close missing postings failed', closeErr.message);
+      // Some connectors return only part of a board (detail caps, paging
+      // limits). Absence from a partial list does not mean a posting closed,
+      // so those boards age out through the 30-day prune instead.
+      if (!PARTIAL_LISTING.has(board.provider)) {
+        const { error: closeErr } = await supabase.rpc('close_missing_postings', {
+          p_company_id: board.id,
+          p_seen: result.jobs.map((j) => j.atsJobId),
+        });
+        if (closeErr) console.error('close missing postings failed', closeErr.message);
+      }
       if (!result.jobs.length) continue;
 
       // Adzuna lists many employers per category: file each job under its
@@ -262,6 +275,9 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  const { data: retired, error: retireErr } = await supabase.rpc('retire_dead_boards');
+  if (retireErr) console.error('dead board retirement skipped', retireErr.message);
+
   const { count: remaining } = await supabase
     .from('companies')
     .select('*', { count: 'exact', head: true })
@@ -276,6 +292,7 @@ export async function GET(request: NextRequest) {
     jobsUpserted: upserted,
     stoppedEarly,
     boardsStillStale: remaining ?? null,
+    boardsRetired: typeof retired === 'number' ? retired : 0,
     failures: failures.slice(0, 20),
     failureCount: failures.length,
     ms: Date.now() - started,

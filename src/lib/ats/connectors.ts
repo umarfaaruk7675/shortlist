@@ -18,6 +18,11 @@ const UA = 'Shortliz/0.1 (+job aggregation; contact: support@shortlizai.com)';
 // need longer than a typical API call before the request is worth abandoning.
 const TIMEOUT_MS = 30_000;
 
+/** Strip credentials from a URL before it goes into an error message. */
+function redactUrl(url: string): string {
+  return url.replace(/([?&](?:app_id|app_key|key|token|api_key)=)[^&]*/gi, '$1***');
+}
+
 export class AtsError extends Error {
   constructor(message: string, readonly status?: number, readonly retryable = false) {
     super(message);
@@ -33,7 +38,7 @@ async function getJson<T>(url: string): Promise<T> {
       headers: { accept: 'application/json', 'user-agent': UA },
       signal: ctl.signal,
     });
-    if (res.status === 404) throw new AtsError(`board not found: ${url}`, 404, false);
+    if (res.status === 404) throw new AtsError(`board not found: ${redactUrl(url)}`, 404, false);
     // 429 and 5xx are worth another go later; a 400 never is.
     if (res.status === 429 || res.status >= 500) {
       throw new AtsError(`upstream ${res.status}`, res.status, true);
@@ -45,7 +50,7 @@ async function getJson<T>(url: string): Promise<T> {
     if (err instanceof Error && err.name === 'AbortError') {
       throw new AtsError('timed out', undefined, true);
     }
-    throw new AtsError(err instanceof Error ? err.message : 'network error', undefined, true);
+    throw new AtsError(err instanceof Error ? redactUrl(err.message) : 'network error', undefined, true);
   } finally {
     clearTimeout(timer);
   }
@@ -61,14 +66,14 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
       body: JSON.stringify(body),
       signal: ctl.signal,
     });
-    if (res.status === 404) throw new AtsError(`board not found: ${url}`, 404, false);
+    if (res.status === 404) throw new AtsError(`board not found: ${redactUrl(url)}`, 404, false);
     if (res.status === 429 || res.status >= 500) throw new AtsError(`upstream ${res.status}`, res.status, true);
     if (!res.ok) throw new AtsError(`upstream ${res.status}`, res.status, false);
     return (await res.json()) as T;
   } catch (err) {
     if (err instanceof AtsError) throw err;
     if (err instanceof Error && err.name === 'AbortError') throw new AtsError('timed out', undefined, true);
-    throw new AtsError(err instanceof Error ? err.message : 'network error', undefined, true);
+    throw new AtsError(err instanceof Error ? redactUrl(err.message) : 'network error', undefined, true);
   } finally {
     clearTimeout(timer);
   }

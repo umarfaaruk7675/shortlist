@@ -12,10 +12,12 @@
  *
  * Safety switch: nothing is submitted unless APPLY_LIVE=1. Without it the
  * worker runs a dry run: it reads queued applications without claiming them,
- * fills each form, saves a screenshot and a report locally, and changes nothing.
+ * fills each form and saves a screenshot and a report. It never changes an
+ * application's status; it only stores the preview picture and a note.
  *
- * Screenshots and report.json hold personal data. They stay on the machine
- * that ran the worker; the GitHub workflow does not upload them.
+ * Screenshots and report.json hold personal data. The picture also goes to the
+ * private 'previews' bucket, readable only by its owner; the GitHub workflow
+ * uploads nothing as an artifact.
  *
  * Env: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, optional
  * APPLY_LIVE=1, SMTP_USER + SMTP_PASS (summary emails), APP_URL, WORKER_ID, WORKER_BATCH_SIZE, an LLM key for tailoring, and
@@ -224,11 +226,12 @@ async function main() {
   console.log(`${LIVE ? 'LIVE' : 'DRY RUN'} · ${batch.length} application(s) · ${WORKER_ID}`);
   if (!batch.length) return;
 
-  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined });
   const report: unknown[] = [];
   const digests = new Map<string, Digest>();
+  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 
   try {
+    browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined });
     for (const app of batch) {
       const started = Date.now();
       let outcome: Outcome;
@@ -276,7 +279,7 @@ async function main() {
           : await resumePdf(cv.text, applicant.fullName);
         await writeFile(resumePath, pdf);
 
-        const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+        const context = await browser!.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
         const page = await context.newPage();
         // Set once the submit intent is recorded: from then on an error means
         // "may have been sent", which goes to the user instead of a retry.
@@ -324,7 +327,7 @@ async function main() {
       }
     }
   } finally {
-    await browser.close();
+    await browser?.close();
     await writeFile(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
   }
 

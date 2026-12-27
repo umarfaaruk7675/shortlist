@@ -24,10 +24,10 @@ const SCAN = [
 ] as const;
 
 const WEIGHTS = [
-  { label: 'Hard requirements you can evidence', w: '55%', fill: 88 },
-  { label: 'Title alignment', w: '20%', fill: 92 },
-  { label: 'Nice-to-haves', w: '15%', fill: 60 },
-  { label: 'Years against the stated bar', w: '10%', fill: 70 },
+  { label: 'Hard requirements you can evidence', w: '50%', fill: 88 },
+  { label: 'Years against the stated bar', w: '25%', fill: 70 },
+  { label: 'Title alignment', w: '15%', fill: 92 },
+  { label: 'Nice-to-haves', w: '10%', fill: 60 },
 ];
 
 const TRACK = [

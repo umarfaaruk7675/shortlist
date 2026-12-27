@@ -117,7 +117,19 @@ export async function GET(request: NextRequest) {
   let totalQueued = 0;
   const perUser: Array<{ user: string; matches: number; queued: number }> = [];
 
-  for (const u of users) {
+  // Stop before the platform kills the function, and start at a different user
+  // each day so the same people are not always the ones left out.
+  const TIME_BUDGET_MS = 240_000;
+  const offset = Math.floor(Date.now() / 86_400_000) % users.length;
+  let skippedUsers = 0;
+
+  for (let n = 0; n < users.length; n++) {
+    if (Date.now() - started > TIME_BUDGET_MS) {
+      skippedUsers = users.length - n;
+      console.error(`match run out of time; ${skippedUsers} user(s) left for the next run`);
+      break;
+    }
+    const u = users[(offset + n) % users.length]!;
     try {
       const r = await scoreAndStore(supabase, u, jobs);
       totalMatches += r.matches;
@@ -132,6 +144,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     users: users.length,
+    skippedUsers,
     jobsConsidered: jobs.length,
     matches: totalMatches,
     queued: totalQueued,

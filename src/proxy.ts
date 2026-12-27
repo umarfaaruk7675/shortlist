@@ -37,11 +37,20 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Signed-in visitors have no business on the sign-in page or the landing
+  // page: send them to the app. /auth/* (the OAuth callback) is left alone.
+  if (user && (path === '/login' || path === '/')) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/dashboard';
+    url.search = '';
+    return NextResponse.redirect(url);
+  }
+
   return response;
 }
 
 // Only pages that need a session. API routes check the user themselves, and
 // the public pages need no auth round trip on every click.
 export const config = {
-  matcher: ['/dashboard/:path*', '/onboarding/:path*', '/login', '/auth/:path*'],
+  matcher: ['/', '/dashboard/:path*', '/onboarding/:path*', '/login', '/auth/:path*'],
 };

@@ -5,6 +5,7 @@ import { rescoreAfterResumeChange } from '@/lib/match/run';
 import { parse, resumeSchema, preferencesSchema } from '@/lib/validation';
 import { rateLimit } from '@/lib/ratelimit';
 import { inventoryResume } from '@/lib/match/keywords';
+import { saveDefaultResume } from '@/lib/resume/save';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -47,19 +48,11 @@ export async function POST(request: NextRequest) {
 
   // Both writes go through the user-scoped client, so RLS is the thing
   // enforcing that these rows belong to this user — not the user_id we pass.
-  const { error: resumeErr } = await supabase
-    .from('resumes')
-    .upsert(
-      {
-        user_id: user.id,
-        label: resume.label,
-        storage_path: `inline:${user.id}`,
-        parsed_text: resume.text,
-        parsed: { skills: [...inventory.keys()] },
-        is_default: true,
-      },
-      { onConflict: 'user_id,label' }
-    );
+  const { error: resumeErr } = await saveDefaultResume(supabase, user.id, {
+    parsed_text: resume.text,
+    parsed: { skills: [...inventory.keys()] },
+    label: resume.label,
+  });
 
   if (resumeErr) {
     console.error('resume save failed', resumeErr.message);

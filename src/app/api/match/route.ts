@@ -37,18 +37,25 @@ export async function POST(request: NextRequest) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const { id, action } = parsed.data;
 
+  // Restoring must not launder a held match into an auto-apply candidate:
+  // scoring held it because of a gap (unmet must-have or disqualifier), and
+  // passing on it overwrote that status. The gaps are still stored on the
+  // row, so put it back where scoring left it.
+  let restoreTo: 'new' | 'held' = 'new';
+  if (action === 'restore') {
+    const { data: row } = await supabase.from('matches').select('gaps').eq('id', id).maybeSingle();
+    if (Array.isArray(row?.gaps) && row.gaps.length > 0) restoreTo = 'held';
+  }
+
   const patch =
     action === 'save' ? { saved: true }
     : action === 'unsave' ? { saved: false }
     : action === 'pass' ? { status: 'dismissed' as const }
-    : { status: 'new' as const };
+    : { status: restoreTo };
 
-  const { data, error } = await supabase
-    .from('matches')
-    .update(patch)
-    .eq('id', id)
-    .select('id')
-    .maybeSingle();
+  let update = supabase.from('matches').update(patch).eq('id', id);
+  if (action === 'restore') update = update.eq('status', 'dismissed');
+  const { data, error } = await update.select('id').maybeSingle();
 
   if (error) {
     console.error('match update failed', error.message);

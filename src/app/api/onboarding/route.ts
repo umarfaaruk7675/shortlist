@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { saveDefaultResume } from '@/lib/resume/save';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { scoreUserSoon } from '@/lib/match/run';
@@ -66,17 +67,10 @@ export async function POST(request: NextRequest) {
   if (d.resumeText && d.resumeText.length >= 120) {
     const inventory = inventoryResume(d.resumeText);
     skills = inventory.size;
-    const { error } = await supabase.from('resumes').upsert(
-      {
-        user_id: user.id,
-        label: 'Default',
-        storage_path: `inline:${user.id}`,
-        parsed_text: d.resumeText,
-        parsed: { skills: [...inventory.keys()] },
-        is_default: true,
-      },
-      { onConflict: 'user_id,label' }
-    );
+    const { error } = await saveDefaultResume(supabase, user.id, {
+      parsed_text: d.resumeText,
+      parsed: { skills: [...inventory.keys()] },
+    });
     if (error) {
       console.error('resume save failed', error.message);
       return NextResponse.json({ error: 'Details saved, but the resume did not' }, { status: 500 });

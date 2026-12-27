@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 
 /**
  * Deletes the signed-in user's account and everything tied to it: the resume
- * file in storage, then the auth user, which cascades to profile, resume,
+ * file and the form screenshots in storage, then the auth user, which cascades to profile, resume,
  * preferences, matches and applications. Needs { confirm: "DELETE" }.
  */
 export async function POST(request: NextRequest) {
@@ -24,6 +24,14 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
   await admin.storage.from('resumes').remove([`${user.id}/resume.pdf`, `${user.id}/resume.docx`]).catch(() => undefined);
+  // Screenshots of filled-in forms hold name, phone and answers, and storage
+  // does not cascade with the auth user. Page by page until none are left.
+  for (let i = 0; i < 50; i++) {
+    const { data: shots } = await admin.storage.from('previews').list(user.id, { limit: 100 });
+    if (!shots?.length) break;
+    const { error: rmErr } = await admin.storage.from('previews').remove(shots.map((f) => `${user.id}/${f.name}`));
+    if (rmErr) { console.error('preview cleanup failed', rmErr.message); break; }
+  }
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) {
     console.error('account delete failed', error.message);

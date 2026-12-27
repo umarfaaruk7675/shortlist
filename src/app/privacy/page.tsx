@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: `Privacy policy | ${BRAND}`, descript
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy policy" updated="20 December 2026">
+    <LegalPage title="Privacy policy" updated="28 December 2026">
       <p>{BRAND} helps you find jobs that fit your resume and, if you switch it on, applies to them for you. This page explains what we collect, why, who helps us process it, and how you can see or delete it. We wrote it in plain words on purpose.</p>
 
       <h2>What we collect</h2>
@@ -15,7 +15,7 @@ export default function Privacy() {
         <li><b>Resume:</b> the file you upload (PDF or .docx), the text we read from it, and anything you enter in the resume builder.</li>
         <li><b>Profile details for application forms:</b> name, phone, address, links such as LinkedIn, expected salary, citizenship, and your answers about work eligibility and sponsorship.</li>
         <li><b>Job preferences:</b> titles, countries, experience level, companies to skip, and auto apply settings.</li>
-        <li><b>Activity:</b> the jobs matched to you, the ones you save or pass on, and every application we prepare or send, with its status.</li>
+        <li><b>Activity:</b> the jobs matched to you, the ones you save or pass on, and every application we prepare or send, with its status and a picture of the filled-in form.</li>
       </ul>
       <p><b>If you post a job as an employer,</b> we keep the job details, your name and your work email. The email is used only to send the verification code and is not shown to candidates; the apply email or link you give is.</p>
       <p>We do not ask for, and auto apply never fills in, demographic questions such as gender, race, caste, religion, disability or veteran status. Those are left for you.</p>
@@ -41,8 +41,11 @@ export default function Privacy() {
       </ul>
       <p>Some of these services may process data outside India.</p>
 
+      <h2>Cookies and browser storage</h2>
+      <p>We use only the cookies needed to keep you signed in. There are no advertising or analytics cookies. Your browser also remembers your light or dark theme and any unsaved resume draft on your own device.</p>
+
       <h2>How long we keep it</h2>
-      <p>We keep your data while your account is open. Job postings are removed after they close. When you delete your account, your resume file, profile, preferences, matches and application history are deleted straight away. Applications already sent stay with the employers you sent them to.</p>
+      <p>We keep your data while your account is open. Job postings are removed after they close. When you delete your account, your resume file, form pictures, profile, preferences, matches and application history are deleted straight away. Applications already sent stay with the employers you sent them to.</p>
 
       <h2>Your choices and rights</h2>
       <ul>

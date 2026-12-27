@@ -16,18 +16,22 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!user) redirect('/login');
 
   // Both reads at once: each is a round trip to the database.
-  const since = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
-  const [{ data: prefs }, { count: todayCount }] = await Promise.all([
+  // Same rule as queueEligible: the day starts at midnight UTC, and waiting or
+  // running applications already hold a slot.
+  const since = new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString();
+  const [{ data: prefs }, { count: todayCount }, { count: waiting }] = await Promise.all([
     supabase.from('user_preferences').select('onboarded_at, daily_cap').eq('user_id', user.id).maybeSingle(),
     supabase.from('applications').select('id', { count: 'exact', head: true })
       .eq('user_id', user.id).eq('status', 'submitted').gte('submitted_at', since),
+    supabase.from('applications').select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id).in('status', ['queued', 'running']),
   ]);
 
   // A half-set-up account has nothing to show, so send it to setup first.
   if (!prefs?.onboarded_at) redirect('/onboarding');
 
   const cap = prefs.daily_cap ?? 20;
-  const left = Math.max(0, cap - (todayCount ?? 0));
+  const left = Math.max(0, cap - (todayCount ?? 0) - (waiting ?? 0));
 
   return (
     <div className="app">
