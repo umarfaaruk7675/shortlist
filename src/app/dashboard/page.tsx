@@ -1,3 +1,4 @@
+import { needsYouSummary } from '@/lib/needs-you';
 import Link from 'next/link';
 import { ArrowRight, MapPin, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { FadeIn } from '@/components/motion';
@@ -54,14 +55,6 @@ function ago(iso: string | null) {
 function short(iso: string | null) {
   if (!iso) return '\u2014';
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-}
-
-/** What a test run found on the form, for applications that are still queued. */
-function testNote(a: { status: string; last_error: string | null }): string | null {
-  const m = a.status === 'queued' ? /^Dry run: (?:Would stop: )?(.+)$/s.exec(a.last_error ?? '') : null;
-  if (!m) return null;
-  const note = m[1]!.replace(/^No honest answer on file for /, 'Needs your answer: ');
-  return note.length > 110 ? `${note.slice(0, 107)}...` : note;
 }
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
@@ -208,7 +201,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <td className="dim">{a.jobs?.title ?? '\u2014'}</td>
                   <td className="dim">{a.resumes?.label ?? 'Default'}</td>
                   <td><span className={`badge b-${a.status}`}>{a.status.replace('_', ' ')}</span>
-                    {testNote(a) && <span className="why">{testNote(a)}</span>}
+                    {a.status === 'needs_human' && <span className="why">{needsYouSummary(a.needs_human_reason)}</span>}
+                    {a.status === 'failed' && a.last_error && <span className="why">{a.last_error.slice(0, 110)}</span>}
                   </td>
                   <td className="dim">{short(a.submitted_at ?? a.queued_at)}</td>
                 </tr>
@@ -219,9 +213,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </FadeIn>
 
       <p className="page-note">
-        {allApps.some((a) => testNote(a))
-          ? <>Auto apply is in test mode: forms are filled in and checked, but nothing has been sent to these employers yet. </>
-          : <>With Auto apply on, matching roles are sent every two hours and show up here. </>}
+        {allApps.length > 0 && !allApps.some((a) => a.status === 'submitted') && 'Nothing has been sent to an employer yet. '}
+        With Auto apply on, forms are filled in every two hours; the ones that need an answer from you wait under Needs you.
         Every Apply button opens the employer&apos;s own posting if you would rather send one yourself.
       </p>
     </>

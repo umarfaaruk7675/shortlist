@@ -1,3 +1,4 @@
+import { needsYouLines } from '@/lib/needs-you';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { FadeIn, Stagger, StaggerItem } from '@/components/motion';
@@ -144,7 +145,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
                       <td className="dim">{r.resumes?.label ?? 'Default'}</td>
                       <td>
                         <span className={`badge b-${r.status}`}>{r.status.replace('_', ' ')}</span>
-                        {r.needs_human_reason && <span className="why">{r.needs_human_reason}</span>}
+                        {r.status === 'needs_human' && needsYouLines(r.needs_human_reason).map((l) => <span className="why" key={l}>{l}</span>)}
                         {(r.status === 'needs_human' || r.status === 'failed' || (r.status === 'queued' && /^Dry run: (?!Ready)/.test(r.last_error ?? ''))) && r.jobs?.apply_url && (
                           <a className="link" style={{ display: 'inline-block', marginTop: 6, fontSize: 12.5 }} href={r.jobs.apply_url} target="_blank" rel="noopener noreferrer nofollow">
                             Apply yourself &rarr;

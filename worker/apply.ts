@@ -138,6 +138,18 @@ async function recordPreview(supabase: SupabaseClient, app: AppRow, outcome: Out
       : outcome.status === 'cancelled' ? outcome.reason
       : '';
   if (!note) return;
+  // Waiting on the user is the same in a test run: it belongs under Needs you,
+  // not in the queue, where nothing would ever move it.
+  const waiting = outcome.status === 'needs_human' ? outcome.reason
+    : outcome.status === 'dry_run' && outcome.stops.length ? [...new Set(outcome.stops)].slice(0, 12).join('\n').slice(0, 1500)
+    : null;
+  if (waiting) {
+    const answers = Object.fromEntries(outcome.answers.filter((a) => a.action !== 'skip').map((a) => [a.label, a.value ?? a.action]));
+    const { error } = await supabase.from('applications')
+      .update({ status: 'needs_human', needs_human_reason: waiting, answers, last_error: null }).eq('id', app.id).eq('status', 'queued');
+    if (error) console.error(`could not save result ${app.id.slice(0, 8)}:`, redact(error.message));
+    return;
+  }
   // A posting that is gone will not come back: say so in a test run too.
   if (outcome.status === 'failed' && !outcome.retry) {
     const { error } = await supabase.from('applications')

@@ -323,7 +323,7 @@ export async function applyOnPage(
 
   if (stops.length) {
     if (!opts.submit) return { status: 'dry_run', answers, stops };
-    return { status: 'needs_human', reason: stops.slice(0, 3).join('; ').slice(0, 400), answers };
+    return { status: 'needs_human', reason: [...new Set(stops)].slice(0, 12).join('\n').slice(0, 1500), answers };
   }
   if (!opts.submit) return { status: 'dry_run', answers, stops };
 
