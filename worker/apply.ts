@@ -40,6 +40,7 @@ import { analyzeJd, computeCoverage, estimateYears, inventoryResume } from '../s
 import { buildTailorPrompt, surfaceableKeywords, validateFactsPreserved, validateNoFabrication, validateNoNewTerms } from '../src/lib/tailor';
 import { completeOrNull } from '../src/lib/llm';
 import { countriesIn } from '../src/lib/geo';
+import { resolveWork } from '../src/lib/work-auth';
 import { renderResumePdf, unsupportedLetters } from '../src/lib/resume/pdf';
 import { resumeDataSchema } from '../src/lib/resume/schema';
 
@@ -86,7 +87,7 @@ async function nextBatch(supabase: SupabaseClient): Promise<AppRow[]> {
 }
 
 interface WorkAuth {
-  countries?: { country: string; authorized: boolean | null; needsSponsorship: boolean | null }[];
+  countries?: { country: string; authorized: boolean | null; needsSponsorship: boolean | null; basis?: string }[];
   answers?: Record<string, string>;
   citizenship?: string[];
   details?: unknown;
@@ -114,6 +115,17 @@ async function load(supabase: SupabaseClient, app: AppRow) {
   // A failed read is an outage, not a closed job or a missing resume.
   const readError = jobErr ?? profErr ?? resErr ?? null;
   return { readError, given, saved, job, profile, resume, prefs, score: (match?.score as number | undefined) ?? null, email: auth?.user?.email ?? profile?.email ?? '' };
+}
+
+/** Whether the employer's public Ashby listing still has this job. */
+async function ashbyLists(slug: string | undefined, id: string | null | undefined): Promise<boolean> {
+  if (!slug || !id || !/^[\w .-]+$/.test(slug)) return false;
+  try {
+    const res = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}`, { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) return false;
+    const { jobs } = await res.json() as { jobs?: { id: string; isListed?: boolean }[] };
+    return !!jobs?.some((j) => j.id === id && j.isListed !== false);
+  } catch { return false; }
 }
 
 /** Reword the resume for this job, or return the original if anything is off. */
@@ -180,7 +192,10 @@ async function recordPreview(supabase: SupabaseClient, app: AppRow, outcome: Out
     return;
   }
   const { error } = await supabase.from('applications')
-    .update({ last_error: `Dry run: ${note}`.slice(0, 500) })
+    .update({
+      last_error: `Dry run: ${note}`.slice(0, 500),
+      ...(outcome.answers.length ? { answers: Object.fromEntries(outcome.answers.filter((a) => a.action !== 'skip').map((a) => [a.label, a.value ?? a.action])) } : {}),
+    })
     .eq('id', app.id).eq('status', 'queued');
   if (error) console.error(`could not save preview ${app.id.slice(0, 8)}:`, redact(error.message));
 }
@@ -308,7 +323,7 @@ async function main() {
           postalCode: profile?.postal_code ?? '', addressLine: profile?.address_line ?? '',
           linkedinUrl: profile?.linkedin_url ?? '', websiteUrl: details.portfolio || (profile?.website_url ?? ''),
           expectedSalary: profile?.expected_salary ?? '',
-          workCountries: wa.countries ?? [], answers: wa.answers ?? {}, jobCountry,
+          workCountries: (wa.countries ?? []).map((c) => resolveWork(c, wa.citizenship ?? [])), answers: wa.answers ?? {}, jobCountry,
           citizenship: wa.citizenship ?? [], given, saved,
           details,
           education: educationFor(details, educationFacts(
@@ -329,6 +344,7 @@ async function main() {
           : await resumePdf(cv.text, applicant.fullName);
         await writeFile(resumePath, pdf);
 
+        const board = (job.companies as { board_slug?: string } | null)?.board_slug;
         const context = await browser!.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
         const page = await context.newPage();
         // A live run already shows as running; a test run says so in the note.
@@ -337,7 +353,6 @@ async function main() {
         // "may have been sent", which goes to the user instead of a retry.
         let intentRecorded = false;
         try {
-          const board = (job.companies as { board_slug?: string } | null)?.board_slug;
           outcome = await applyOnPage(page, await applyAddress({ ...job, board_slug: board }), applicant, resumePath, {
             submit: LIVE, screenshot: path.join(dir, 'form.jpg'),
             beforeSubmit: async () => {
@@ -352,6 +367,11 @@ async function main() {
             : { status: 'failed', error: err instanceof Error ? err.message.split('\n')[0]! : String(err), retry: true, answers: [] };
         } finally {
           await context.close();
+        }
+        // Some employers list jobs on Ashby but take applications only on their own
+        // site: the hosted page is missing while the listing is still open.
+        if (outcome.status === 'failed' && outcome.error === JOB_CLOSED && job.provider === 'ashby' && await ashbyLists(board, job.ats_job_id)) {
+          outcome = { status: 'needs_human', reason: 'This employer takes applications only on its own site. Open the job and apply there.', answers: [] };
         }
         console.log(`  resume: ${cv.note}`);
         resumeNote = cv.note;

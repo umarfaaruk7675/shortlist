@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { saveDefaultResume } from '@/lib/resume/save';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { resolveWork } from '@/lib/work-auth';
 import { scoreUserSoon } from '@/lib/match/run';
 import { parse, onboardingSchema } from '@/lib/validation';
 import { rateLimit } from '@/lib/ratelimit';
@@ -60,7 +61,7 @@ export async function POST(request: NextRequest) {
     location: placeParts.length ? placeParts.join(', ') : null,
     expected_salary: d.expectedSalary || null,
     linkedin_url: d.linkedinUrl || null,
-    work_auth: { citizenship: d.citizenship, countries: d.workCountries, answers: d.answers, details },
+    work_auth: { citizenship: d.citizenship, countries: d.workCountries.map((c) => resolveWork(c, d.citizenship)), answers: d.answers, details },
     updated_at: new Date().toISOString(),
   });
 

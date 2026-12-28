@@ -9,6 +9,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, FileCheck2, PenLine, Upload, X } f
 import { COUNTRIES, AUTH_BASIS } from '@/lib/countries';
 import { STASH_KEY } from '@/components/HeroUpload';
 import { Category } from '@/components/Category';
+import { isSettled } from '@/lib/work-auth';
 import { FormDetailsFields } from '@/components/FormDetailsFields';
 import { detailsFromResume, formDetailsSchema, type FormDetails } from '@/lib/form-details';
 import { EASE } from '@/components/motion';
@@ -475,16 +476,32 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                             <X /> Remove
                           </button>
                         </div>
-                        <div className="ob-q">Are you legally authorised to work in {wc.country}?</div>
-                        {yn(wc.authorized, (v) => patchCountry(wc.country, { authorized: v }))}
-                        <div className="ob-q">Will you now or in future need sponsorship in {wc.country}?</div>
-                        {yn(wc.needsSponsorship, (v) => patchCountry(wc.country, { needsSponsorship: v }))}
-                        <div className="ob-q">Authorisation basis</div>
-                        <select className="input" aria-label={`Authorisation basis in ${wc.country}`}
-                          value={wc.basis} onChange={(e) => patchCountry(wc.country, { basis: e.target.value })}>
-                          <option value="">Select a status…</option>
-                          {AUTH_BASIS.map((b) => <option key={b} value={b}>{b}</option>)}
-                        </select>
+                        {citizenship.includes(wc.country) ? (
+                          <p className="hint">You are a citizen here, so we tell employers you need no visa or sponsorship.</p>
+                        ) : (
+                          <>
+                            <div className="ob-q">Your status in {wc.country}</div>
+                            <select className="input" aria-label={`Your status in ${wc.country}`}
+                              value={wc.basis} onChange={(e) => patchCountry(wc.country, { basis: e.target.value, ...(e.target.value === 'Not authorised yet' ? { authorized: false } : {}) })}>
+                              <option value="">Choose one</option>
+                              {AUTH_BASIS.map((b) => <option key={b} value={b}>{b}</option>)}
+                            </select>
+                            {isSettled(wc, citizenship) ? (
+                              <p className="hint">We tell employers you need no visa or sponsorship.</p>
+                            ) : (
+                              <>
+                                {wc.basis !== 'Not authorised yet' && (
+                                  <>
+                                    <div className="ob-q">Can you legally work in {wc.country} today?</div>
+                                    {yn(wc.authorized, (v) => patchCountry(wc.country, { authorized: v }))}
+                                  </>
+                                )}
+                                <div className="ob-q">Will an employer in {wc.country} need to sponsor your visa?</div>
+                                {yn(wc.needsSponsorship, (v) => patchCountry(wc.country, { needsSponsorship: v }))}
+                              </>
+                            )}
+                          </>
+                        )}
                       </motion.div>
                     ))}
                   </AnimatePresence>

@@ -4,6 +4,7 @@ import { ResumePanel } from '@/components/ResumePanel';
 import { PdfPreview } from '@/components/PdfPreview';
 import { DeleteAccount } from '@/components/DeleteAccount';
 import { AutoApplyStatus } from '@/components/AutoApplyStatus';
+import { resolveWork } from '@/lib/work-auth';
 import { Category } from '@/components/Category';
 import { SavedAnswers, type SavedAnswer } from '@/components/SavedAnswers';
 import { readDetails } from '@/lib/form-details';
@@ -105,7 +106,7 @@ export default async function Profile() {
 
         <Category group="profile" title="Work eligibility" note={(wa.countries ?? []).map((c) => c.country).slice(0, 2).join(', ') || 'Not set'}>
           {(wa.countries ?? []).length === 0 && <p className="fine">No countries added yet.</p>}
-          {(wa.countries ?? []).map((c) => (
+          {(wa.countries ?? []).map((c) => resolveWork(c, wa.citizenship ?? [])).map((c) => (
             <div className="elig" key={c.country}>
               <b>{c.country}</b>
               <span>Authorised: {yn(c.authorized)}</span>

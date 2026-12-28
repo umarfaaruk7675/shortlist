@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FILLING_NOTE, flowNote, flowOf, isWorking } from '../src/lib/flow';
+import { resolveWork } from '../src/lib/work-auth';
 import { isPublic } from '../src/lib/routes';
 import { inventoryResume } from '../src/lib/match/keywords';
 import { listJobsSafe } from '../src/lib/ats/connectors';
@@ -142,6 +143,13 @@ async function main() {
   const read = detailsFromResume('Asha R\nEDUCATION\nB.Tech in Computer Science, Osmania University Jun 2020 - May 2024\nSKILLS\nPython, SQL');
   assert.ok(/Osmania/.test(read.school ?? '') && read.eduEnd === '2024-05', JSON.stringify(read));
   assert.equal(educationFor({ ...emptyDetails(), school: 'JNTU', degree: 'M.Tech', eduEnd: '2025-06' }, null)!.endYear, 2025);
+  // A citizen ticking "needs sponsorship" at home must not be sent to employers.
+  const wc = { country: 'India', authorized: true, needsSponsorship: true, basis: 'Permanent resident' };
+  assert.equal(resolveWork(wc, ['India']).needsSponsorship, false);
+  assert.equal(resolveWork({ ...wc, basis: '' }, ['India']).needsSponsorship, false);
+  assert.equal(resolveWork({ ...wc, basis: 'Work visa / permit' }, ['Nepal']).needsSponsorship, true);
+  assert.equal(resolveWork({ ...wc, country: 'Germany', basis: 'Not authorised yet', needsSponsorship: false }, ['India']).authorized, null);
+
   // Indian forms ask the same few things in many ways.
   assert.equal(salaryAs('Expected CTC (in lakhs)', '\u20b912,00,000'), '12');
   assert.equal(salaryAs('Expected CTC in LPA', '6.5 LPA'), '6.5');
