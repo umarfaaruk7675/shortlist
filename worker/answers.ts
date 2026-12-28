@@ -132,40 +132,47 @@ function valueFor(label: string, a: Applicant): { value: string | null; why: str
     return PRIVACY_ONLY.test(l) && !OTHER_CONSENT.test(l) ? 'consent' : 'other-consent';
   }
 
+  // "Have you shipped models on mobile?" is about skills, not a phone number.
+  // Contact and address details only go into fields that ask for them.
+  const aboutSkills = has(l, /\b(experience|experienced|describe|explain|have you|how (many|much|would|do|have)|why|tell us|proficien\w*|familiar|worked (with|on)|built|deployed|knowledge)\b/);
+  if (!aboutSkills) {
   if (has(l, /first name|given name|forename/)) return { value: a.firstName, why: 'first name' };
   if (has(l, /last name|family name|surname/)) return { value: a.lastName, why: 'last name' };
   if (has(l, /preferred name/)) return { value: a.firstName, why: 'first name as preferred name' };
   if (has(l, /^(full )?name\b|your name|legal name/)) return { value: a.fullName, why: 'full name' };
   if (has(l, /e-?mail/)) return { value: a.email, why: 'email' };
-  if (has(l, /phone|mobile|contact number/)) return { value: a.phone, why: 'phone' };
+  if (has(l, /\bphone\b|\bmobile( (number|no\.?|phone))?\s*\*?$|contact number/)) return { value: a.phone, why: 'phone' };
   if (has(l, /linkedin/)) return { value: a.linkedinUrl, why: 'LinkedIn' };
   if (has(l, /website|portfolio|personal site|github/)) return { value: a.websiteUrl, why: 'website' };
+  }
 
   if (has(l, /(authori[sz]ed|eligible|legally (able|allowed|permitted)|right) to work/)) {
     const c = authFor(a, label);
     return { value: yesNo(c?.authorized), why: c ? `work authorisation in ${c.country}` : 'work authorisation' };
   }
-  if (has(l, /sponsor|visa/)) {
+  if (has(l, /sponsor|\bvisas?\b/)) {
     const c = authFor(a, label);
     return { value: yesNo(c?.needsSponsorship), why: c ? `sponsorship in ${c.country}` : 'sponsorship' };
   }
   if (has(l, /relocat/)) return { value: storedAnswer(a, 'relocate'), why: 'relocation' };
   if (has(l, /(start|join) (immediately|right away)|immediate(ly)? available|notice period of 0/)) return { value: storedAnswer(a, 'startNow'), why: 'start immediately' };
-  if (has(l, /(in[- ]person|on[- ]?site|office|hybrid)/) && has(l, /(work|open|able|comfortable|willing)/)) return { value: storedAnswer(a, 'inPerson'), why: 'in-person work' };
+  if (has(l, /(in[- ]person|on[- ]?site|office|hybrid)/) && has(l, /(work|open|able|comfortable|willing)/) && !has(l, /(microsoft|ms) office/) && !aboutSkills) return { value: storedAnswer(a, 'inPerson'), why: 'in-person work' };
   if (has(l, /transport/)) return { value: storedAnswer(a, 'transport'), why: 'transport' };
   if (has(l, /accommodation/)) return { value: storedAnswer(a, 'accommodations'), why: 'accommodations' };
   if (has(l, /(salary|compensation|ctc|pay) (expectation|requirement|expected)|expected (salary|ctc|compensation)|desired (salary|pay)/)) return { value: a.expectedSalary || null, why: 'expected salary' };
 
-  if (has(l, /postal|zip|pin ?code/)) return { value: a.postalCode, why: 'postcode' };
+  if (!aboutSkills) {
+  if (has(l, /postal|\bzip\b|pin ?code/)) return { value: a.postalCode, why: 'postcode' };
   if (has(l, /street|address line|^address/)) return { value: a.addressLine, why: 'address' };
-  if (has(l, /\bcity\b|town/)) return { value: a.city, why: 'city' };
-  if (has(l, /\bstate\b|province|region/)) return { value: a.state, why: 'state' };
+  if (has(l, /\bcity\b|\btown\b/)) return { value: a.city, why: 'city' };
+  if (has(l, /\bstate\b|\bprovince\b|\bregion\b/)) return { value: a.state, why: 'state' };
   if (has(l, /country/) && !has(l, /(authori|eligib|sponsor)/)) return { value: a.country, why: 'country' };
   if (has(l, /(current )?location|where are you (based|located)/)) {
     const v = [a.city, a.state, a.country].filter(Boolean).join(', ');
     return { value: v || null, why: 'location' };
   }
-  if (has(l, /how did you (hear|find|learn)|source|referr(al|ed) (source|by)/) && !has(l, /name/)) {
+  }
+  if (has(l, /how did you (hear|find|learn)|\bsource\b|referr(al|ed) (source|by)/) && !has(l, /name/)) {
     return { value: 'Company website', why: 'how you heard' };
   }
   return { value: null, why: 'no matching answer' };

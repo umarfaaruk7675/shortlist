@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { inventoryResume } from '../src/lib/match/keywords';
 import { listJobsSafe } from '../src/lib/ats/connectors';
+import { decide } from '../worker/answers';
 import { jobFitsCountries } from '../src/lib/geo';
 import { scoreBatch } from '../src/lib/match/pipeline';
 import { saveDefaultResume } from '../src/lib/resume/save';
@@ -57,6 +58,14 @@ async function main() {
   // Remote roles tied to a place are not open to someone in India.
   for (const l of ['Remote', 'remote ', '100% Remote', 'Fully remote', 'Remote - India', 'Remote, APAC', 'Remote - Global', 'Remote (Work from home)', '']) assert.ok(jobFitsCountries(l, true, ['India']), l);
   for (const l of ['Remote - MX', 'Remote, Iowa', 'Remote UT', 'Remote - MD', 'Remote, AMER', 'North Dakota-Remote', 'Remote - US', 'Remote, Uruguay']) assert.ok(!jobFitsCountries(l, true, ['India']), l);
+  // Contact details never land in a question about skills.
+  const me = { firstName: 'Ada', lastName: 'L', fullName: 'Ada L', email: 'a@b.c', phone: '+91 1', city: 'Pune', state: 'MH', country: 'India', postalCode: '1', addressLine: 'x', linkedinUrl: 'li', websiteUrl: 'web', expectedSalary: '', workCountries: [], answers: { inPerson: 'Yes' }, jobCountry: 'India' };
+  const ask = (label: string) => decide({ label, kind: 'text', required: true, options: [] }, me);
+  for (const q of ['Have you deployed models on mobile, edge, or other resource-constrained hardware?', 'Describe your email marketing experience', 'How many years of GitHub experience do you have?', 'Which resource would you need?', 'Are you comfortable with Microsoft Office?', 'Experience working across regions, city and state projects'])
+    assert.equal(ask(q).action, 'stop', q);
+  for (const [q, v] of [['Phone number', '+91 1'], ['Mobile', '+91 1'], ['Mobile number *', '+91 1'], ['Email', 'a@b.c'], ['Which country are you currently based in?', 'India'], ['City', 'Pune'], ['Name', 'Ada L'], ['Portfolio website', 'web']] as const) {
+    const d = ask(q); assert.ok(d.action === 'fill' && d.value === v, q);
+  }
   console.log('regressions ok');
 }
 main().catch((e) => { console.error(e); process.exit(1); });
