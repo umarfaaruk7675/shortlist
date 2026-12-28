@@ -46,7 +46,7 @@ export function ResumePanel({ skills, hasResume, children }: { skills: string[];
   }
 
   return (
-    <div className="card-body">
+    <div>
       <div className="resbar">
         <Link className="btn btn-primary btn-sm" href="/onboarding/resume?next=/dashboard/settings">
           <PencilLine /> {hasResume ? 'Edit in resume builder' : 'Build my resume'}

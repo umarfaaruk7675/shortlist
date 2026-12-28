@@ -2,8 +2,6 @@ import { AnswerQuestions } from '@/components/AnswerQuestions';
 import type { PendingQuestion } from '@/lib/form-answers';
 import { needsYouLines } from '@/lib/needs-you';
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
-import { FadeIn, Stagger, StaggerItem } from '@/components/motion';
 import { createClient, getUser } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -22,13 +20,16 @@ interface SavedRow {
   jobs: { title: string; location: string | null; is_remote: boolean; apply_url: string; companies: { name: string } | null } | null;
 }
 
-const STAGES = [
-  { id: 'queued', label: 'Queued', hint: 'Waiting for a worker' },
-  { id: 'running', label: 'In flight', hint: 'Being filled in' },
-  { id: 'submitted', label: 'Submitted', hint: 'Sent to the employer' },
-  { id: 'needs_human', label: 'Needs you', hint: 'Blocked on a question' },
-  { id: 'failed', label: 'Failed', hint: 'Something went wrong' },
+const VIEWS: { id: string; label: string; has: string[] | null }[] = [
+  { id: 'all', label: 'All', has: null },
+  { id: 'needs', label: 'Needs you', has: ['needs_human'] },
+  { id: 'progress', label: 'In progress', has: ['queued', 'running'] },
+  { id: 'submitted', label: 'Submitted', has: ['submitted'] },
+  { id: 'failed', label: 'Failed', has: ['failed'] },
+  { id: 'skipped', label: 'Skipped', has: ['abandoned'] },
 ];
+
+const STATUS: Record<string, string> = { queued: 'Queued', running: 'Applying', submitted: 'Submitted', needs_human: 'Needs you', failed: 'Failed', abandoned: 'Skipped' };
 
 function short(iso: string | null) {
   if (!iso) return '\u2014';
@@ -36,7 +37,7 @@ function short(iso: string | null) {
 }
 
 export default async function Tracker({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const { view = 'pipeline' } = await searchParams;
+  const { view = 'all' } = await searchParams;
   const supabase = await createClient();
   const user = await getUser();
 
@@ -71,109 +72,65 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
   const rows = apps ?? [];
   const savedRows = saved ?? [];
   const onSaved = view === 'saved';
-
-  const dash = '\u2014';
+  const current = VIEWS.find((v) => v.id === view) ?? VIEWS[0];
+  const inView = (has: string[] | null) => (has ? rows.filter((r) => has.includes(r.status)) : rows);
+  const shown = inView(current.has);
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Tracker</h1>
-          <p>{rows.length} applications · {savedRows.length} saved</p>
-        </div>
-      </div>
+      <header className="v2-head"><h1>Tracker</h1></header>
 
-      <div className="tabrow standalone">
-        <Link href="/dashboard/applications" scroll={false} className={`tabchip${onSaved ? '' : ' on'}`}>Pipeline <em>{rows.length}</em></Link>
-        <Link href="/dashboard/applications?view=saved" scroll={false} className={`tabchip${onSaved ? ' on' : ''}`}>Saved <em>{savedRows.length}</em></Link>
-      </div>
+      <nav className="v2-filter" aria-label="Filter applications">
+        {VIEWS.map((v) => (
+          <Link key={v.id} scroll={false} href={v.id === 'all' ? '/dashboard/applications' : `/dashboard/applications?view=${v.id}`} aria-current={!onSaved && v.id === current.id ? 'true' : undefined}>
+            {v.label} <span>{inView(v.has).length}</span>
+          </Link>
+        ))}
+        <Link scroll={false} href="/dashboard/applications?view=saved" aria-current={onSaved ? 'true' : undefined}>Saved <span>{savedRows.length}</span></Link>
+      </nav>
 
       {onSaved ? (
-        <FadeIn className="card">
-          <div className="card-head"><h2>Saved for later</h2></div>
-          <div className="table-wrap">
-            <table className="tbl">
-              <thead><tr><th>Company</th><th>Role</th><th>Where</th><th>Match</th><th></th></tr></thead>
-              <tbody>
-                {savedRows.length === 0 && (
-                  <tr><td colSpan={5} className="empty-row">Nothing saved. Hit Save on any job card to park it here.</td></tr>
-                )}
-                {savedRows.map((s) => (
-                  <tr key={s.id}>
-                    <td><b>{s.jobs?.companies?.name ?? dash}</b></td>
-                    <td className="dim">{s.jobs?.title ?? dash}</td>
-                    <td className="dim">{s.jobs?.is_remote ? 'Remote' : s.jobs?.location ?? dash}</td>
-                    <td><span className="badge b-score">{s.score}%</span></td>
-                    <td style={{ textAlign: 'right' }}>
-                      {s.jobs?.apply_url && (
-                        <a className="act go" href={s.jobs.apply_url} target="_blank" rel="noopener noreferrer nofollow">Apply <ArrowUpRight /></a>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </FadeIn>
+        savedRows.length === 0 ? <p className="v2-empty">Nothing saved. Tap the bookmark on any job to keep it here.</p> : (
+          <ul className="v2-list">
+            {savedRows.map((r) => (
+              <li className="mrow" key={r.id}>
+                <span className="mrow-score">{r.score}<i>%</i></span>
+                <div className="mrow-main">
+                  <h3>{r.jobs?.title ?? 'Job removed'}</h3>
+                  <p>{[r.jobs?.companies?.name, r.jobs?.is_remote ? 'Remote' : r.jobs?.location].filter(Boolean).join(' \u00b7 ')}</p>
+                </div>
+                {r.jobs?.apply_url && <div className="mrow-act"><a className="btn2" href={r.jobs.apply_url} target="_blank" rel="noopener noreferrer nofollow">Apply</a></div>}
+              </li>
+            ))}
+          </ul>
+        )
+      ) : shown.length === 0 ? (
+        <p className="v2-empty">{rows.length === 0 ? <>Nothing here yet. Apply to a job, or turn on Auto apply in <Link href="/dashboard/settings#auto-apply">Profile</Link>.</> : 'Nothing here.'}</p>
       ) : (
-        <>
-          <Stagger className="stages" onMount>
-            {STAGES.map((st) => {
-              const n = rows.filter((r) => r.status === st.id).length;
-              return (
-                <StaggerItem className={`stage-box${n > 0 ? ' live' : ''}`} key={st.id}>
-                  <b>{n}</b>
-                  <span>{st.label}</span>
-                  <small>{st.hint}</small>
-                </StaggerItem>
-              );
-            })}
-          </Stagger>
-
-          <FadeIn className="card">
-            <div className="card-head"><h2>History</h2><span>LAST 200</span></div>
-            <div className="table-wrap">
-              <table className="tbl">
-                <thead><tr><th>Company</th><th>Role</th><th>Resume</th><th>Status</th><th>Date</th></tr></thead>
-                <tbody>
-                  {rows.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="empty-row">
-                        Nothing here yet. Turn on Auto apply in Profile, or apply from any job card.
-                      </td>
-                    </tr>
+        <ul className="v2-list">
+          {shown.map((r) => {
+            const waiting = r.status === 'needs_human';
+            const stuck = waiting || r.status === 'failed' || (r.status === 'queued' && /^Dry run: (?!Ready)/.test(r.last_error ?? ''));
+            return (
+              <li className="arow" key={r.id}>
+                <div className="mrow-main">
+                  <h3>{r.jobs?.title ?? 'Job removed'}</h3>
+                  <p>{[r.jobs?.companies?.name, short(r.submitted_at ?? r.queued_at)].filter(Boolean).join(' \u00b7 ')}</p>
+                  {waiting && needsYouLines(r.needs_human_reason).map((l) => <p className="mrow-why" key={l}>{l}</p>)}
+                  {waiting && !!r.pending_questions?.length && <AnswerQuestions applicationId={r.id} questions={r.pending_questions} />}
+                  {r.last_error && <p className="mrow-why">{r.last_error.slice(0, 120)}</p>}
+                  {((stuck && r.jobs?.apply_url) || r.preview_url) && (
+                    <p className="mrow-links">
+                      {stuck && r.jobs?.apply_url && <a href={r.jobs.apply_url} target="_blank" rel="noopener noreferrer nofollow">Apply yourself</a>}
+                      {r.preview_url && <a href={r.preview_url} target="_blank" rel="noopener noreferrer">View filled form</a>}
+                    </p>
                   )}
-                  {rows.map((r) => (
-                    <tr key={r.id}>
-                      <td><b>{r.jobs?.companies?.name ?? dash}</b></td>
-                      <td className="dim">{r.jobs?.title ?? dash}</td>
-                      <td className="dim">{r.resumes?.label ?? 'Default'}</td>
-                      <td>
-                        <span className={`badge b-${r.status}`}>{r.status === 'needs_human' ? 'needs you' : r.status}</span>
-                        {r.status === 'needs_human' && needsYouLines(r.needs_human_reason).map((l) => <span className="why" key={l}>{l}</span>)}
-                        {r.status === 'needs_human' && !!r.pending_questions?.length && (
-                          <div><AnswerQuestions applicationId={r.id} questions={r.pending_questions} /></div>
-                        )}
-                        {(r.status === 'needs_human' || r.status === 'failed' || (r.status === 'queued' && /^Dry run: (?!Ready)/.test(r.last_error ?? ''))) && r.jobs?.apply_url && (
-                          <a className="link" style={{ display: 'inline-block', marginTop: 6, fontSize: 12.5 }} href={r.jobs.apply_url} target="_blank" rel="noopener noreferrer nofollow">
-                            Apply yourself &rarr;
-                          </a>
-                        )}
-                        {r.last_error && <span className="why">{r.last_error.slice(0, 120)}</span>}
-                        {r.preview_url && (
-                          <a className="link" style={{ display: 'inline-block', marginTop: 6, fontSize: 12.5 }} href={r.preview_url} target="_blank" rel="noopener noreferrer">
-                            View filled form &rarr;
-                          </a>
-                        )}
-                      </td>
-                      <td className="dim">{short(r.submitted_at ?? r.queued_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </FadeIn>
-        </>
+                </div>
+                <span className={`st st-${r.status}`}>{STATUS[r.status] ?? r.status}</span>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </>
   );

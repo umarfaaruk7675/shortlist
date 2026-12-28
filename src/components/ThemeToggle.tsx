@@ -2,14 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
-
-export const THEME_KEY = 'shortliz:theme';
-
-/**
- * Runs in <head> before the page paints, so a dark-mode user never sees a
- * white flash. Light unless the user has chosen dark here.
- */
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('${THEME_KEY}');document.documentElement.dataset.theme=t==='dark'?'dark':'light'}catch(e){}})();`;
+import { THEME_KEY } from '@/lib/theme';
 
 /** Light / dark switch. The choice is remembered on this device. */
 export function ThemeToggle({ className = '' }: { className?: string }) {

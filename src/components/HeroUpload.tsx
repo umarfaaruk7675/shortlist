@@ -93,7 +93,7 @@ export function HeroUpload() {
             )}
             <div className="row">
               <Link className="btn btn-accent" href="/login?mode=signup&next=/onboarding">
-                Create an account to score these <ArrowRight className="arrow" />
+                Create an account to score these <ArrowRight />
               </Link>
               <button className="btn btn-quiet" type="button" onClick={() => { setState('idle'); setSkills([]); }}>
                 Use a different file

@@ -1,12 +1,13 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Globe, MapPin, Search, SearchX, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Search } from 'lucide-react';
 import { countryFilter, describeCountries } from '@/lib/geo';
 import { entryMode, SENIOR_TITLE_PATTERN } from '@/lib/match/fit';
 import { rolePlan } from '@/lib/match/roles';
 import { AutoApplyForm } from '@/components/AutoApplyForm';
 import { prefSeed } from '@/lib/pref-seed';
 import { createClient, getUser } from '@/lib/supabase/server';
-import { MatchCard, type MatchCardData } from '@/components/MatchCard';
+import { Category } from '@/components/Category';
+import { MatchRow, type MatchRowData } from '@/components/MatchRow';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,7 +40,7 @@ function money(min: number | null, max: number | null, cur: string | null) {
 export default async function Jobs({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; remote?: string; days?: string; page?: string; where?: string; scope?: string }>;
+  searchParams: Promise<{ q?: string; remote?: string; days?: string; page?: string; where?: string; scope?: string; prefs?: string }>;
 }) {
   const sp = await searchParams;
   const q = (sp.q ?? '').trim();
@@ -144,26 +145,21 @@ export default async function Jobs({
     return `/dashboard/jobs${s ? `?${s}` : ''}`;
   };
 
+  const roles = plan && (plan.exactLabels.join(', ') || (prefs?.titles as string[]).join(', '));
+
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>{q ? <>Results for &ldquo;{q}&rdquo;</> : 'Browse jobs'}</h1>
-          <p>{total.toLocaleString()} live roles · page {page} of {lastPage.toLocaleString()}</p>
-        </div>
-      </div>
-
-      <details className="prefs-panel" id="preferences" open={(prefs?.titles ?? []).length === 0 ? true : undefined}>
-        <summary><SlidersHorizontal /> Job preferences <span className="dim">{prefSummary(prefs) || 'titles, countries, level, companies to skip'}</span></summary>
-        <div className="prefs-body"><AutoApplyForm seed={prefSeed(prefs)} mode="search" /></div>
-      </details>
+      <header className="v2-head">
+        <h1>{q ? <>Results for &ldquo;{q}&rdquo;</> : 'Browse jobs'}</h1>
+        <p>{total.toLocaleString('en-US')} open roles</p>
+      </header>
 
       <form className="search" action="/dashboard/jobs" method="get" role="search">
         <label className="search-q">
           <Search aria-hidden="true" />
-          <input type="text" name="q" defaultValue={q} placeholder="Search by title or keyword" aria-label="Search jobs" />
+          <input className="input" type="text" name="q" defaultValue={q} placeholder="Search by title" aria-label="Search jobs" />
         </label>
-        <select name="days" defaultValue={String(days)} aria-label="Posted within" className="input" style={{ width: 'auto' }}>
+        <select name="days" defaultValue={String(days)} aria-label="Posted within" className="input">
           <option value="0">Any time</option>
           <option value="3">Last 3 days</option>
           <option value="7">Last week</option>
@@ -177,54 +173,38 @@ export default async function Jobs({
         <button className="btn btn-primary" type="submit">Search</button>
       </form>
 
-      {mine.length > 0 && (
-        <div className="scope">
-          {geoApplied ? (
-            <>
-              <MapPin />
-              <span>Showing jobs in <b>{describeCountries(mine)}</b> and remote roles open to you.</span>
-              <Link href={link({ where: 'all', page: undefined })}>Show all locations</Link>
-            </>
-          ) : (
-            <>
-              <Globe />
-              <span>Showing jobs in every location.</span>
-              <Link href={link({ where: undefined, page: undefined })}>Only {describeCountries(mine)} and remote</Link>
-            </>
-          )}
-          <a href="#preferences" className="muted">Change countries</a>
-        </div>
-      )}
+      <div className="cats v2-panel">
+        <Category id="preferences" title="Job preferences" note={prefSummary(prefs) || 'Not set'} defaultOpen={sp.prefs === '1' || (prefs?.titles ?? []).length === 0}>
+          <AutoApplyForm seed={prefSeed(prefs)} mode="search" />
+        </Category>
+      </div>
 
       {plan && !q && (
-        <div className="scope role-scope">
-          <div className="seg" role="group" aria-label="Which roles">
-            <Link className={!allRoles ? 'on' : ''} href={link({ scope: undefined, page: undefined })}>For your profile</Link>
-            <Link className={allRoles ? 'on' : ''} href={link({ scope: 'all', page: undefined })}>All jobs</Link>
-          </div>
-          {!allRoles && (
-            <span>
-              {widened
-                ? <>Few <b>{plan.exactLabels.join(', ') || (prefs?.titles as string[]).join(', ')}</b> roles right now, so similar ones are included{plan.nearLabels.length ? <>: {plan.nearLabels.join(', ')}</> : null}.</>
-                : <>Showing <b>{plan.exactLabels.join(', ') || (prefs?.titles as string[]).join(', ')}</b> roles that fit what you are looking for.</>}
-            </span>
-          )}
-          <a href="#preferences" className="muted">Change job titles</a>
-        </div>
+        <nav className="v2-filter v2-tabs" aria-label="Which roles">
+          <Link href={link({ scope: undefined, page: undefined })} aria-current={allRoles ? undefined : 'true'}>For you</Link>
+          <Link href={link({ scope: 'all', page: undefined })} aria-current={allRoles ? 'true' : undefined}>All roles</Link>
+        </nav>
+      )}
+
+      {(useRoles || mine.length > 0) && (
+        <p className="v2-scope">
+          <span>
+            {useRoles && <><b>{roles}</b>{widened && ' and similar roles'}{mine.length > 0 && ', '}</>}
+            {mine.length > 0 && (geoApplied ? <>in <b>{describeCountries(mine)}</b> or remote</> : 'in every location')}
+          </span>
+          {mine.length > 0 && (geoApplied
+            ? <Link href={link({ where: 'all', page: undefined })}>Show all locations</Link>
+            : <Link href={link({ where: undefined, page: undefined })}>Only {describeCountries(mine)} and remote</Link>)}
+        </p>
       )}
 
       {rows.length === 0 ? (
-        <div className="empty">
-          <div className="empty-icon"><SearchX /></div>
-          <b>Nothing matches that</b>
-          <span>Try a broader title, a longer time window, or turn off remote only.</span>
-        </div>
+        <p className="v2-empty">Nothing matches that. Try a broader title, a longer time window, or turn off remote only.</p>
       ) : (
-        <div className="jgrid">
-          {rows.map((j, i) => {
+        <ul className="v2-list">
+          {rows.map((j) => {
             const scored = scores.get(j.id);
-            const pay = money(j.salary_min, j.salary_max, j.salary_currency);
-            const card: MatchCardData = {
+            const row: MatchRowData = {
               id: scored?.id ?? null,
               jobId: j.id,
               score: scored?.score ?? null,
@@ -237,32 +217,27 @@ export default async function Jobs({
               saved: scored?.saved ?? false,
               covered: [],
               missing: [],
-              extra: [j.department, pay].filter(Boolean).join(' · ') || null,
+              extra: money(j.salary_min, j.salary_max, j.salary_currency),
               badge: j.provider === 'direct' ? 'Verified employer' : j.provider === 'adzuna' ? 'via Adzuna' : null,
             };
-            return <MatchCard key={j.id} m={card} index={i} threshold={threshold} />;
+            return <MatchRow key={j.id} m={row} threshold={threshold} />;
           })}
-        </div>
+        </ul>
       )}
 
-      {total > 0 && (
+      {total > PAGE_SIZE && (
         <nav className="pager" aria-label="Pages">
           <Link className={`btn btn-ghost btn-sm${page > 1 ? '' : ' disabled'}`} href={link({ page: String(page - 1) })} aria-disabled={page <= 1}>
             <ArrowLeft /> Previous
           </Link>
-          <span className="num">
-            {((page - 1) * PAGE_SIZE + 1).toLocaleString()}&ndash;{Math.min(page * PAGE_SIZE, total).toLocaleString()} of {total.toLocaleString()}
-          </span>
+          <span className="num">Page {page} of {lastPage.toLocaleString('en-US')}</span>
           <Link className={`btn btn-ghost btn-sm${page < lastPage ? '' : ' disabled'}`} href={link({ page: String(page + 1) })} aria-disabled={page >= lastPage}>
             Next <ArrowRight />
           </Link>
         </nav>
       )}
 
-      <p className="page-note">
-        Every link goes to the employer&apos;s own application form, never a job board.
-        A role shows <em>new</em> until the next scoring run has compared it with your resume.
-      </p>
+      <p className="page-note">New means the role has not been compared with your resume yet. That happens every 4 hours.</p>
     </>
   );
 }

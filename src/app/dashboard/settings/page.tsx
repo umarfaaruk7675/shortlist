@@ -1,6 +1,4 @@
 import Link from 'next/link';
-import { PencilLine } from 'lucide-react';
-import { FadeIn } from '@/components/motion';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { ResumePanel } from '@/components/ResumePanel';
 import { PdfPreview } from '@/components/PdfPreview';
@@ -84,68 +82,61 @@ export default async function Profile() {
 
   return (
     <>
-      <div className="page-head">
+      <header className="v2-head v2-head-row">
         <div>
           <h1>Profile</h1>
-          <p>Your resume and the details used to fill in application forms.</p>
+          <p>Used to fill in application forms for you.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link className="btn btn-ghost btn-sm" href="/onboarding"><PencilLine /> Edit details</Link>
-        </div>
-      </div>
+        <Link className="btn2" href="/onboarding">Edit details</Link>
+      </header>
 
-      <div className="split">
-        <FadeIn className="card">
-          <div className="card-head"><h2>Your resume</h2><span>{skills.length} SKILLS</span></div>
+      <div className="cats v2-panel">
+        <Category group="profile" title="Resume" note={hasResume ? `${skills.length} skills` : 'Not added'} done={hasResume} defaultOpen={!hasResume}>
           <ResumePanel skills={skills} hasResume={hasResume}>{signed ? <PdfPreview src={signed} fileName={fileName} /> : view && <PdfPreview data={view} fileName={fileName} />}</ResumePanel>
-        </FadeIn>
+        </Category>
 
-        <div className="split-side">
-          <FadeIn className="cats" delay={0.06}>
-            <Category group="profile" title="Contact and address" defaultOpen>
-              <dl className="deflist">
-                {rows.map(([k, v]) => (
-                  <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
-                ))}
-              </dl>
-            </Category>
+        <Category group="profile" title="Contact and address">
+          <dl className="deflist">
+            {rows.map(([k, v]) => (
+              <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+            ))}
+          </dl>
+        </Category>
 
-            <Category group="profile" title="Work eligibility" note={(wa.countries ?? []).map((c) => c.country).slice(0, 2).join(', ') || 'Not set'}>
-              {(wa.countries ?? []).length === 0 && <p className="fine">No countries added yet.</p>}
-              {(wa.countries ?? []).map((c) => (
-                <div className="elig" key={c.country}>
-                  <b>{c.country}</b>
-                  <span>Authorised: {yn(c.authorized)}</span>
-                  <span>Needs sponsorship: {yn(c.needsSponsorship)}</span>
-                  {c.basis && <span>Basis: {c.basis}</span>}
-                </div>
-              ))}
-              <p className="fine" style={{ marginTop: 14 }}>
-                Veteran, gender, race and disability questions are never answered on your behalf.
-              </p>
-            </Category>
+        <Category group="profile" title="Work eligibility" note={(wa.countries ?? []).map((c) => c.country).slice(0, 2).join(', ') || 'Not set'}>
+          {(wa.countries ?? []).length === 0 && <p className="fine">No countries added yet.</p>}
+          {(wa.countries ?? []).map((c) => (
+            <div className="elig" key={c.country}>
+              <b>{c.country}</b>
+              <span>Authorised: {yn(c.authorized)}</span>
+              <span>Needs sponsorship: {yn(c.needsSponsorship)}</span>
+              {c.basis && <span>Basis: {c.basis}</span>}
+            </div>
+          ))}
+          <p className="fine" style={{ marginTop: 14 }}>
+            Veteran, gender, race and disability questions are never answered on your behalf.
+          </p>
+        </Category>
 
-            <Category group="profile" title="Education and work" note={filled ? 'Added' : 'Not set'} done={filled > 0}>
-              {formRows.length === 0
-                ? <p className="fine">Schooling, notice period and other things forms ask for. Add them once so fewer applications stop to ask you.</p>
-                : <dl className="deflist">{formRows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-              <Link className="btn btn-ghost btn-sm" style={{ marginTop: 14 }} href="/onboarding?step=details">{filled ? 'Edit' : 'Add details'}</Link>
-            </Category>
+        <Category group="profile" title="Education and work" note={filled ? 'Added' : 'Not set'} done={filled > 0}>
+          {formRows.length === 0
+            ? <p className="fine">Schooling, notice period and other things forms ask for. Add them once so fewer applications stop to ask you.</p>
+            : <dl className="deflist">{formRows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+          <Link className="btn btn-ghost btn-sm" style={{ marginTop: 14 }} href="/onboarding?step=details">{filled ? 'Edit' : 'Add details'}</Link>
+        </Category>
 
-            <Category group="profile" title="Saved answers" note={String(savedAnswers?.length ?? 0)}>
-              <SavedAnswers initial={savedAnswers ?? []} />
-            </Category>
-          </FadeIn>
-        </div>
+        <Category group="profile" title="Saved answers" note={String(savedAnswers?.length ?? 0)}>
+          <SavedAnswers initial={savedAnswers ?? []} />
+        </Category>
       </div>
 
-      <section id="auto-apply" className="profile-auto">
-        <div className="sec-head"><h2>Auto apply</h2><p>When on, Shortliz applies to roles that fit you, up to your daily cap.</p></div>
+      <section id="auto-apply" className="v2-block">
+        <div className="sec-head"><h2>Auto apply</h2><p>Applies to roles that fit you, up to your daily cap.</p></div>
         <AutoApplyStatus />
         <AutoApplyForm seed={prefSeed(prefs)} mode="auto" />
       </section>
 
-      <DeleteAccount />
+      <section className="v2-block cats"><DeleteAccount /></section>
     </>
   );
 }

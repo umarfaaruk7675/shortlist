@@ -1,11 +1,8 @@
-import { needsYouSummary } from '@/lib/needs-you';
-import Link from 'next/link';
-import { ArrowRight, MapPin, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { FadeIn } from '@/components/motion';
-import { jobFitsCountries } from '@/lib/geo';
+import { DashboardView } from '@/components/DashboardView';
+import { describeCountries, jobFitsCountries } from '@/lib/geo';
 import { fitsExperience } from '@/lib/match/fit';
 import { createClient, getUser } from '@/lib/supabase/server';
-import { MatchCard, type MatchCardData } from '@/components/MatchCard';
+import type { MatchRowData } from '@/components/MatchRow';
 
 export const dynamic = 'force-dynamic';
 
@@ -98,7 +95,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const active = FILTERS.find((f) => f.id === status) ?? FILTERS[0]!;
   const shown = allApps.filter((a) => active.match(a.status));
 
-  const cards: MatchCardData[] = rows.map((m) => ({
+  const cards: MatchRowData[] = rows.map((m) => ({
     id: m.id,
     jobId: m.job_id,
     score: m.score,
@@ -113,110 +110,28 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     missing: Array.isArray(m.breakdown?.missing) ? m.breakdown.missing : [],
   }));
 
-  const titles = prefs?.titles ?? [];
-  const regions = prefs?.regions ?? [];
+  const regions: string[] = prefs?.regions ?? [];
   const levels: string[] = prefs?.levels ?? [];
+  const LEVEL: Record<string, string> = { internship: 'Internship', entry: 'Entry level', mid: 'Mid level', experienced: 'Experienced' };
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Your matches</h1>
-          <p>Roles scored against your resume, best first.</p>
-        </div>
-        <div className="filters">
-          {regions.length > 0 && <span className="fpill"><MapPin /><b>{regions.join(', ')}</b> + remote</span>}
-          {levels.length > 0 && <span className="fpill">Level <b>{levels.join(', ')}</b></span>}
-          {titles.slice(0, 3).map((t: string) => <span className="fpill" key={t}>{t}</span>)}
-          {prefs?.remote_only && <span className="fpill">Remote only</span>}
-          <span className="fpill">Match <b>&ge; {threshold}</b></span>
-          <Link className="fpill link" href="/dashboard/jobs#preferences"><SlidersHorizontal /> Change preferences</Link>
-        </div>
-      </div>
-
-      {(resumeCount ?? 0) === 0 && (
-        <FadeIn className="notice">
-          <div>
-            <b>No resume on file</b>
-            <span>Nothing can be scored until there is one. It takes about a minute.</span>
-          </div>
-          <Link className="btn btn-accent" href="/dashboard/settings">Add your resume</Link>
-        </FadeIn>
-      )}
-
-      <div className="sec-head">
-        <h2>Top job matches</h2>
-        <Link href="/dashboard/jobs">Browse all jobs <ArrowRight size={14} /></Link>
-      </div>
-
-      {cards.length === 0 ? (
-        <div className="empty">
-          <div className="empty-icon"><Sparkles /></div>
-          <b>Nothing scored yet</b>
-          <span>
-            Scoring runs once a day after new jobs come in. Once your resume is saved and the next run
-            finishes, your matches appear here, best first.
-          </span>
-        </div>
-      ) : (
-        <div className="jgrid">
-          {cards.map((c, i) => <MatchCard key={c.id} m={c} index={i} threshold={threshold} />)}
-        </div>
-      )}
-
-      <div className="sec-head">
-        <h2>Applications</h2>
-        <Link href="/dashboard/applications">Open tracker <ArrowRight size={14} /></Link>
-      </div>
-
-      <FadeIn className="card">
-        <div className="tabrow">
-          {FILTERS.map((f) => {
-            const n = allApps.filter((a) => f.match(a.status)).length;
-            return (
-              <Link
-                key={f.id}
-                href={f.id === 'all' ? '/dashboard' : `/dashboard?status=${f.id}`}
-                className={`tabchip${f.id === active.id ? ' on' : ''}`}
-                scroll={false}
-              >
-                {f.label} <em>{n}</em>
-              </Link>
-            );
-          })}
-        </div>
-
-        <div className="table-wrap">
-          <table className="tbl">
-            <thead>
-              <tr><th>Company</th><th>Role</th><th>Resume</th><th>Status</th><th>Date</th></tr>
-            </thead>
-            <tbody>
-              {shown.length === 0 && (
-                <tr><td colSpan={5} className="empty-row">No applications match this filter.</td></tr>
-              )}
-              {shown.map((a) => (
-                <tr key={a.id}>
-                  <td><b>{a.jobs?.companies?.name ?? '\u2014'}</b></td>
-                  <td className="dim">{a.jobs?.title ?? '\u2014'}</td>
-                  <td className="dim">{a.resumes?.label ?? 'Default'}</td>
-                  <td><span className={`badge b-${a.status}`}>{a.status === 'needs_human' ? 'needs you' : a.status}</span>
-                    {a.status === 'needs_human' && <span className="why">{needsYouSummary(a.needs_human_reason)}</span>}
-                    {a.status === 'failed' && a.last_error && <span className="why">{a.last_error.slice(0, 110)}</span>}
-                  </td>
-                  <td className="dim">{short(a.submitted_at ?? a.queued_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </FadeIn>
-
-      <p className="page-note">
-        {allApps.length > 0 && !allApps.some((a) => a.status === 'submitted') && 'Nothing has been sent to an employer yet. '}
-        With Auto apply on, forms are filled in every two hours; the ones that need an answer from you wait under Needs you.
-        Every Apply button opens the employer&apos;s own posting if you would rather send one yourself.
-      </p>
-    </>
+    <DashboardView
+      d={{
+        matches: cards,
+        threshold,
+        filters: [
+          prefs?.remote_only ? 'Remote only' : regions.length ? `${describeCountries(regions)} and remote` : 'All countries',
+          ...(levels.length ? [levels.map((l) => LEVEL[l] ?? l).join(', ')] : []),
+        ],
+        hasResume: (resumeCount ?? 0) > 0,
+        apps: shown.slice(0, 8).map((a) => ({
+          id: a.id, status: a.status, company: a.jobs?.companies?.name ?? 'Unknown', title: a.jobs?.title ?? 'Untitled role',
+          date: short(a.submitted_at ?? a.queued_at), reason: a.needs_human_reason, error: a.last_error,
+        })),
+        counts: FILTERS.map((f) => ({ id: f.id, label: f.label, n: allApps.filter((a) => f.match(a.status)).length })),
+        active: active.id,
+        needsYou: allApps.filter((a) => a.status === 'needs_human').length,
+      }}
+    />
   );
 }

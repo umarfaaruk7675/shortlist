@@ -4,11 +4,12 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, CircleCheck, Eye, EyeOff, MailCheck } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { safeNext as toSafePath } from '@/lib/safe-next';
 import { Logo, Wordmark } from '@/components/Brand';
-import { EASE, Rise } from '@/components/motion';
+import { EASE } from '@/components/motion';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 type Mode = 'signin' | 'signup' | 'magic';
 
@@ -125,7 +126,6 @@ function LoginForm() {
   if (sent) {
     return (
       <motion.div className="auth-box" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, ease: EASE }}>
-        <div className="empty-icon" style={{ marginBottom: 18 }}><MailCheck /></div>
         <h1>Check your email</h1>
         <p className="sub">We sent a link to <strong>{email}</strong>. It expires in an hour.</p>
         <button className="btn btn-ghost" onClick={() => { setSent(false); switchTo('signin'); }}>Back to sign in</button>
@@ -218,7 +218,7 @@ function LoginForm() {
 
         <button className="btn btn-primary btn-block btn-lg" type="submit" disabled={busy}>
           {busy ? <span className="spin" /> : mode === 'signup' ? 'Create account' : mode === 'magic' ? 'Email me a link' : 'Continue'}
-          {!busy && <ArrowRight className="arrow" />}
+          {!busy && <ArrowRight />}
         </button>
       </form>
 
@@ -250,28 +250,14 @@ function LoginForm() {
 export default function Login() {
   return (
     <div className="auth">
-      <aside className="auth-art">
-        <Link href="/" className="brandlink"><Logo size={22} /><Wordmark /></Link>
-        <div className="auth-copy">
-          <Rise><div className="kicker">Built by someone who needed it</div></Rise>
-          <Rise delay={0.08}><h2>Be first to every job that <em>actually</em> fits you.</h2></Rise>
-          <Rise delay={0.16}>
-            <ul className="auth-list">
-              <li><CircleCheck />Scores every new role against your real experience, and shows why</li>
-              <li><CircleCheck />Rewords your resume for each job without claiming a skill you don&apos;t have</li>
-              <li><CircleCheck />Holds anything it can&apos;t answer honestly instead of guessing</li>
-            </ul>
-          </Rise>
-        </div>
-        <p className="auth-foot">Jobs come straight from employers&apos; own career pages.</p>
-      </aside>
-
+      <header className="auth-top">
+        <Link href="/" className="brandlink" aria-label="ShortlizAI home"><Logo size={22} /><Wordmark /></Link>
+        <ThemeToggle />
+      </header>
       <main className="auth-main">
-        <Rise y={12} style={{ width: '100%', display: 'grid', placeItems: 'center' }}>
-          <Suspense fallback={<div className="auth-box"><span className="spin" /></div>}>
-            <LoginForm />
-          </Suspense>
-        </Rise>
+        <Suspense fallback={<div className="auth-box"><span className="spin" /></div>}>
+          <LoginForm />
+        </Suspense>
       </main>
     </div>
   );

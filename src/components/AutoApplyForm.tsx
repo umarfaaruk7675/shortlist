@@ -3,10 +3,9 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { Info, X, Zap } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Category } from '@/components/Category';
 import { COUNTRIES } from '@/lib/countries';
-import { FadeIn } from '@/components/motion';
 
 export interface PrefSeed {
   titles: string[];
@@ -117,9 +116,7 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
   return (
     <div ref={rootRef} className={mode === 'all' ? 'split' : 'stack'}>
       {showSearch && (
-      <FadeIn className="card">
-        <div className="card-head"><h2>What to look for</h2></div>
-        <div className="card-body">
+      <div>
           <div className="field">
             <label className="label" htmlFor="f-title">Job titles</label>
             <Tags items={p.titles} empty="No titles yet. Jobs are picked from your resume alone." onRemove={(t) => setP((s) => ({ ...s, titles: s.titles.filter((x) => x !== t) }))} />
@@ -145,8 +142,7 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
               {COUNTRIES.filter((c) => !p.regions.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
             <span className="fine">
-              Your feed shows jobs in these countries plus remote roles open to them. A role limited to
-              another country, like &ldquo;Remote, US only&rdquo;, is left out.
+              Remote roles open to these countries are included.
             </span>
           </div>
 
@@ -205,19 +201,16 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
           </div>
           </Category>
           </div>
-        </div>
-      </FadeIn>
+      </div>
       )}
 
       {showAuto && (
       <div className={mode === 'all' ? 'split-side' : 'stack'}>
-        <FadeIn className={`card auto-card${p.autoApply ? ' on' : ''}`} delay={0.03}>
-          <div className="card-body">
+        <div>
             <div className="auto-row">
-              <span className="auto-icon"><Zap /></span>
               <div>
-                <b>Auto apply</b>
-                <span>{p.autoApply ? `On · up to ${p.dailyCap} a day` : 'Off · matches wait for you'}</span>
+                <b>{p.autoApply ? 'On' : 'Off'}</b>
+                <span>{p.autoApply ? `Up to ${p.dailyCap} a day` : 'Matches wait for you'}</span>
               </div>
               <button
                 type="button"
@@ -233,9 +226,7 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
             <ul className="auto-rules">
               <li>Only roles scoring {p.minMatchScore} or more</li>
               <li>Only when you meet every hard requirement</li>
-              <li>Never more than {p.dailyCap} a day, best matches first</li>
               <li>Only in your countries, or remote and open to you</li>
-              <li>You get one email after each run with every job sent</li>
             </ul>
             <AnimatePresence initial={false}>
               {p.autoApply && (
@@ -245,16 +236,13 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                 >
-                  <Info /> After each run, matching roles are filled in and sent on Greenhouse, Lever and Ashby
-                  forms. Anything it cannot answer honestly, or a form that needs a login or a human check,
-                  lands in your Tracker under Needs you.
+                  Works on Greenhouse, Lever and Ashby forms. Anything it cannot answer waits for you in the Tracker.
                 </motion.p>
               )}
             </AnimatePresence>
-          </div>
-        </FadeIn>
+        </div>
 
-        <FadeIn className="cats" delay={0.06}>
+        <div className="cats">
           <Category title="Score, daily cap and tailoring" note={`${p.minMatchScore}% · ${p.dailyCap} a day`}>
             <div className="field">
               <label className="label" htmlFor="f-min">Minimum match score <span className="opt">{p.minMatchScore}</span></label>
@@ -293,7 +281,7 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
             <div className="runrow"><b>Sending applications</b><span>every 2 hours</span></div>
             <div className="runrow"><b>After you save</b><span>instantly</span></div>
           </Category>
-        </FadeIn>
+        </div>
       </div>
       )}
 

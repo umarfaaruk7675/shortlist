@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Building2, Clock, MapPin, Wallet } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { AddMissing, ApplyCheck } from '@/components/ApplyCheck';
 
@@ -95,46 +95,36 @@ export default async function JobDetails({ params }: { params: Promise<{ id: str
     <div className="job-detail">
       <Link href="/dashboard/jobs" className="link back"><ArrowLeft /> Back to jobs</Link>
 
-      <header className="card job-head">
-        <div className="card-body">
-          <p className="job-co"><Building2 /> {company}</p>
-          <h1>{job.title}</h1>
-          <div className="jcard-meta">
-            <span><MapPin />{job.is_remote ? `Remote${job.location ? ` · ${job.location}` : ''}` : job.location || 'Location not listed'}</span>
-            <span><Clock />{ago(job.posted_at)}</span>
-            {pay && <span><Wallet />{pay}</span>}
-            {job.department && <span>{job.department}</span>}
-            {job.employment_type && <span>{job.employment_type}</span>}
+      <header className="job-head">
+        <h1>{job.title}</h1>
+        <p>
+          {[company, job.is_remote ? `Remote${job.location ? `, ${job.location}` : ''}` : job.location || 'Location not listed', ago(job.posted_at), pay, job.department, job.employment_type].filter(Boolean).join(' \u00b7 ')}
+        </p>
+
+        {match && (
+          <div className="job-match">
+            <b>{match.score}% match</b>
+            {breakdown.yearsRequired != null && (
+              <span className="dim">
+                Asks for {breakdown.yearsRequired}+ years{breakdown.candidateYears != null && `, your resume shows about ${breakdown.candidateYears}`}
+              </span>
+            )}
+            {caps.length > 0 && <span className="job-cap">Score held down: {caps.join('; ')}</span>}
+            {covered.length > 0 && <span>You have {covered.slice(0, 10).join(', ')}</span>}
+            {missing.length > 0 && <AddMissing skills={missing.slice(0, 8)} />}
           </div>
+        )}
 
-          {match && (
-            <div className="job-match">
-              <b>{match.score}% match</b>
-              {breakdown.yearsRequired != null && (
-                <span className="dim">
-                  Experience: asks for {breakdown.yearsRequired}+ years
-                  {breakdown.candidateYears != null && `, your resume shows about ${breakdown.candidateYears}`}
-                </span>
-              )}
-              {caps.length > 0 && <span className="job-cap">Score held down: {caps.join('; ')}</span>}
-              {covered.length > 0 && (
-                <div className="chips">{covered.slice(0, 10).map((k) => <span className="kw kw-y" key={`y${k}`}>{k}</span>)}</div>
-              )}
-              {missing.length > 0 && <AddMissing skills={missing.slice(0, 8)} />}
-            </div>
-          )}
-
-          {job.closed_at ? (
-            <p className="msg-err">This posting has closed.</p>
-          ) : (
-            <ApplyCheck jobId={job.id} applyUrl={job.apply_url} className="btn btn-primary" label={`Apply on ${company}\u2019s site`} />
-          )}
-        </div>
+        {job.closed_at ? (
+          <p className="msg msg-err">This posting has closed.</p>
+        ) : (
+          <ApplyCheck jobId={job.id} applyUrl={job.apply_url} className="btn btn-primary" label={`Apply on ${company}\u2019s site`} />
+        )}
       </header>
 
-      <section className="card">
-        <div className="card-head"><h2>About the role</h2></div>
-        <div className="card-body job-desc">
+      <section>
+        <h2>About the role</h2>
+        <div className="job-desc">
           {text ? (
             blocks(text).map((b, i) =>
               b.kind === 'h' ? <h3 key={i}>{b.items[0]}</h3>

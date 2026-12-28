@@ -152,7 +152,6 @@ export function ResumeBuilder({ initial, userKey, next }: { initial: ResumeData;
     <div className="rb">
       <div className="rb-head">
         <div>
-          <div className="kicker">Resume builder</div>
           <h1>Build your resume in a few minutes.</h1>
           <p className="lede">Answer each section in your own words. The preview updates as you type, and you can download it as a PDF any time.</p>
         </div>
@@ -346,7 +345,7 @@ export function ResumeBuilder({ initial, userKey, next }: { initial: ResumeData;
           <div className="rb-actions">
             <button type="button" className="btn btn-ghost" onClick={download} disabled={!pdfUrl}><Download /> Download PDF</button>
             <button type="button" className="btn btn-accent" onClick={save} disabled={busy}>
-              {busy ? 'Saving…' : 'Save and use this resume'} {!busy && <ArrowRight className="arrow" />}
+              {busy ? 'Saving…' : 'Save and use this resume'} {!busy && <ArrowRight />}
             </button>
           </div>
           <p className="fine">One column, standard headings, no tables or images, so applicant tracking systems read every line. Your draft is kept in this browser until you save.</p>

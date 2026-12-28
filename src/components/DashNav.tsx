@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { motion } from 'motion/react';
 import { Briefcase, LayoutDashboard, ListChecks, UserRound } from 'lucide-react';
 
 const TABS = [
@@ -22,7 +21,6 @@ export function DashNav({ variant = 'top' }: { variant?: 'top' | 'bottom' }) {
         const on = t.href === '/dashboard' ? path === '/dashboard' : path.startsWith(t.href);
         return (
           <Link key={t.href} href={t.href} className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>
-            {on && <motion.span layoutId={`dash-tab-${variant}`} className="tab-pill" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
             <t.icon />
             <span>{t.label}</span>
           </Link>

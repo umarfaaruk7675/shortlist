@@ -1,16 +1,12 @@
 import Link from 'next/link';
-import { ArrowRight, CircleCheck, Code, FileSearch, ListChecks, ShieldCheck, Hand, Target } from 'lucide-react';
 import { HeroUpload } from '@/components/HeroUpload';
-import { HeroShot } from '@/components/HeroShot';
-import { HowItWorks } from '@/components/HowItWorks';
 import { Pricing } from '@/components/Pricing';
 import { Faq } from '@/components/Faq';
 import { Logo, Wordmark } from '@/components/Brand';
 import { SiteNav } from '@/components/SiteNav';
-import { CountUp, FadeIn, Rise, Stagger, StaggerItem } from '@/components/motion';
 import { getPublicStats } from '@/lib/stats';
 
-// Rendered per request so the stats band shows the catalogue as it is now.
+// Rendered per request so the numbers show the catalogue as it is now.
 export const dynamic = 'force-dynamic';
 
 const REPO = 'https://github.com/umarfaaruk7675/shortlist';
@@ -46,148 +42,124 @@ const FAQ: [string, string][] = [
   ],
 ];
 
-const FEATURES = [
-  { icon: FileSearch, cls: 'wide', title: 'Reads the real requirements', body: 'Separates hard requirements from nice-to-haves, so a tool mentioned in the benefits section never counts as a must.', chips: ['requirements', 'nice-to-have', 'benefits ignored'] },
-  { icon: Target, cls: 'narrow feat-dark', title: 'Keywords in their words', body: 'If the posting says \u201cCI/CD\u201d, your resume says CI/CD. ATS filters match literally.' },
-  { icon: ShieldCheck, cls: 'narrow', title: 'Never invents experience', body: 'Every rewrite is checked against your original before it can be used.' },
-  { icon: Hand, cls: 'wide', title: 'Stops when it should', body: 'Missing a hard requirement, or a form asks something only you can answer? The application is held for you, with the reason shown.', chips: ['unmet requirement', 'human check', 'unknown answer'] },
+const STEPS = [
+  { title: 'Add your resume', body: 'Upload a PDF or Word file, or build one here.' },
+  { title: 'See what fits', body: 'Every new job description is compared with your resume and scored.' },
+  { title: 'Apply', body: 'Apply yourself, or switch on Auto apply for jobs above your score.' },
+  { title: 'Track it', body: 'See what was sent, and answer the few questions only you can.' },
+];
+
+const POINTS = [
+  { title: 'Reads the whole job description', body: 'It separates must-haves from nice-to-haves, so a job fits because of the work and not only its title.' },
+  { title: 'Never invents experience', body: 'If a reworded resume gains a skill you did not claim, that version is thrown away.' },
+  { title: 'Shows its reasons', body: 'Each score lists the skills you have and the ones you are missing.' },
+  { title: 'Stops when it should', body: 'A login, a human check or a question it cannot answer is left for you.' },
+];
+
+const EXAMPLE = [
+  { score: 91, title: 'Machine Learning Engineer', where: 'Northwind Labs \u00b7 Remote', have: 'Python, PyTorch, NLP', miss: '' },
+  { score: 84, title: 'Data Analyst', where: 'Harbor Health \u00b7 Hyderabad', have: 'SQL, Tableau, Python', miss: 'dbt' },
+  { score: 62, title: 'Backend Engineer', where: 'Fieldnote \u00b7 Bengaluru', have: 'Python, REST APIs', miss: 'Go, Kubernetes' },
 ];
 
 export default async function Landing() {
   const stats = await getPublicStats();
+  const n = (v: number) => v.toLocaleString('en-US');
 
   return (
     <div className="site">
       <SiteNav />
 
-      {/* ---------------- hero ---------------- */}
-      <section className="hero">
-        <div className="hero-bg" aria-hidden="true">
-          <span className="blob blob-a" />
-          <span className="blob blob-b" />
-        </div>
-        <div className="container">
-          <Rise>
-            <span className="eyebrow"><span className="pip">New</span> Reads the job description, not just the title</span>
-          </Rise>
-          <Rise delay={0.08}>
-            <h1 className="h1">Be first to every job that <em>actually fits</em> you.</h1>
-          </Rise>
-          <Rise delay={0.16}>
-            <p className="lede">
-              Shortliz reads {stats && stats.boards > 0 ? stats.boards.toLocaleString('en-US') : 'over a thousand'} company
-              career pages every day, scores each new role against your real experience, and shows you its reasoning.
-            </p>
-          </Rise>
-          <Rise delay={0.24}>
-            <div className="hero-cta">
-              <Link className="btn btn-primary btn-lg" href="/login?mode=signup">Get started free <ArrowRight className="arrow" /></Link>
-              <a className="btn btn-ghost btn-lg" href="#how">See how it works</a>
+      <main>
+        <section className="hero">
+          <div className="container hero-in">
+            <div>
+              <h1 className="h1">Find jobs that fit you, and apply faster.</h1>
+              <p className="lede">
+                Shortliz checks {stats && stats.boards > 0 ? n(stats.boards) : 'over a thousand'} company career pages
+                every day, compares each job with your resume, and fills in the application for you.
+              </p>
+              <div className="hero-cta">
+                <Link className="btn btn-primary btn-lg" href="/login?mode=signup">Get started free</Link>
+                <a className="btn btn-ghost btn-lg" href="#how">How it works</a>
+              </div>
+              <p className="fine">Free to start. No card needed.</p>
             </div>
-            <div className="hero-micro">
-              <span><CircleCheck /> Free to start</span>
-              <span><CircleCheck /> No card needed</span>
-              <span><CircleCheck /> Never invents skills</span>
-            </div>
-          </Rise>
-          <Rise delay={0.34}>
             <HeroUpload />
-          </Rise>
-        </div>
-        <HeroShot />
-      </section>
-
-      {/* ---------------- live numbers ---------------- */}
-      {stats && stats.jobs > 0 && (
-        <section className="section-tight">
-          <div className="container">
-            <Stagger className="stats">
-              <StaggerItem className="stat"><b><CountUp value={stats.jobs} /></b><span>open roles right now</span></StaggerItem>
-              <StaggerItem className="stat"><b><CountUp value={stats.boards} /></b><span>career pages watched</span></StaggerItem>
-              <StaggerItem className="stat"><b><CountUp value={stats.freshThisWeek} /></b><span>posted in the last 7 days</span></StaggerItem>
-              <StaggerItem className="stat"><b><CountUp value={stats.remote} /></b><span>open to remote</span></StaggerItem>
-            </Stagger>
-            <p className="stats-note">Counted live from the database, refreshed every few minutes.</p>
           </div>
         </section>
-      )}
 
-      {/* ---------------- how it works ---------------- */}
-      <section className="section" id="how">
-        <div className="container">
-          <FadeIn className="section-head">
-            <div className="kicker">How it works</div>
-            <h2 className="h2">Four steps. One agent. <em>Zero spreadsheets.</em></h2>
-            <p className="lede">From thousands of postings to the handful worth your time, with every decision shown.</p>
-          </FadeIn>
-          <FadeIn delay={0.1}>
-            <HowItWorks boards={stats?.boards ?? 1392} jobs={stats?.jobs ?? 64000} />
-          </FadeIn>
-        </div>
-      </section>
+        {stats && stats.jobs > 0 && (
+          <div className="container">
+            <div className="stats">
+              <div><b>{n(stats.jobs)}</b><span>open roles now</span></div>
+              <div><b>{n(stats.boards)}</b><span>career pages checked</span></div>
+              <div><b>{n(stats.freshThisWeek)}</b><span>posted in the last 7 days</span></div>
+              <div><b>{n(stats.remote)}</b><span>open to remote</span></div>
+            </div>
+          </div>
+        )}
 
-      {/* ---------------- features ---------------- */}
-      <section className="section" id="features" style={{ paddingTop: 0 }}>
-        <div className="container">
-          <FadeIn className="section-head">
-            <div className="kicker">Why it reads first</div>
-            <h2 className="h2">Most tools spray. This one <em>checks first.</em></h2>
-          </FadeIn>
-          <Stagger className="bento">
-            {FEATURES.map((f) => (
-              <StaggerItem key={f.title} className={`feat ${f.cls}`}>
-                <div className="feat-icon"><f.icon /></div>
-                <h3>{f.title}</h3>
-                <p>{f.body}</p>
-                {f.chips && <div className="chips">{f.chips.map((c, i) => <span key={c} className={`kw${i === 0 ? ' kw-y' : ''}`}>{c}</span>)}</div>}
-              </StaggerItem>
-            ))}
-          </Stagger>
-        </div>
-      </section>
+        <section className="section" id="how">
+          <div className="container">
+            <h2 className="h2">How it works</h2>
+            <ol className="steps">{STEPS.map((x) => <li key={x.title}><h3>{x.title}</h3><p>{x.body}</p></li>)}</ol>
+            <div className="example">
+              <h3 className="h3">What your matches look like</h3>
+              <p className="fine">Example data, not real openings.</p>
+              <ul className="v2-list">
+                {EXAMPLE.map((e) => (
+                  <li className="mrow" key={e.title}>
+                    <span className={`mrow-score${e.score >= 80 ? ' hi' : ''}`}>{e.score}<i>%</i></span>
+                    <div className="mrow-main">
+                      <h3>{e.title}</h3>
+                      <p>{e.where}</p>
+                      <p className="mrow-why">You have {e.have}{e.miss && <span>. Missing {e.miss}</span>}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
 
-      {/* ---------------- pricing ---------------- */}
-      <section className="section" id="pricing" style={{ background: 'var(--canvas)' }}>
-        <div className="container"><Pricing /></div>
-      </section>
+        <section className="section">
+          <div className="container">
+            <h2 className="h2">What makes it different</h2>
+            <div className="points">{POINTS.map((x) => <div key={x.title}><h3>{x.title}</h3><p>{x.body}</p></div>)}</div>
+          </div>
+        </section>
 
-      {/* ---------------- faq ---------------- */}
-      <section className="section" id="faq">
-        <div className="container">
-          <div className="faq">
-            <FadeIn className="faq-side">
-              <div className="kicker">FAQ</div>
-              <h2 className="h2">Questions, <em>answered.</em></h2>
-              <p className="lede">
-                Something else on your mind? The code is open on{' '}
-                <a className="link" href={REPO} target="_blank" rel="noopener noreferrer">GitHub</a>.
-              </p>
-            </FadeIn>
+        <section className="section" id="pricing"><div className="container"><Pricing /></div></section>
+
+        <section className="section" id="faq">
+          <div className="container faq">
+            <div>
+              <h2 className="h2">Questions</h2>
+              <p>The code is open on <a className="link" href={REPO} target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
+            </div>
             <Faq items={FAQ} />
           </div>
-        </div>
-      </section>
-
-      {/* ---------------- closing ---------------- */}
-      <FadeIn>
-        <section className="closer">
-          <h2 className="h2">Your next role is already posted.</h2>
-          <p>Upload your resume once and let Shortliz find the roles that actually fit.</p>
-          <Link className="btn btn-ghost btn-lg" href="/login?mode=signup">Get started free <ArrowRight className="arrow" /></Link>
         </section>
-      </FadeIn>
+
+        <div className="container">
+          <section className="closer">
+            <h2 className="h2">Your next role may already be posted.</h2>
+            <Link className="btn btn-primary btn-lg" href="/login?mode=signup">Get started free</Link>
+          </section>
+        </div>
+      </main>
 
       <footer className="foot">
         <div className="container">
           <div className="foot-grid">
             <div className="foot-brand">
               <Link className="brandlink" href="/"><Logo size={22} /><Wordmark /></Link>
-              <p>An honest agent for job applications. It reads the posting, scores it against what you have actually done, and tells you when it cannot help.</p>
+              <p>Honest help with job applications.</p>
             </div>
             <div className="foot-col">
               <h4>Product</h4>
               <a href="#how">How it works</a>
-              <a href="#features">Features</a>
               <a href="#pricing">Pricing</a>
               <a href="#faq">FAQ</a>
             </div>
@@ -195,14 +167,13 @@ export default async function Landing() {
               <h4>Account</h4>
               <Link href="/login">Log in</Link>
               <Link href="/login?mode=signup">Create an account</Link>
-              <Link href="/post-job">Post a job (free)</Link>
-              <Link href="/privacy">Privacy policy</Link>
-              <Link href="/terms">Terms of use</Link>
+              <Link href="/post-job">Post a job</Link>
             </div>
             <div className="foot-col">
-              <h4>Open source</h4>
-              <a href={REPO} target="_blank" rel="noopener noreferrer"><Code size={14} style={{ display: 'inline', marginRight: 6, verticalAlign: -2 }} />Source code</a>
-              <a href={`${REPO}#readme`} target="_blank" rel="noopener noreferrer"><ListChecks size={14} style={{ display: 'inline', marginRight: 6, verticalAlign: -2 }} />What is built</a>
+              <h4>Legal</h4>
+              <Link href="/privacy">Privacy policy</Link>
+              <Link href="/terms">Terms of use</Link>
+              <a href={REPO} target="_blank" rel="noopener noreferrer">Source code</a>
             </div>
           </div>
           <div className="foot-note">

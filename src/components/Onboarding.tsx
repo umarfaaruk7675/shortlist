@@ -243,8 +243,6 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
     return { note: n === vals.length ? 'Done' : `${n} of ${vals.length}`, done: n === vals.length };
   };
 
-  const resumeState = parsing ? 'reading' : resumeText || seed.hasResume ? 'done' : 'waiting';
-
   const yn = (on: boolean | null, set: (v: boolean) => void) => (
     <div className="seg">
       <button type="button" className={on === true ? 'on' : ''} aria-pressed={on === true} onClick={() => set(true)}>Yes</button>
@@ -278,30 +276,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
         ))}
       </div>
 
-      <motion.div className="ob-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}>
-        <aside className={`ob-rail${step > 0 ? ' later' : ''}`}>
-          <h4>Resume</h4>
-          <span className={`ob-status ${resumeState}`}>
-            {resumeState === 'done' ? (resumeText ? 'Read' : 'On file') : resumeState === 'reading' ? 'Reading…' : 'Waiting'}
-          </span>
-          <p>
-            {resumeState === 'done'
-              ? skills.length > 0
-                ? `We recognised ${skills.length} skills. Only these can be claimed on your behalf.`
-                : 'Your resume is ready. Skills are recognised when you finish setup.'
-              : 'Upload your resume and we pull out your skills, roles and dates. Nothing is invented.'}
-          </p>
-          {skills.length > 0 && (
-            <div className="chips">
-              {skills.slice(0, 14).map((s) => <span className="kw kw-y" key={s}>{s}</span>)}
-              {skills.length > 14 && <span className="kw">+{skills.length - 14}</span>}
-            </div>
-          )}
-          <h4>Why we ask</h4>
-          <p>Every application form asks these same questions. Answer them once here and they are filled in for you from then on.</p>
-        </aside>
-
-        <div className="ob-main">
+      <div className="ob-main">
           <AnimatePresence mode="wait" custom={dir} initial={false}>
             <motion.div
               key={step}
@@ -313,8 +288,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
             >
               {step === 0 && (
                 <>
-                  <div className="kicker">Step 1 · Resume</div>
-                  <h2>Upload your resume.</h2>
+                  <h2>Upload your resume</h2>
                   <p className="lede">We pull out your experience and skills. You can check them before anything is sent.</p>
 
                   {!resumeText ? (
@@ -349,6 +323,13 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                     </motion.div>
                   )}
 
+                  {skills.length > 0 && (
+                    <div className="chips" aria-label="Recognised skills">
+                      {skills.slice(0, 14).map((k) => <span className="kw" key={k}>{k}</span>)}
+                      {skills.length > 14 && <span className="kw">+{skills.length - 14}</span>}
+                    </div>
+                  )}
+
                   {!resumeText && (
                     <div className="build-cta">
                       <div>
@@ -381,9 +362,8 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
 
               {step === 1 && (
                 <>
-                  <div className="kicker">Step 2 · About you</div>
-                  <h2>Tell us about you.</h2>
-                  <p className="lede">Most application forms want a full address and phone number. We fill them in from here.</p>
+                  <h2>About you</h2>
+                  <p className="lede">Forms ask these every time. Answer once and we fill them in.</p>
 
                   <div className="cats">
                   <Category group="about" title="Name and contact" defaultOpen {...have([f.fullName, f.phone])}>
@@ -454,9 +434,8 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
 
               {step === 2 && (
                 <>
-                  <div className="kicker">Step 3 · Work eligibility</div>
                   <h2>Where can you work?</h2>
-                  <p className="lede">Add each country you would take a job in. Your feed then shows jobs there, plus remote roles open to those countries.</p>
+                  <p className="lede">Add each country you would take a job in. Remote roles open to those countries are included.</p>
 
                   <div className="field">
                     <label className="label" htmlFor="ob-cit">Countries of citizenship</label>
@@ -553,8 +532,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
 
               {step === 3 && (
                 <>
-                  <div className="kicker">Step 4 · Form details</div>
-                  <h2>What forms ask and resumes skip.</h2>
+                  <h2>Details forms ask for</h2>
                   <p className="lede">Open a category and fill in what you can. We added what your resume says.</p>
                   <FormDetailsFields value={details} onChange={(p) => { setErr(''); setDetails((d) => ({ ...d, ...p })); }} />
                 </>
@@ -562,9 +540,8 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
 
               {step === 4 && (
                 <>
-                  <div className="kicker">Step 5 · Job feed</div>
                   <h2>What are you looking for?</h2>
-                  <p className="lede">Add the kinds of roles you want. We compare each job description with your resume, so a role that fits shows up even when its title is worded differently.</p>
+                  <p className="lede">Add the kinds of roles you want. Jobs that fit your resume show up even when the title is worded differently.</p>
 
                   <div className="field">
                     <label className="label" htmlFor="ob-title">Job titles <span className="req">required</span></label>
@@ -640,16 +617,15 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                 disabled={parsing || (step === 0 && !resumeText && !seed.hasResume) || (step === 2 && workCountries.length === 0)}
                 onClick={() => go(step + 1)}
               >
-                Continue <ArrowRight className="arrow" />
+                Continue <ArrowRight />
               </button>
             ) : (
               <button className="btn btn-accent" type="button" disabled={busy || titles.length === 0 || !experience} onClick={finish}>
-                {busy ? 'Finding your matches…' : 'Finish setup'} {!busy && <ArrowRight className="arrow" />}
+                {busy ? 'Finding your matches…' : 'Finish setup'} {!busy && <ArrowRight />}
               </button>
             )}
           </div>
-        </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

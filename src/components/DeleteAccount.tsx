@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import { Category } from '@/components/Category';
 
 /** The last section of Profile: delete the account and every piece of data in it. */
 export function DeleteAccount() {
@@ -25,9 +26,7 @@ export function DeleteAccount() {
   }
 
   return (
-    <section className="card danger-zone">
-      <div className="card-head"><h2>Delete account</h2></div>
-      <div className="card-body">
+    <Category title="Delete account">
         <p className="fine">Deletes your resume, profile, preferences, matches and application history straight away. Applications already sent stay with those employers. This cannot be undone.</p>
         {!open ? (
           <button type="button" className="btn btn-ghost btn-sm danger" onClick={() => setOpen(true)}><Trash2 /> Delete my account</button>
@@ -42,7 +41,6 @@ export function DeleteAccount() {
             {err && <p className="msg msg-err" role="alert">{err}</p>}
           </div>
         )}
-      </div>
-    </section>
+    </Category>
   );
 }

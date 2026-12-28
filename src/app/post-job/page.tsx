@@ -14,9 +14,8 @@ export default function PostJob() {
       <SiteNav />
       <main className="pj">
         <div className="pj-head">
-          <span className="eyebrow">For employers</span>
           <h1>Post a job for free</h1>
-          <p>Instead of sharing it in WhatsApp groups, post it once here. {BRAND} scores it against every candidate&apos;s resume and shows it only to people who fit. Verified with your work email, so candidates know it is genuine.</p>
+          <p>{BRAND} compares it with every candidate&apos;s resume and shows it only to people who fit. You verify it with your work email.</p>
         </div>
         <PostJobForm />
       </main>
