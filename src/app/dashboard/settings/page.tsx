@@ -6,6 +6,7 @@ import { ResumePanel } from '@/components/ResumePanel';
 import { PdfPreview } from '@/components/PdfPreview';
 import { DeleteAccount } from '@/components/DeleteAccount';
 import { AutoApplyStatus } from '@/components/AutoApplyStatus';
+import { Category } from '@/components/Category';
 import { SavedAnswers, type SavedAnswer } from '@/components/SavedAnswers';
 import { readDetails } from '@/lib/form-details';
 import { AutoApplyForm } from '@/components/AutoApplyForm';
@@ -74,8 +75,9 @@ export default async function Profile() {
     ['Diploma', [fd.diplomaBranch, fd.diplomaSchool, fd.diploma && `${fd.diploma}%`, fd.diplomaYear].filter(Boolean).join(', ')],
     ['Class 12', [fd.class12School, fd.class12 && `${fd.class12}%`, fd.class12Year].filter(Boolean).join(', ')],
     ['Class 10', [fd.class10School, fd.class10 && `${fd.class10}%`, fd.class10Year].filter(Boolean).join(', ')],
-    ['Experience', fd.experienceYears && `${fd.experienceYears} years`],
-    ['Current job', [fd.currentTitle, fd.currentCompany].filter(Boolean).join(', ')],
+    ['Experience', fd.workStatus === 'fresher' ? 'Fresher' : fd.experienceYears && `${fd.experienceYears} years`],
+    ['Internship', fd.workStatus === 'fresher' ? [fd.internRole, fd.internCompany, fd.internMonths && `${fd.internMonths} months`].filter(Boolean).join(', ') : ''],
+    ['Current job', fd.workStatus && fd.workStatus !== 'working' ? '' : [fd.currentTitle, fd.currentCompany].filter(Boolean).join(', ')],
     ['Notice period', fd.noticeDays && (fd.noticeDays === '0' ? 'Immediate' : `${fd.noticeDays} days`)],
     ['Languages', fd.languages],
   ] as [string, string][]).filter(([, v]) => v);
@@ -99,20 +101,16 @@ export default async function Profile() {
         </FadeIn>
 
         <div className="split-side">
-          <FadeIn className="card" delay={0.06}>
-            <div className="card-head"><h2>Details</h2></div>
-            <div className="card-body">
+          <FadeIn className="cats" delay={0.06}>
+            <Category group="profile" title="Contact and address" defaultOpen>
               <dl className="deflist">
                 {rows.map(([k, v]) => (
                   <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
                 ))}
               </dl>
-            </div>
-          </FadeIn>
+            </Category>
 
-          <FadeIn className="card" delay={0.12}>
-            <div className="card-head"><h2>Work eligibility</h2></div>
-            <div className="card-body">
+            <Category group="profile" title="Work eligibility" note={(wa.countries ?? []).map((c) => c.country).slice(0, 2).join(', ') || 'Not set'}>
               {(wa.countries ?? []).length === 0 && <p className="fine">No countries added yet.</p>}
               {(wa.countries ?? []).map((c) => (
                 <div className="elig" key={c.country}>
@@ -125,21 +123,18 @@ export default async function Profile() {
               <p className="fine" style={{ marginTop: 14 }}>
                 Veteran, gender, race and disability questions are never answered on your behalf.
               </p>
-            </div>
-          </FadeIn>
+            </Category>
 
-          <FadeIn className="card" delay={0.15}>
-            <div className="card-head"><h2>Form details</h2><Link className="link" href="/onboarding?step=details">{filled ? 'Edit' : 'Add'}</Link></div>
-            <div className="card-body">
+            <Category group="profile" title="Education and work" note={filled ? 'Added' : 'Not set'} done={filled > 0}>
               {formRows.length === 0
                 ? <p className="fine">Schooling, notice period and other things forms ask for. Add them once so fewer applications stop to ask you.</p>
                 : <dl className="deflist">{formRows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-            </div>
-          </FadeIn>
+              <Link className="btn btn-ghost btn-sm" style={{ marginTop: 14 }} href="/onboarding?step=details">{filled ? 'Edit' : 'Add details'}</Link>
+            </Category>
 
-          <FadeIn className="card" delay={0.18}>
-            <div className="card-head"><h2>Saved answers</h2></div>
-            <SavedAnswers initial={savedAnswers ?? []} />
+            <Category group="profile" title="Saved answers" note={String(savedAnswers?.length ?? 0)}>
+              <SavedAnswers initial={savedAnswers ?? []} />
+            </Category>
           </FadeIn>
         </div>
       </div>

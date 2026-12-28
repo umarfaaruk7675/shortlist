@@ -12,7 +12,7 @@
 
 import { countriesIn } from '../src/lib/geo';
 import { EEO, OTHER_CONSENT, PRIVACY_ONLY, isPersonal, questionKey } from '../src/lib/form-answers';
-import { ageOn, type FormDetails } from '../src/lib/form-details';
+import { ageOn, interned, yearsOf, type FormDetails } from '../src/lib/form-details';
 import { monthName, pickDegree, pickNamed, type EducationFacts } from '../src/lib/education';
 
 export interface Applicant {
@@ -307,12 +307,29 @@ function detailsAnswer(field: FieldInfo, a: Applicant): Decision | undefined {
     const bare = field.kind === 'number' || /in days|\(days\)/.test(l);
     return put('notice period', bare ? d.noticeDays : n === 0 ? 'Immediate' : `${n} days`, (o) => pickRange(o, n, daysPer));
   }
-  if (d.experienceYears && (/^(total |overall )?(years of |number of years of )?(total |overall |work |professional )*experience( \(?(in )?(years|yrs)\)?)?$/.test(l) || /^how many years of (total |overall |work |professional )*experience do you have( in total)?$/.test(l))) {
-    return put('years of experience', d.experienceYears, (o) => pickRange(o, Number(d.experienceYears)));
+  const years = yearsOf(d);
+  const fresh = d.workStatus === 'fresher';
+  // A form that insists on a current job gets the true answer: there is none.
+  const none = (why: string): Decision | undefined =>
+    field.required && !field.options.length ? { action: 'fill', value: field.kind === 'number' ? '0' : 'Not applicable (fresher)', why } : field.required ? undefined : { action: 'skip', why };
+  if (years && (/^(total |overall )?(years of |number of years of )?(total |overall |work |professional )*experience( \(?(in )?(years|yrs)\)?)?$/.test(l) || /^how many years of (total |overall |work |professional )*experience do you have( in total)?$/.test(l))) {
+    return put('years of experience', years, (o) => pickRange(o, Number(years)));
   }
-  if (/^(current|present|most recent|current or most recent|current\/most recent) (company|employer|organi[sz]ation)( name)?$/.test(l)) return put('current company', d.currentCompany);
-  if (/^(current|present|most recent) (job )?(title|role|position|designation)$/.test(l)) return put('current title', d.currentTitle);
-  if (/^(current|present) (annual )?(salary|ctc|compensation|pay)\b/.test(l)) return put('current salary', d.currentSalary, undefined, true);
+  if (/^(current|present|most recent|current or most recent|current\/most recent) (company|employer|organi[sz]ation)( name)?$/.test(l)) return fresh ? none('no current job') : put('current company', d.currentCompany);
+  if (/^(current|present|most recent) (job )?(title|role|position|designation)$/.test(l)) return fresh ? none('no current job') : put('current title', d.currentTitle);
+  if (/^(current|present) (annual )?(salary|ctc|compensation|pay)\b/.test(l)) return fresh ? none('no current salary') : put('current salary', d.currentSalary, undefined, true);
+  if (fresh && /^are you (currently )?(a )?fresher$/.test(l)) return put('fresher', 'Yes', (o) => pickYesNo(o, true));
+  if (/\bintern(ship)?s?\b/.test(l) && /^(do you have|have you)\b.*\b(internship|interned|completed|done|any)\b/.test(l) && !/\b(in|with|at|using) (?!the past|a company)\w+/.test(l)) {
+    // The internship boxes are optional, so empty does not mean "no": ask.
+    if (interned(d)) return put('internship', 'Yes', (o) => pickYesNo(o, true));
+  }
+  if (interned(d)) {
+    if (/^internship (company|organi[sz]ation|employer)( name)?$/.test(l)) return put('internship company', d.internCompany);
+    if (/^internship (role|title|position)$/.test(l)) return put('internship role', d.internRole);
+    if (/^(internship duration|duration of internship|months of internship( experience)?)( \(?(in )?months\)?)?$/.test(l)) {
+      return put('internship months', d.internMonths && (field.kind === 'number' || /in months|\(months\)|^months/.test(l) ? d.internMonths : `${d.internMonths} months`), (o) => pickRange(o, Number(d.internMonths)));
+    }
+  }
   if (/^(languages( (you )?(speak|spoken|known))?|which languages do you speak|what languages do you speak)$/.test(l)) return field.options.length ? undefined : put('languages', d.languages);
   if (/^(your )?github( (profile|link|url|username))*$/.test(l)) return put('GitHub', d.github);
   const cls = /\b(12th|xii|class 12|intermediate|hsc|higher secondary|10th|class 10|ssc|sslc|diploma|polytechnic)\b/.exec(l);

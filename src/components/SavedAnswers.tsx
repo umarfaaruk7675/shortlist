@@ -17,7 +17,7 @@ export function SavedAnswers({ initial }: { initial: SavedAnswer[] }) {
   }
 
   return (
-    <div className="card-body">
+    <div>
       {rows.length === 0 && <p className="fine">Nothing saved yet. When a form asks something new, answer it once in the Tracker and it is kept here.</p>}
       {rows.map((r) => (
         <div className="elig" key={r.question_key}>

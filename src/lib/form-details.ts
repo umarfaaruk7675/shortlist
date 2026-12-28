@@ -22,6 +22,8 @@ export const formDetailsSchema = z.object({
   eduStart: month('start'),
   eduEnd: month('end'),
   cgpa: text(20),
+  /** What followed class 10. */
+  after10: z.enum(['', 'intermediate', 'diploma', 'both']).default(''),
   diplomaSchool: text(160),
   diplomaBranch: text(120),
   diploma: number(100, 'Diploma score'),
@@ -33,6 +35,10 @@ export const formDetailsSchema = z.object({
   class10: number(100, 'Class 10 score'),
   class10Year: matching(/^(19|20)\d{2}$/, 'Class 10 year should be like 2018'),
   dob: matching(/^(19|20)\d{2}-\d{2}-\d{2}$/, 'Pick your date of birth'),
+  workStatus: z.enum(['', 'fresher', 'working']).default(''),
+  internCompany: text(120),
+  internRole: text(120),
+  internMonths: number(60, 'Internship months'),
   experienceYears: number(60, 'Years of experience'),
   currentCompany: text(120),
   currentTitle: text(120),
@@ -52,7 +58,7 @@ export function readDetails(raw: unknown): FormDetails {
   if (raw && typeof raw === 'object') {
     for (const k of Object.keys(out) as (keyof FormDetails)[]) {
       const v = formDetailsSchema.shape[k].safeParse((raw as Record<string, unknown>)[k]);
-      if (v.success) out[k] = v.data;
+      if (v.success) out[k] = v.data as never;
     }
   }
   return out;
@@ -65,11 +71,19 @@ export function detailsFromResume(resume: ResumeData | string): Partial<FormDeta
   const d = typeof resume === 'string' ? textToResumeData(resume) : resume;
   const e = educationFacts(d.education);
   const job = d.experience[0];
-  const isCurrent = !!job && /present|current|now/i.test(job.end ?? '');
+  const isIntern = (x: { role: string }) => /\b(intern|internship|trainee|apprentice)\b/i.test(x.role);
+  const found = d.experience.find(isIntern);
+  // "ML Intern, Zeta" on one line comes back as a role with no company.
+  const [role, ...rest] = (found?.role ?? '').split(/\s*,\s*/);
+  const intern = found && (found.company || !rest.length ? found : { role, company: rest.join(', ') });
+  const onlyInterned = d.experience.length > 0 && d.experience.every(isIntern);
+  const isCurrent = !!job && !isIntern(job) && /present|current|now/i.test(job.end ?? '');
   const out: Partial<FormDetails> = {
     school: e?.school, degree: e?.degree, discipline: e?.discipline,
     eduStart: e ? ym(e.startYear, e.startMonth) : '', eduEnd: e ? ym(e.endYear, e.endMonth) : '',
     cgpa: e?.score.replace(/^[a-z :-]+/i, ''),
+    workStatus: onlyInterned ? 'fresher' : isCurrent ? 'working' : '',
+    internCompany: onlyInterned ? intern?.company : '', internRole: onlyInterned ? intern?.role : '',
     currentCompany: isCurrent ? job.company : '', currentTitle: isCurrent ? job.role : '',
     languages: d.languages, github: d.github, portfolio: d.website,
   };
@@ -85,6 +99,24 @@ export function educationFor(d: FormDetails, fromResume: EducationFacts | null):
   const [sy, sm] = d.eduStart.split('-').map(Number);
   const [ey, em] = d.eduEnd.split('-').map(Number);
   return { ...own, discipline: d.discipline || own.discipline, startYear: sy || null, startMonth: sm || null, endYear: ey || null, endMonth: em || null };
+}
+
+/** Full-time experience to state on a form. An internship is not counted as a job. */
+export function yearsOf(d: FormDetails): string {
+  return d.workStatus === 'fresher' ? '0' : d.experienceYears;
+}
+
+/** A fresher who told us about an internship. */
+export function interned(d: FormDetails): boolean {
+  return d.workStatus === 'fresher' && !!(d.internCompany || d.internRole || d.internMonths);
+}
+
+/** What followed class 10, worked out for details saved before we asked. */
+export function after10Of(d: FormDetails): FormDetails['after10'] {
+  if (d.after10) return d.after10;
+  const inter = !!(d.class12School || d.class12 || d.class12Year);
+  const dip = !!(d.diplomaSchool || d.diplomaBranch || d.diploma || d.diplomaYear);
+  return inter && dip ? 'both' : inter ? 'intermediate' : dip ? 'diploma' : '';
 }
 
 /** Whole years since the date of birth. */

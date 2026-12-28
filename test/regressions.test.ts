@@ -3,7 +3,7 @@ import { inventoryResume } from '../src/lib/match/keywords';
 import { listJobsSafe } from '../src/lib/ats/connectors';
 import { educationFacts, pickDegree, pickNamed } from '../src/lib/education';
 import { checkAnswer, isPersonal, looksReusable, questionKey } from '../src/lib/form-answers';
-import { ageOn, detailsFromResume, educationFor, emptyDetails, readDetails } from '../src/lib/form-details';
+import { after10Of, ageOn, detailsFromResume, educationFor, emptyDetails, readDetails } from '../src/lib/form-details';
 import { decide, pickRange } from '../worker/answers';
 import { jobFitsCountries } from '../src/lib/geo';
 import { scoreBatch } from '../src/lib/match/pipeline';
@@ -118,6 +118,19 @@ async function main() {
   is(q('Intermediate college name'), 'Narayana', '12th school');
   assert.equal(q('12th / Diploma percentage').action, 'stop');
   assert.equal(q('Do you have a diploma?').action, 'stop');
+  // Freshers: zero years, no made-up job; internships stated as internships.
+  Object.assign(det, { workStatus: 'fresher', internCompany: 'Zeta', internRole: 'ML Intern', internMonths: '3' });
+  is(q('Total years of experience', { options: ['Fresher', '1-3 years', '3+ years'] }), 'Fresher', 'fresher option');
+  is(q('Total years of experience', { kind: 'number' }), '0', 'zero years');
+  is(q('Current company'), 'Not applicable (fresher)', 'no company');
+  assert.equal(q('Current company', { required: false }).action, 'skip');
+  is(q('Do you have any internship experience?', { options: ['Yes', 'No'] }), 'Yes', 'interned');
+  assert.equal(q('Do you have internship experience in Java?', { options: ['Yes', 'No'] }).action, 'stop');
+  is(q('Internship duration (in months)', { kind: 'number' }), '3', 'months');
+  Object.assign(det, { internCompany: '', internRole: '', internMonths: '' });
+  assert.equal(q('Do you have any internship experience?', { options: ['Yes', 'No'] }).action, 'stop', 'left empty is not a no');
+  assert.equal(after10Of({ ...emptyDetails(), class12: '90' }), 'intermediate');
+  assert.equal(detailsFromResume('Ravi K\nEXPERIENCE\nML Intern, Zeta Jan 2026 - Mar 2026\n- Built models\nSKILLS\nPython').internRole, 'ML Intern');
   assert.equal(pickRange(['0-1', '1-3'], 1), null);
   assert.equal(readDetails({ dob: 'junk', school: 'X' }).dob, '');
   assert.equal(readDetails({ dob: 'junk', school: 'X' }).school, 'X');

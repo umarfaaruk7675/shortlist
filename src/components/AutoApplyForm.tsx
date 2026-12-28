@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { Info, X, Zap } from 'lucide-react';
+import { Category } from '@/components/Category';
 import { COUNTRIES } from '@/lib/countries';
 import { FadeIn } from '@/components/motion';
 
@@ -169,6 +170,8 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
             Remote roles only
           </label>
 
+          <div className="cats">
+          <Category title="More filters" note="Optional">
           <label className="check">
             <input type="checkbox" checked={p.jobAlerts} onChange={(e) => setP((s) => ({ ...s, jobAlerts: e.target.checked }))} />
             Email me when new matching jobs arrive
@@ -199,6 +202,8 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
               <option value="14">14 days</option>
               <option value="30">30 days</option>
             </select>
+          </div>
+          </Category>
           </div>
         </div>
       </FadeIn>
@@ -249,9 +254,8 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
           </div>
         </FadeIn>
 
-        <FadeIn className="card" delay={0.06}>
-          <div className="card-head"><h2>Thresholds</h2></div>
-          <div className="card-body">
+        <FadeIn className="cats" delay={0.06}>
+          <Category title="Score, daily cap and tailoring" note={`${p.minMatchScore}% · ${p.dailyCap} a day`}>
             <div className="field">
               <label className="label" htmlFor="f-min">Minimum match score <span className="opt">{p.minMatchScore}</span></label>
               <input
@@ -282,17 +286,13 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
               </select>
               <span className="fine">Rewording only resurfaces skills already in your resume.</span>
             </div>
+          </Category>
 
-          </div>
-        </FadeIn>
-
-        <FadeIn className="card" delay={0.12}>
-          <div className="card-head"><h2>Daily runs</h2></div>
-          <div className="card-body">
+          <Category title="When it runs" note="Every 2 hours">
             <div className="runrow"><b>New jobs and scoring</b><span>every 4 hours</span></div>
             <div className="runrow"><b>Sending applications</b><span>every 2 hours</span></div>
             <div className="runrow"><b>After you save</b><span>instantly</span></div>
-          </div>
+          </Category>
         </FadeIn>
       </div>
       )}

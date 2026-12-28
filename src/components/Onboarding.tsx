@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, ChevronRight, FileCheck2, PenLine, Upload, X } from 'lucide-react';
 import { COUNTRIES, AUTH_BASIS } from '@/lib/countries';
 import { STASH_KEY } from '@/components/HeroUpload';
+import { Category } from '@/components/Category';
 import { FormDetailsFields } from '@/components/FormDetailsFields';
 import { detailsFromResume, formDetailsSchema, type FormDetails } from '@/lib/form-details';
 import { EASE } from '@/components/motion';
@@ -81,8 +82,10 @@ function fillGaps(current: FormDetails, found: Partial<FormDetails>): FormDetail
   // Education is one record: never mix a school from one with dates from another.
   const edu: (keyof FormDetails)[] = ['school', 'degree', 'discipline', 'eduStart', 'eduEnd', 'cgpa'];
   const hasEdu = edu.some((k) => current[k]);
+  const work: (keyof FormDetails)[] = ['workStatus', 'internCompany', 'internRole', 'currentCompany', 'currentTitle'];
+  const hasWork = work.some((k) => current[k]);
   for (const [k, v] of Object.entries(found) as [keyof FormDetails, string][]) {
-    if (!out[k] && !(hasEdu && edu.includes(k))) out[k] = v;
+    if (!out[k] && !(hasEdu && edu.includes(k)) && !(hasWork && work.includes(k))) out[k] = v as never;
   }
   return out;
 }
@@ -131,7 +134,15 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
     // Leaving the details step: point at a bad value here, not after Finish.
     if (step === 3 && to > step) {
       const ok = formDetailsSchema.safeParse(details);
-      if (!ok.success) { setErr(ok.error.issues[0]?.message ?? 'Check the details above.'); return; }
+      if (!ok.success) {
+        const issue = ok.error.issues[0];
+        setErr(issue?.message ?? 'Check the details above.');
+        // Open the category it is in, so the field can be seen.
+        const el = document.getElementById(`fd-${String(issue?.path[0])}`);
+        el?.closest('details')?.setAttribute('open', '');
+        el?.focus();
+        return;
+      }
     }
     // A resume read just now answers some of the details.
     if (to === 3 && resumeText) {
@@ -227,6 +238,11 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
     }
   }
 
+  const have = (vals: string[]) => {
+    const n = vals.filter((v) => v.trim()).length;
+    return { note: n === vals.length ? 'Done' : `${n} of ${vals.length}`, done: n === vals.length };
+  };
+
   const resumeState = parsing ? 'reading' : resumeText || seed.hasResume ? 'done' : 'waiting';
 
   const yn = (on: boolean | null, set: (v: boolean) => void) => (
@@ -263,7 +279,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
       </div>
 
       <motion.div className="ob-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}>
-        <aside className="ob-rail">
+        <aside className={`ob-rail${step > 0 ? ' later' : ''}`}>
           <h4>Resume</h4>
           <span className={`ob-status ${resumeState}`}>
             {resumeState === 'done' ? (resumeText ? 'Read' : 'On file') : resumeState === 'reading' ? 'Reading…' : 'Waiting'}
@@ -366,15 +382,38 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
               {step === 1 && (
                 <>
                   <div className="kicker">Step 2 · About you</div>
-                  <h2>Where do you live?</h2>
+                  <h2>Tell us about you.</h2>
                   <p className="lede">Most application forms want a full address and phone number. We fill them in from here.</p>
 
+                  <div className="cats">
+                  <Category group="about" title="Name and contact" defaultOpen {...have([f.fullName, f.phone])}>
                   <div className="field">
                     <label className="label" htmlFor="ob-name">Full name</label>
                     <input id="ob-name" type="text" autoComplete="name" className="input"
                       value={f.fullName} onChange={set('fullName')} placeholder="As it appears on your resume" />
                   </div>
 
+                  <div className="row-2">
+                    <div className="field">
+                      <label className="label" htmlFor="ob-phone">Phone</label>
+                      <input id="ob-phone" type="tel" inputMode="tel" autoComplete="tel" className="input"
+                        value={f.phone} onChange={set('phone')} placeholder="+91 98765 43210" />
+                    </div>
+                    <div className="field">
+                      <label className="label" htmlFor="ob-sal">Expected salary <span className="opt">optional</span></label>
+                      <input id="ob-sal" type="text" className="input"
+                        value={f.expectedSalary} onChange={set('expectedSalary')} placeholder="₹12,00,000" />
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <label className="label" htmlFor="ob-li">LinkedIn profile <span className="opt">optional, most forms ask</span></label>
+                    <input id="ob-li" type="url" autoComplete="url" className="input"
+                      value={f.linkedinUrl} onChange={set('linkedinUrl')} placeholder="https://www.linkedin.com/in/your-name" />
+                  </div>
+                  </Category>
+
+                  <Category group="about" title="Address" {...have([f.addressLine, f.city, f.state, f.postalCode, f.country])}>
                   <div className="field">
                     <label className="label" htmlFor="ob-addr">Address</label>
                     <input id="ob-addr" type="text" autoComplete="street-address" className="input"
@@ -408,24 +447,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                         value={f.state} onChange={set('state')} placeholder="Telangana" />
                     </div>
                   </div>
-
-                  <div className="row-2">
-                    <div className="field">
-                      <label className="label" htmlFor="ob-phone">Phone</label>
-                      <input id="ob-phone" type="tel" inputMode="tel" autoComplete="tel" className="input"
-                        value={f.phone} onChange={set('phone')} placeholder="+91 98765 43210" />
-                    </div>
-                    <div className="field">
-                      <label className="label" htmlFor="ob-sal">Expected salary <span className="opt">optional</span></label>
-                      <input id="ob-sal" type="text" className="input"
-                        value={f.expectedSalary} onChange={set('expectedSalary')} placeholder="₹12,00,000" />
-                    </div>
-                  </div>
-
-                  <div className="field">
-                    <label className="label" htmlFor="ob-li">LinkedIn profile <span className="opt">optional, most forms ask</span></label>
-                    <input id="ob-li" type="url" autoComplete="url" className="input"
-                      value={f.linkedinUrl} onChange={set('linkedinUrl')} placeholder="https://www.linkedin.com/in/your-name" />
+                  </Category>
                   </div>
                 </>
               )}
@@ -533,8 +555,8 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                 <>
                   <div className="kicker">Step 4 · Form details</div>
                   <h2>What forms ask and resumes skip.</h2>
-                  <p className="lede">Fill in what you can. We added what your resume says; check it. The more you answer here, the fewer applications stop to ask you.</p>
-                  <FormDetailsFields value={details} onChange={(p) => setDetails((d) => ({ ...d, ...p }))} />
+                  <p className="lede">Open a category and fill in what you can. We added what your resume says.</p>
+                  <FormDetailsFields value={details} onChange={(p) => { setErr(''); setDetails((d) => ({ ...d, ...p })); }} />
                 </>
               )}
 
