@@ -86,7 +86,7 @@ const PLACES: Partial<Record<(typeof COUNTRIES)[number], Place>> = {
   Nigeria: { terms: ['nigeria', 'lagos', 'abuja'], regions: ['emea', 'africa'] },
   Kenya: { terms: ['kenya', 'nairobi'], regions: ['emea', 'africa'] },
   Brazil: { terms: ['brazil', 'brasil', 'são paulo', 'sao paulo', 'rio de janeiro'], regions: ['americas', 'latam'] },
-  Mexico: { terms: ['mexico', 'méxico', 'mexico city', 'guadalajara', 'monterrey'], regions: ['americas', 'latam', 'north-america'] },
+  Mexico: { terms: ['mexico', 'méxico', 'mx', 'mexico city', 'guadalajara', 'monterrey'], regions: ['americas', 'latam', 'north-america'] },
   Argentina: { terms: ['argentina', 'buenos aires'], regions: ['americas', 'latam'] },
   Colombia: { terms: ['colombia', 'bogota', 'bogotá', 'medellin', 'medellín'], regions: ['americas', 'latam'] },
   Chile: { terms: ['chile', 'santiago'], regions: ['americas', 'latam'] },
@@ -139,11 +139,18 @@ function toRegex(terms: string[]) {
   return new RegExp(wordRegexSource(terms), 'i');
 }
 
-const ALL_PLACE_TERMS = [
-  ...COUNTRIES.flatMap((c) => place(c).terms),
-  ...Object.values(REGION_TERMS).flat(),
-];
-const ANY_PLACE = toRegex(ALL_PLACE_TERMS);
+/**
+ * A location that says "remote" and nothing about where. Anything else left in
+ * the text ("Remote - MX", "Remote, Iowa") is a place, known to us or not, so
+ * the role is treated as limited to it rather than open to everyone.
+ * No backslashes or commas: Browse sends the same pattern to Postgres.
+ */
+const BARE_REMOTE_WORDS = ['remote', 'remotely', 'fully', 'full', 'first', 'friendly', 'eligible', 'only', 'work', 'from',
+  'home', 'based', 'wfh', 'telecommute', 'virtual', 'distributed', 'flexible', 'hybrid', 'office', 'hq', 'or', 'and',
+  'time', 'position', 'role', 'roles', 'job', 'optional', 'ok', 'possible', 'location'];
+const BARE_REMOTE_SOURCE = `^[^a-z]*((${BARE_REMOTE_WORDS.join('|')})([^a-z]+|$))*$`;
+const BARE_REMOTE = new RegExp(BARE_REMOTE_SOURCE, 'i');
+
 const COUNTRY_RES = COUNTRIES.map((c) => ({ country: c, re: toRegex(place(c).terms) }));
 const REGION_RES = (Object.keys(REGION_TERMS) as Region[]).map((r) => ({ region: r, re: toRegex(REGION_TERMS[r]) }));
 const GLOBAL_RE = toRegex(GLOBAL_TERMS);
@@ -171,7 +178,8 @@ function regionsIn(location: string): Set<Region> {
  * - On-site or hybrid: only if the location is in one of those countries.
  * - Remote: yes when it names one of those countries, says worldwide, or
  *   names a region containing one (APAC for India). No when it is limited to
- *   somewhere else ("Remote - US"). A bare "Remote" is treated as open.
+ *   somewhere else ("Remote - US"). A bare "Remote" is treated as open; "Remote" next to a
+ *   place we do not know is not.
  * - No countries chosen: everything passes.
  */
 export function jobFitsCountries(location: string | null, isRemote: boolean, wanted: string[]): boolean {
@@ -190,7 +198,7 @@ export function jobFitsCountries(location: string | null, isRemote: boolean, wan
   // beats a descriptor like "global".
   if (found.size && RESTRICTED_RE.test(loc)) return false;
   if (GLOBAL_RE.test(loc)) return true;
-  return found.size === 0 && regions.size === 0 && !ANY_PLACE.test(loc);
+  return BARE_REMOTE.test(loc);
 }
 
 /**
@@ -204,16 +212,10 @@ export function countryFilter(wanted: string[]): string | null {
   const wantedRegions = [...new Set(wanted.flatMap((c) => place(c).regions))];
   const openTerms = [...GLOBAL_TERMS, ...wantedRegions.flatMap((r) => REGION_TERMS[r])];
   const open = wordRegexSource(openTerms);
-  // Remote roles limited elsewhere name a country, short form or a big hub,
-  // so the first few terms per country are enough and keep the URL short.
-  const any = wordRegexSource([
-    ...COUNTRIES.flatMap((c) => place(c).terms.slice(0, 8)),
-    ...Object.values(REGION_TERMS).flat(),
-  ]);
   const q = (s: string) => `"${s}"`;
   return [
     `location.imatch.${q(mine)}`,
-    `and(is_remote.is.true,or(location.is.null,location.imatch.${q(open)},location.not.imatch.${q(any)}))`,
+    `and(is_remote.is.true,or(location.is.null,location.imatch.${q(open)},location.imatch.${q(BARE_REMOTE_SOURCE)}))`,
   ].join(',');
 }
 

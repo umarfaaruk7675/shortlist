@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { inventoryResume } from '../src/lib/match/keywords';
 import { listJobsSafe } from '../src/lib/ats/connectors';
+import { jobFitsCountries } from '../src/lib/geo';
 import { scoreBatch } from '../src/lib/match/pipeline';
 import { saveDefaultResume } from '../src/lib/resume/save';
 
@@ -53,6 +54,9 @@ async function main() {
   assert.ok(by.get('Applied Modelling Associate')?.autoApplyEligible, 'title unlike the wanted one, description fits');
   for (const no of ['Commissioning Engineer', 'AI Product Designer', 'Java Engineer']) assert.ok(!by.has(no), `${no} should not match`);
   assert.equal(by.get('AI Reviewer')?.autoApplyEligible ?? false, false, 'one shared skill is never sent unseen');
+  // Remote roles tied to a place are not open to someone in India.
+  for (const l of ['Remote', 'remote ', '100% Remote', 'Fully remote', 'Remote - India', 'Remote, APAC', 'Remote - Global', 'Remote (Work from home)', '']) assert.ok(jobFitsCountries(l, true, ['India']), l);
+  for (const l of ['Remote - MX', 'Remote, Iowa', 'Remote UT', 'Remote - MD', 'Remote, AMER', 'North Dakota-Remote', 'Remote - US', 'Remote, Uruguay']) assert.ok(!jobFitsCountries(l, true, ['India']), l);
   console.log('regressions ok');
 }
 main().catch((e) => { console.error(e); process.exit(1); });
