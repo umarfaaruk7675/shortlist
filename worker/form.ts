@@ -43,13 +43,29 @@ export function formUrl(url: string, provider: Provider): string {
   return u.toString();
 }
 
+/**
+ * Where to fill a job in. Many employers show their Greenhouse jobs on their
+ * own careers page (company.com/jobs?gh_jid=123). The form there is
+ * Greenhouse's, in a frame; this is the address of that same form.
+ */
+export async function applyAddress(job: { apply_url: string; provider?: string | null; ats_job_id?: string | null; board_slug?: string | null }): Promise<string> {
+  if (job.provider !== 'greenhouse' || providerOf(job.apply_url) !== 'other') return job.apply_url;
+  if (!/^\d+$/.test(job.ats_job_id ?? '') || !/^[\w-]+$/.test(job.board_slug ?? '')) return job.apply_url;
+  for (const host of ['job-boards.greenhouse.io', 'job-boards.eu.greenhouse.io']) {
+    const url = `https://${host}/embed/job_app?for=${job.board_slug}&token=${job.ats_job_id}`;
+    const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (res?.status === 200) return url;
+  }
+  return job.apply_url;
+}
+
 /** Runs in the page: tag every answerable control and describe it. */
 function collectFields(): RawField[] {
-  const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').replace(/\s*\*\s*$/, '').trim();
+  const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').replace(/\s*[*\u2731\uff0a]\s*$/, '').trim();
   const textOf = (el: Element | null) => clean(el?.textContent);
   // The required mark is often drawn by CSS, so it is not in the text.
   const marked = (el: Element | null) =>
-    !!el && (/\*/.test(el.textContent ?? '') || /required/i.test(el.getAttribute('class') ?? '') ||
+    !!el && (/[*\u2731\uff0a]/.test(el.textContent ?? '') || /required/i.test(el.getAttribute('class') ?? '') ||
       ['::after', '::before'].some((p) => getComputedStyle(el, p).content.includes('*')));
   /** The question above a group of options: its text, and whether it is marked required. */
   function questionFor(start: HTMLElement, own: Element[]): { text: string; star: boolean } {
@@ -87,7 +103,7 @@ function collectFields(): RawField[] {
     }
     if (!raw.length && (el as HTMLInputElement).placeholder) raw.push((el as HTMLInputElement).placeholder);
     const joined = raw.join(' ');
-    return { text: clean(joined), star: mark || /\*/.test(joined) };
+    return { text: clean(joined), star: mark || /[*\u2731\uff0a]/.test(joined) };
   }
 
   const out: RawField[] = [];
@@ -180,7 +196,7 @@ function collectFields(): RawField[] {
       const box = el.closest('[role="group"], fieldset');
       const by = box?.getAttribute('aria-labelledby')?.split(/\s+/).map((x) => document.getElementById(x)).find(Boolean) ?? box?.querySelector('legend, [class*="label" i]') ?? null;
       const name = textOf(by) || clean(box?.getAttribute('aria-label'));
-      if (name) { text = name; star = marked(by) || /\*/.test(by?.textContent ?? '') || box?.getAttribute('aria-required') === 'true'; }
+      if (name) { text = name; star = marked(by) || /[*\u2731\uff0a]/.test(by?.textContent ?? '') || box?.getAttribute('aria-required') === 'true'; }
     }
     let kind: FieldKind =
       el.tagName === 'SELECT' ? 'select'
@@ -305,6 +321,42 @@ function toQuestion(f: RawField): PendingQuestion | null {
   return { key, label: f.label.slice(0, 600), kind: k, options: f.options.slice(0, MAX_OPTIONS), personal: isPersonal(f.label), reuse: looksReusable(f.label, k) };
 }
 
+const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+
+/**
+ * Which suggestion is the applicant's own city. Many cities share a name
+ * (Hyderabad is in Telangana and in Sindh), so the state has to match, or
+ * failing that the country, which some lists shorten to three letters.
+ */
+export function pickPlace(options: string[], place: string): number {
+  const parts = place.split(',').map((x) => fold(x).trim()).filter(Boolean);
+  const [city, ...rest] = parts;
+  if (!city) return -1;
+  const rows = options.map((o) => fold(o).split(',').map((x) => x.trim()));
+  const inCity = (r: string[]) => r[0] === city || r[0]!.startsWith(`${city} `);
+  const country = rest[rest.length - 1];
+  const sameCountry = (r: string[]) => !!country && (r[r.length - 1] === country || (r[r.length - 1]!.length === 3 && country.startsWith(r[r.length - 1]!)));
+  const state = rest.length > 1 ? rest[0]! : null;
+  const exact = rows.findIndex((r) => inCity(r) && !!state && r.slice(1).includes(state));
+  return exact >= 0 ? exact : rows.findIndex((r) => inCity(r) && sameCountry(r));
+}
+
+/** Lever keeps a location only when it is chosen from the suggestions. */
+async function chooseLocation(page: Page, id: string, place: string) {
+  const el = page.locator(`[data-sl="${id}"]`).first();
+  await el.scrollIntoViewIfNeeded();
+  await el.click();
+  await el.fill('');
+  await el.pressSequentially(place.split(',')[0]!.trim(), { delay: 40 });
+  const list = page.locator('.dropdown-location:visible');
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(400);
+    const at = pickPlace((await list.allTextContents()).map(plain), place);
+    if (at >= 0) { await list.nth(at).click({ timeout: 3_000 }); await page.waitForTimeout(150); return; }
+  }
+  throw new Error('no matching place in the list');
+}
+
 async function fill(page: Page, f: RawField, d: Decision, resumePath: string) {
   const el = page.locator(`[data-sl="${f.id}"]`);
   if (d.action === 'resume') return el.first().setInputFiles(resumePath);
@@ -327,6 +379,7 @@ async function fill(page: Page, f: RawField, d: Decision, resumePath: string) {
     case 'combobox':
       return chooseFromList(page, f, d.value);
     default:
+      if (await el.first().evaluate((n) => n.classList.contains('location-input')).catch(() => false)) return chooseLocation(page, f.id, d.value);
       return el.first().fill(d.value);
   }
 }
@@ -417,6 +470,14 @@ export async function applyOnPage(
       // Public log: the field label only, never the value or the browser's message.
       console.warn(`fill failed for "${f.label.slice(0, 70)}"`);
     }
+  }
+
+  // Some boxes empty themselves after typing. Read every required one back, so
+  // a blank is asked about instead of being sent.
+  for (const { f, d } of decisions) {
+    if (!f.id || !f.required || d.action !== 'fill' || !['text', 'email', 'tel', 'url', 'number', 'textarea'].includes(f.kind)) continue;
+    const kept = await page.locator(`[data-sl="${f.id}"]`).first().inputValue({ timeout: 2_000 }).catch(() => 'unreadable');
+    if (!kept.trim() && !stops.includes(`Could not fill "${f.label}"`)) { stops.push(`Could not fill "${f.label}"`); ask(f); }
   }
 
   if (opts.screenshot) await page.screenshot({ path: opts.screenshot, fullPage: true, type: 'jpeg', quality: 70 }).catch(() => {});

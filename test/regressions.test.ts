@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { FILLING_NOTE, flowNote, flowOf, isWorking } from '../src/lib/flow';
 import { isPublic } from '../src/lib/routes';
 import { inventoryResume } from '../src/lib/match/keywords';
 import { listJobsSafe } from '../src/lib/ats/connectors';
@@ -141,6 +142,21 @@ async function main() {
   const read = detailsFromResume('Asha R\nEDUCATION\nB.Tech in Computer Science, Osmania University Jun 2020 - May 2024\nSKILLS\nPython, SQL');
   assert.ok(/Osmania/.test(read.school ?? '') && read.eduEnd === '2024-05', JSON.stringify(read));
   assert.equal(educationFor({ ...emptyDetails(), school: 'JNTU', degree: 'M.Tech', eduEnd: '2025-06' }, null)!.endYear, 2025);
+  // The three steps follow what the worker records, and never claim a test run applied.
+  const steps = (a: Parameters<typeof flowOf>[0]) => flowOf(a).map((x) => x.state).join(' ');
+  assert.equal(steps({ status: 'queued' }), 'done todo todo');
+  assert.equal(steps({ status: 'queued', last_error: FILLING_NOTE }), 'done now todo');
+  assert.equal(steps({ status: 'queued', last_error: 'Dry run: Ready: the form can be filled and submitted.' }), 'done done todo');
+  assert.equal(steps({ status: 'running' }), 'done now todo');
+  assert.equal(steps({ status: 'running', submit_attempted_at: 'x' }), 'done done now');
+  assert.equal(steps({ status: 'submitted' }), 'done done done');
+  assert.equal(steps({ status: 'needs_human' }), 'done hold todo');
+  assert.equal(steps({ status: 'needs_human', submit_attempted_at: 'x' }), 'done done hold');
+  assert.equal(steps({ status: 'failed', last_error: 'The job has closed.' }), 'done fail todo');
+  assert.ok(isWorking({ status: 'queued', last_error: FILLING_NOTE }) && !isWorking({ status: 'queued' }));
+  assert.equal(flowNote({ status: 'queued', last_error: FILLING_NOTE }), null);
+  assert.match(flowNote({ status: 'queued', last_error: 'Dry run: Ready: x' })!, /Nothing was sent/);
+
   // Every route is private unless listed, and the list names real routes only.
   const appDir = path.join(__dirname, '..', 'src', 'app');
   const found: string[] = [];

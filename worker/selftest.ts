@@ -6,7 +6,8 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { applyOnPage } from './form';
+import { applyOnPage, pickPlace } from './form';
+import { emptyDetails } from '../src/lib/form-details';
 import type { Applicant } from './answers';
 import { questionKey } from '../src/lib/form-answers';
 import { educationFacts } from '../src/lib/education';
@@ -42,9 +43,15 @@ async function main() {
     '/ashby': ashby,
     '/ashby-closed-questions': ashby.replace('<!--EXTRA-->', ASHBY_EXTRA),
     '/captcha': ashby.replace('<!--BADGE-->', '<iframe title="reCAPTCHA" src="/frame/recaptcha/anchor?size=normal" width="304" height="78"></iframe>'),
+    // Lever: its own required mark, and a location that is lost unless picked.
+    '/lever': `<form onsubmit="event.preventDefault(); document.body.innerHTML='Application submitted'"><label>Resume/CV \u2731 <input type="file" required></label>
+      <ul><li><label><div class="application-label">Email <span class="required">\u2731</span></div><input type="email" required></label></li>
+      <li><label><div class="application-label">Current location <span class="required">\u2731</span></div><input class="location-input" id="loc" type="text" required><input type="hidden" id="sel"><div id="dd"></div></label></li>
+      <li><label><div class="application-label">Current company <span class="required">\u2731</span></div><input type="text" id="co"></label></li></ul><button type="submit">Submit application</button></form>
+      <script>const i=document.getElementById('loc'),dd=document.getElementById('dd');i.oninput=()=>{dd.innerHTML='';const v=i.value;if(v.length>3)setTimeout(()=>{dd.innerHTML='<div class="dropdown-location">'+v+', Sindh, PAK</div><div class="dropdown-location">'+v+', Telangana, IND</div>';[...dd.children].forEach(d=>d.onclick=(e)=>{e.preventDefault();window.picked=d.textContent;i.value=d.textContent;dd.innerHTML='';});},50)};i.onblur=()=>setTimeout(()=>{if(!window.picked)i.value='';},300);</script>`,
     '/login': '<form><label>Email <input type="email"></label><label>Password <input type="password"></label></form>',
   };
-  const server = createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(pages[req.url ?? ''] ?? 'not found'); });
+  const server = createServer((req, res) => { res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(pages[req.url ?? ''] ?? 'not found'); });
   await new Promise<void>((r) => server.listen(0, r));
   const port = (server.address() as { port: number }).port;
   const url = (p: string) => `http://127.0.0.1:${port}${p}`;
@@ -161,6 +168,21 @@ async function main() {
     check('user answers used in dropdown and checkboxes', picked?.notice === '30 days' && JSON.stringify(picked?.tools) === '[true,true,false]');
     if (failed) console.log(JSON.stringify({ qs, done, picked }));
     await page.close();
+
+    // Lever: location comes from its list, in the right country
+    page = await browser.newPage();
+    const fresher: Applicant = { ...student, city: 'Hyderabad', state: 'Telangana', country: 'India', details: { ...emptyDetails(), workStatus: 'fresher' } };
+    const lev = await applyOnPage(page, url('/lever'), fresher, resumePath, { submit: false, provider: 'lever' });
+    const lv = await page.evaluate(() => ({ loc: (document.getElementById('loc') as HTMLInputElement).value, co: (document.getElementById('co') as HTMLInputElement).value }));
+    check('Lever location picked from its list, in the right state', lv.loc === 'Hyderabad, Telangana, IND');
+    check('Lever required mark does not hide a known answer', /fresher/i.test(lv.co) && lev.status === 'dry_run' && !lev.stops.length);
+    await page.close();
+    page = await browser.newPage();
+    const lost = await applyOnPage(page, url('/lever'), { ...fresher, state: 'Punjab', country: 'Canada' }, resumePath, { submit: true, provider: 'lever' });
+    check('a location that cannot be matched is asked, not sent blank', lost.status === 'needs_human' && /location/i.test(lost.reason));
+    await page.close();
+    check('same-named cities are told apart', pickPlace(['Hyderabad, Sindh, PAK', 'Hyderābād, Telangāna, IND'], 'Hyderabad, Telangana, India') === 1
+      && pickPlace(['Hyderabad, Sindh, PAK'], 'Hyderabad, Telangana, India') === -1 && pickPlace(['Pune, Maharashtra, IND'], 'Pune, India') === 0);
 
     // 5. unsupported hosts are never attempted
     page = await browser.newPage();

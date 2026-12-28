@@ -8,13 +8,16 @@
  * Apply and reports what stands in the way. It does not sign in, create
  * accounts, or try to get past a human check.
  *
+ * A link that opens on the employer's own site but is a Greenhouse job is
+ * written as "Name|https://company.com/jobs?gh_jid=123#board-name".
+ *
  * Run from Actions > "Scenario test", or: npx tsx worker/scenarios.ts "Name|https://..." ...
  */
 
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
-import { applyOnPage, providerOf } from './form';
+import { applyAddress, applyOnPage, providerOf } from './form';
 import type { Applicant } from './answers';
 import { resumePdf } from './resume-pdf';
 import { educationFor, emptyDetails } from '../src/lib/form-details';
@@ -54,7 +57,7 @@ const PERSON: Applicant = {
 
 interface Result { name: string; url: string; kind: string; seconds: number; result: string; filled: number; notes: string[] }
 
-const HUMAN_CHECK = /just a moment|verify (you are|you're) human|security check|additional verification|are you a robot|access denied|unusual traffic|request blocked/i;
+const HUMAN_CHECK = /just a moment|verify (you are|you're) human|security check|temporarily restricted|additional verification|are you a robot|access denied|unusual traffic|request blocked/i;
 const APPLY = /^\s*(apply( now| manually| for this job| to this job| on company site)?|i'?m interested|login to apply|register to apply|start your application)\s*$/i;
 
 /** What a visitor meets on a site the worker cannot fill. */
@@ -70,8 +73,16 @@ async function look(first: Page, url: string, shot: (p: Page, tag: string) => Pr
     return HUMAN_CHECK.test(text) || (status !== null && [401, 403, 429].includes(status));
   };
 
+  // Cookie boxes cover the page: refuse the optional ones.
+  const cookies = async () => {
+    const no = page.locator('button:visible').filter({ hasText: /^\s*(decline( all)?|reject( all)?|only necessary|necessary only)\s*$/i }).first();
+    if (await no.count()) await no.click({ timeout: 3_000 }).catch(() => {});
+    await page.waitForTimeout(400);
+  };
+
   const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
   await settle();
+  await cookies();
   notes.push(`opened, HTTP ${res?.status()}, "${(await page.title()).slice(0, 80)}"`);
   await shot(page, '1-job');
   if (await blocked(res?.status() ?? null)) return { result: 'BLOCKED: the site stops automated browsers', notes };
@@ -90,14 +101,19 @@ async function look(first: Page, url: string, shot: (p: Page, tag: string) => Pr
 
   for (let step = 1; step <= 3; step++) {
     if (await page.locator('input[type="password"]:visible').count()) return { result: 'LOGIN: needs an account on this site', notes };
-    const btn = page.locator('a:visible, button:visible, [role="button"]:visible').filter({ hasText: APPLY }).first();
+    const all = page.locator('a:visible, button:visible, [role="button"]:visible');
+    // Workday opens a small box first; its own choice comes before the button behind it.
+    const manual = all.filter({ hasText: /^\s*apply manually\s*$/i }).first();
+    if (step > 1 && !(await manual.count()) && (await page.locator('input:visible:not([type="search"])').count()) >= 4) break;
+    const btn = (await manual.count()) ? manual : all.filter({ hasText: APPLY }).first();
     if (!(await btn.count())) break;
     const label = (await btn.innerText()).trim();
     const popup = page.context().waitForEvent('page', { timeout: 5_000 }).catch(() => null);
     await btn.click({ timeout: 5_000 }).catch(() => {});
     page = (await popup) ?? page;
     await settle();
-    await page.waitForTimeout(1_500);
+    await page.waitForTimeout(2_500);
+    await cookies();
     notes.push(`pressed "${label}" -> ${new URL(page.url()).hostname}${new URL(page.url()).pathname.slice(0, 60)}`);
     await shot(page, `3-apply${step}`);
     if (await blocked(null)) return { result: 'BLOCKED: a human check appears on Apply', notes };
@@ -107,12 +123,16 @@ async function look(first: Page, url: string, shot: (p: Page, tag: string) => Pr
   const inputs = await page.locator('input:visible:not([type="search"]), textarea:visible, select:visible').count();
   const files = await page.locator('input[type="file"]').count();
   notes.push(`${inputs} visible fields, ${files} upload(s)`);
+  const labels = (await page.locator('label:visible').allTextContents().catch(() => [])).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (labels.length) notes.push(`asks: ${[...new Set(labels)].slice(0, 25).join(' | ').slice(0, 260)}`);
   if (/sign in|log in|login|create account|register/i.test((await page.locator('body').innerText().catch(() => '')).slice(0, 4000)) && inputs < 6) return { result: 'LOGIN: asks to sign in or register first', notes };
   return { result: inputs >= 4 ? 'OPEN FORM: could be supported, not built yet' : 'UNCLEAR: see the pictures', notes };
 }
 
-async function run(browser: Browser, name: string, url: string, resumePath: string): Promise<Result> {
+async function run(browser: Browser, name: string, link: string, resumePath: string): Promise<Result> {
   const started = Date.now();
+  const own = /^(https:.*[?&]gh_jid=(\d+)[^#]*)#([\w-]+)$/.exec(link);
+  const url = own ? await applyAddress({ apply_url: own[1]!, provider: 'greenhouse', ats_job_id: own[2]!, board_slug: own[3]! }) : link;
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
   const page = await context.newPage();

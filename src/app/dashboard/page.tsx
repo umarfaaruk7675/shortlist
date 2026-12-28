@@ -1,3 +1,4 @@
+import { isWorking } from '@/lib/flow';
 import { DashboardView } from '@/components/DashboardView';
 import { describeCountries, jobFitsCountries } from '@/lib/geo';
 import { fitsExperience } from '@/lib/match/fit';
@@ -27,14 +28,15 @@ interface AppRow {
   submitted_at: string | null;
   last_error: string | null;
   needs_human_reason: string | null;
+  submit_attempted_at: string | null;
   jobs: { title: string; companies: { name: string } | null } | null;
   resumes: { label: string } | null;
 }
 
 const FILTERS = [
   { id: 'all', label: 'All', match: () => true },
-  { id: 'submitted', label: 'Submitted', match: (s: string) => s === 'submitted' },
-  { id: 'inflight', label: 'In flight', match: (s: string) => s === 'queued' || s === 'running' },
+  { id: 'submitted', label: 'Applied', match: (s: string) => s === 'submitted' },
+  { id: 'inflight', label: 'In progress', match: (s: string) => s === 'queued' || s === 'running' },
   { id: 'needsyou', label: 'Needs you', match: (s: string) => s === 'needs_human' },
   { id: 'failed', label: 'Failed', match: (s: string) => s === 'failed' },
   { id: 'skipped', label: 'Skipped', match: (s: string) => s === 'abandoned' },
@@ -72,7 +74,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     supabase.from('user_preferences').select('*').eq('user_id', user!.id).maybeSingle(),
     supabase
       .from('applications')
-      .select('id, status, queued_at, submitted_at, last_error, needs_human_reason, jobs(title, companies(name)), resumes(label)')
+      .select('id, status, queued_at, submitted_at, last_error, needs_human_reason, submit_attempted_at, jobs(title, companies(name)), resumes(label)')
       .eq('user_id', user!.id)
       .order('queued_at', { ascending: false })
       .limit(100)
@@ -126,11 +128,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         hasResume: (resumeCount ?? 0) > 0,
         apps: shown.slice(0, 8).map((a) => ({
           id: a.id, status: a.status, company: a.jobs?.companies?.name ?? 'Unknown', title: a.jobs?.title ?? 'Untitled role',
-          date: short(a.submitted_at ?? a.queued_at), reason: a.needs_human_reason, error: a.last_error,
+          date: short(a.submitted_at ?? a.queued_at), reason: a.needs_human_reason, flow: a,
         })),
         counts: FILTERS.map((f) => ({ id: f.id, label: f.label, n: allApps.filter((a) => f.match(a.status)).length })),
         active: active.id,
         needsYou: allApps.filter((a) => a.status === 'needs_human').length,
+        working: allApps.some(isWorking),
+        waiting: allApps.some((a) => a.status === 'queued'),
       }}
     />
   );

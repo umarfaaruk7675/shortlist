@@ -1,8 +1,11 @@
 import Link from 'next/link';
 import { needsYouSummary } from '@/lib/needs-you';
+import { flowNote, type FlowInput } from '@/lib/flow';
+import { FlowSteps } from '@/components/FlowSteps';
+import { KeepFresh } from '@/components/KeepFresh';
 import { MatchRow, type MatchRowData } from '@/components/MatchRow';
 
-export interface DashApp { id: string; status: string; company: string; title: string; date: string; reason: string | null; error: string | null }
+export interface DashApp { id: string; status: string; company: string; title: string; date: string; reason: string | null; flow: FlowInput }
 
 export interface DashboardData {
   matches: MatchRowData[];
@@ -14,9 +17,13 @@ export interface DashboardData {
   counts: { id: string; label: string; n: number }[];
   active: string;
   needsYou: number;
+  /** The worker is on an application now, or some are waiting for it. */
+  working: boolean;
+  waiting: boolean;
 }
 
-const STATUS: Record<string, string> = { queued: 'Queued', running: 'Applying', submitted: 'Submitted', needs_human: 'Needs you', failed: 'Failed', abandoned: 'Skipped' };
+/** Only what the steps do not say. */
+const STATUS: Record<string, string> = { needs_human: 'Needs you', failed: 'Failed', abandoned: 'Skipped' };
 
 export function DashboardView({ d }: { d: DashboardData }) {
   return (
@@ -39,6 +46,7 @@ export function DashboardView({ d }: { d: DashboardData }) {
       )}
       <Link className="v2-more" href="/dashboard/jobs">Browse all jobs</Link>
 
+      <KeepFresh working={d.working} waiting={d.waiting} />
       <section className="v2-block" aria-labelledby="apps-h">
         <div className="v2-sec"><h2 id="apps-h">Applications</h2><Link href="/dashboard/applications">Open tracker</Link></div>
         <nav className="v2-filter" aria-label="Filter applications">
@@ -51,11 +59,11 @@ export function DashboardView({ d }: { d: DashboardData }) {
         {d.apps.length === 0 ? <p className="v2-empty">Nothing here yet.</p> : (
           <ul className="v2-list">
             {d.apps.map((a) => {
-              const why = a.status === 'needs_human' ? needsYouSummary(a.reason) : a.status === 'failed' ? a.error?.slice(0, 110) : null;
+              const why = a.status === 'needs_human' ? needsYouSummary(a.reason) : flowNote(a.flow);
               return (
                 <li className="arow" key={a.id}>
-                  <div className="mrow-main"><h3>{a.title}</h3><p>{a.company} · {a.date}</p>{why && <p className="mrow-why">{why}</p>}</div>
-                  <span className={`st st-${a.status}`}>{STATUS[a.status] ?? a.status}</span>
+                  <div className="mrow-main"><h3>{a.title}</h3><p>{a.company} · {a.date}</p><FlowSteps app={a.flow} />{why && <p className="mrow-why">{why}</p>}</div>
+                  {STATUS[a.status] && <span className={`st st-${a.status}`}>{STATUS[a.status]}</span>}
                 </li>
               );
             })}

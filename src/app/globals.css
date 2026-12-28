@@ -804,3 +804,22 @@ html { transition: background-color .25s ease; }
 .mrow-main .qa, .mrow-main .act { margin-bottom: 4px; }
 .mrow-links { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .v2-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+
+/* where an application is: three steps on one line */
+.flow { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin-top: 7px; font-size: 13px; color: var(--mute); }
+.flow li { display: inline-flex; align-items: center; }
+.flow li::before { content: ""; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; border: 1.5px solid var(--line-hover); }
+.flow li + li { margin-left: 8px; }
+.flow li:not(:last-child)::after { content: ""; width: 18px; height: 1px; margin-left: 8px; background: var(--line-hover); }
+.flow-done { color: var(--ink); }
+.flow .flow-done::before { background: var(--ok); border-color: var(--ok); }
+.flow-now { color: var(--accent-dk); font-weight: 580; }
+.flow .flow-now::before { border-color: var(--accent); animation: flow-now 1.2s ease-in-out infinite; }
+.flow-hold { color: var(--warn); }
+.flow .flow-hold::before { background: var(--warn); border-color: var(--warn); }
+.flow-fail { color: var(--stop); }
+.flow .flow-fail::before { background: var(--stop); border-color: var(--stop); }
+@keyframes flow-now { 50% { background: var(--accent); } }
+@media (prefers-reduced-motion: reduce) { .flow .flow-now::before { animation: none; background: var(--accent); } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 560px) { .flow { font-size: 12.5px; } .flow li::before { margin-right: 5px; } .flow li + li { margin-left: 5px; } .flow li:not(:last-child)::after { width: 8px; margin-left: 5px; } }

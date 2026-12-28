@@ -32,7 +32,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { chromium } from 'playwright';
-import { applyOnPage, type Outcome } from './form';
+import { applyAddress, applyOnPage, type Outcome } from './form';
 import { splitName, type Applicant } from './answers';
 import { resumePdf } from './resume-pdf';
 import { mailer, sendDigest, type Digest } from './notify';
@@ -44,6 +44,7 @@ import { renderResumePdf, unsupportedLetters } from '../src/lib/resume/pdf';
 import { resumeDataSchema } from '../src/lib/resume/schema';
 
 import { publicDetail, redact } from './redact';
+import { FILLING_NOTE } from '../src/lib/flow';
 
 const JOB_CLOSED = 'The job has closed.';
 const LIVE = process.env.APPLY_LIVE === '1';
@@ -93,7 +94,7 @@ interface WorkAuth {
 
 async function load(supabase: SupabaseClient, app: AppRow) {
   const [{ data: job, error: jobErr }, { data: profile, error: profErr }, { data: resume, error: resErr }, { data: prefs }, { data: auth }] = await Promise.all([
-    supabase.from('jobs').select('title, apply_url, location, country, description_text, closed_at, companies(name)').eq('id', app.job_id).maybeSingle(),
+    supabase.from('jobs').select('title, apply_url, location, country, description_text, closed_at, provider, ats_job_id, companies(name, board_slug)').eq('id', app.job_id).maybeSingle(),
     supabase.from('profiles').select('*').eq('id', app.user_id).maybeSingle(),
     supabase.from('resumes').select('id, parsed_text, label, parsed').eq('user_id', app.user_id).eq('is_default', true).maybeSingle(),
     supabase.from('user_preferences').select('tailor, auto_apply, excluded_companies').eq('user_id', app.user_id).maybeSingle(),
@@ -330,11 +331,14 @@ async function main() {
 
         const context = await browser!.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
         const page = await context.newPage();
+        // A live run already shows as running; a test run says so in the note.
+        if (!LIVE) await supabase.from('applications').update({ last_error: FILLING_NOTE }).eq('id', app.id).eq('status', 'queued');
         // Set once the submit intent is recorded: from then on an error means
         // "may have been sent", which goes to the user instead of a retry.
         let intentRecorded = false;
         try {
-          outcome = await applyOnPage(page, job.apply_url, applicant, resumePath, {
+          const board = (job.companies as { board_slug?: string } | null)?.board_slug;
+          outcome = await applyOnPage(page, await applyAddress({ ...job, board_slug: board }), applicant, resumePath, {
             submit: LIVE, screenshot: path.join(dir, 'form.jpg'),
             beforeSubmit: async () => {
               const gate = await stillWanted(supabase, app, company);

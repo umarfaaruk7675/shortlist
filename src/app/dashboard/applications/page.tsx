@@ -1,3 +1,6 @@
+import { flowNote, isWorking } from '@/lib/flow';
+import { FlowSteps } from '@/components/FlowSteps';
+import { KeepFresh } from '@/components/KeepFresh';
 import { AnswerQuestions } from '@/components/AnswerQuestions';
 import type { PendingQuestion } from '@/lib/form-answers';
 import { needsYouLines } from '@/lib/needs-you';
@@ -8,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 interface AppRow {
   id: string; status: string; queued_at: string; submitted_at: string | null;
-  last_error: string | null; needs_human_reason: string | null; confirmation_ref: string | null;
+  last_error: string | null; needs_human_reason: string | null; confirmation_ref: string | null; submit_attempted_at: string | null;
   pending_questions?: PendingQuestion[] | null;
   preview_path?: string | null; preview_url?: string | null;
   jobs: { title: string; apply_url: string; companies: { name: string } | null } | null;
@@ -24,12 +27,13 @@ const VIEWS: { id: string; label: string; has: string[] | null }[] = [
   { id: 'all', label: 'All', has: null },
   { id: 'needs', label: 'Needs you', has: ['needs_human'] },
   { id: 'progress', label: 'In progress', has: ['queued', 'running'] },
-  { id: 'submitted', label: 'Submitted', has: ['submitted'] },
+  { id: 'submitted', label: 'Applied', has: ['submitted'] },
   { id: 'failed', label: 'Failed', has: ['failed'] },
   { id: 'skipped', label: 'Skipped', has: ['abandoned'] },
 ];
 
-const STATUS: Record<string, string> = { queued: 'Queued', running: 'Applying', submitted: 'Submitted', needs_human: 'Needs you', failed: 'Failed', abandoned: 'Skipped' };
+/** Only what the steps do not say. */
+const STATUS: Record<string, string> = { needs_human: 'Needs you', failed: 'Failed', abandoned: 'Skipped' };
 
 function short(iso: string | null) {
   if (!iso) return '\u2014';
@@ -41,7 +45,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
   const supabase = await createClient();
   const user = await getUser();
 
-  const appCols = 'id, status, queued_at, submitted_at, last_error, needs_human_reason, confirmation_ref, jobs(title, apply_url, companies(name)), resumes(label)';
+  const appCols = 'id, status, queued_at, submitted_at, last_error, needs_human_reason, confirmation_ref, submit_attempted_at, jobs(title, apply_url, companies(name)), resumes(label)';
   const readApps = (cols: string) => supabase.from('applications').select(cols)
     .eq('user_id', user!.id).order('queued_at', { ascending: false }).limit(200).returns<AppRow[]>();
   const [appsFirst, { data: saved }] = await Promise.all([
@@ -79,6 +83,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
   return (
     <>
       <header className="v2-head"><h1>Tracker</h1></header>
+      <KeepFresh working={rows.some(isWorking)} waiting={rows.some((r) => r.status === 'queued')} />
 
       <nav className="v2-filter" aria-label="Filter applications">
         {VIEWS.map((v) => (
@@ -110,15 +115,17 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
         <ul className="v2-list">
           {shown.map((r) => {
             const waiting = r.status === 'needs_human';
-            const stuck = waiting || r.status === 'failed' || (r.status === 'queued' && /^Dry run: (?!Ready)/.test(r.last_error ?? ''));
+            const stuck = waiting || r.status === 'failed' || (r.status === 'queued' && /^Dry run: (?!Ready|Filling)/.test(r.last_error ?? ''));
+            const note = flowNote(r);
             return (
               <li className="arow" key={r.id}>
                 <div className="mrow-main">
                   <h3>{r.jobs?.title ?? 'Job removed'}</h3>
                   <p>{[r.jobs?.companies?.name, short(r.submitted_at ?? r.queued_at)].filter(Boolean).join(' \u00b7 ')}</p>
+                  <FlowSteps app={r} />
                   {waiting && needsYouLines(r.needs_human_reason).map((l) => <p className="mrow-why" key={l}>{l}</p>)}
                   {waiting && !!r.pending_questions?.length && <AnswerQuestions applicationId={r.id} questions={r.pending_questions} />}
-                  {r.last_error && <p className="mrow-why">{r.last_error.slice(0, 120)}</p>}
+                  {note && <p className="mrow-why">{note}</p>}
                   {((stuck && r.jobs?.apply_url) || r.preview_url) && (
                     <p className="mrow-links">
                       {stuck && r.jobs?.apply_url && <a href={r.jobs.apply_url} target="_blank" rel="noopener noreferrer nofollow">Apply yourself</a>}
@@ -126,7 +133,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
                     </p>
                   )}
                 </div>
-                <span className={`st st-${r.status}`}>{STATUS[r.status] ?? r.status}</span>
+                {STATUS[r.status] && <span className={`st st-${r.status}`}>{STATUS[r.status]}</span>}
               </li>
             );
           })}
