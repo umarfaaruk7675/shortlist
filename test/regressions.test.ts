@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { isPublic } from '../src/lib/routes';
 import { inventoryResume } from '../src/lib/match/keywords';
 import { listJobsSafe } from '../src/lib/ats/connectors';
 import { educationFacts, pickDegree, pickNamed } from '../src/lib/education';
@@ -138,6 +141,27 @@ async function main() {
   const read = detailsFromResume('Asha R\nEDUCATION\nB.Tech in Computer Science, Osmania University Jun 2020 - May 2024\nSKILLS\nPython, SQL');
   assert.ok(/Osmania/.test(read.school ?? '') && read.eduEnd === '2024-05', JSON.stringify(read));
   assert.equal(educationFor({ ...emptyDetails(), school: 'JNTU', degree: 'M.Tech', eduEnd: '2025-06' }, null)!.endYear, 2025);
+  // Every route is private unless listed, and the list names real routes only.
+  const appDir = path.join(__dirname, '..', 'src', 'app');
+  const found: string[] = [];
+  const walk = (dir: string, url: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) walk(path.join(dir, e.name), `${url}/${e.name}`);
+      else if (e.name === 'page.tsx' || e.name === 'route.ts') found.push(url || '/');
+    }
+  };
+  walk(appDir, '');
+  assert.deepEqual(found.filter(isPublic).sort(), [
+    '/', '/api/cron/ingest', '/api/cron/match', '/api/post-job', '/api/post-job/verify', '/api/resume/preview',
+    '/auth/callback', '/auth/signout', '/login', '/post-job', '/privacy', '/terms',
+  ]);
+  // Private API routes also check for themselves; the scheduled ones ask for the secret.
+  for (const r of found.filter((x) => x.startsWith('/api/'))) {
+    const src = fs.readFileSync(path.join(appDir, r, 'route.ts'), 'utf8');
+    const want = r.startsWith('/api/cron/') ? /authorizeCron\(request\)/ : isPublic(r) ? /rateLimit\(/ : /Not signed in/;
+    assert.ok(want.test(src), `${r} has no check of its own`);
+  }
+  for (const p of ['/api/new-thing', '/admin', '/api/post-job/list', '/dashboard', '/loginx', '/api/resume/preview/x']) assert.equal(isPublic(p), false, p);
   console.log('regressions ok');
 }
 main().catch((e) => { console.error(e); process.exit(1); });
