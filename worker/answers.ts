@@ -32,7 +32,7 @@ export interface Applicant {
   jobCountry: string | null;
 }
 
-export type FieldKind = 'text' | 'textarea' | 'email' | 'tel' | 'url' | 'number' | 'select' | 'radio' | 'checkbox' | 'combobox' | 'file';
+export type FieldKind = 'text' | 'textarea' | 'email' | 'tel' | 'url' | 'number' | 'select' | 'radio' | 'checkbox' | 'combobox' | 'buttons' | 'file';
 
 export interface FieldInfo {
   label: string;
@@ -212,7 +212,7 @@ export function decide(field: FieldInfo, a: Applicant): Decision {
     if (/^yes$/i.test(value)) return { action: 'check', why };
     return req ? { action: 'stop', why: `Required checkbox your saved answer does not allow: "${field.label}"` } : { action: 'skip', why };
   }
-  if (field.kind === 'select' || field.kind === 'radio') {
+  if (field.kind === 'select' || field.kind === 'radio' || field.kind === 'buttons') {
     const opt = /^yes$/i.test(value) ? pickYesNo(field.options, true)
       : /^no$/i.test(value) ? pickYesNo(field.options, false)
       : pickOption(field.options, value);

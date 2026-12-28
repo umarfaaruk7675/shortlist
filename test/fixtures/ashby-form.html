@@ -1,0 +1,17 @@
+<!doctype html><html><head><style>._required::after{content:"*";color:red}</style></head><body>
+<div class="autofill"><input type="file" id="auto"><div><h3>Autofill from resume</h3><p>Upload your resume here to autofill key application fields.</p><button type="button">Upload file</button></div></div>
+<div id="application-form">
+<div class="_fieldEntry"><label class="_label _required" for="n">Name</label><input id="n" type="text"></div>
+<div class="_fieldEntry"><label class="_label _required" for="e">Email</label><input id="e" type="email"></div>
+<div class="_fieldEntry"><label class="_label _required" for="c">Which country are you currently based in?</label><input id="c" type="text"></div>
+<div class="_fieldEntry visa"><label class="_label _required">Do you need a work visa for India?</label><div class="_yesno"><button type="button">Yes</button><button type="button">No</button><input type="checkbox" tabindex="-1"></div></div>
+<div class="_fieldEntry"><label class="_label _required" for="real">Resume</label><input type="file" id="real" style="display:none"><button type="button">Upload File</button></div>
+<!--EXTRA-->
+<button type="button" id="go">Submit Application</button></div>
+<!--BADGE-->
+<div class="grecaptcha-badge" style="position:fixed;right:0;bottom:14px;width:256px;height:60px"><iframe title="reCAPTCHA" src="/frame/recaptcha/anchor?ar=1&size=invisible&cb=x" width="256" height="60"></iframe></div>
+<script>
+document.querySelectorAll('._yesno button').forEach(b=>b.onclick=()=>{b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on')});
+document.getElementById('go').onclick=()=>{const ok=['n','e','c'].every(i=>document.getElementById(i).value)&&document.getElementById('real').files.length&&document.querySelector('.visa .on');
+document.getElementById('application-form').innerHTML=ok?'<p>Your application was successfully submitted.</p>':'<p class="error">Missing field</p>'};
+</script></body></html>

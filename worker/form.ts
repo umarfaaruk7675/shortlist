@@ -45,12 +45,29 @@ export function formUrl(url: string, provider: Provider): string {
 function collectFields(): RawField[] {
   const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').replace(/\s*\*\s*$/, '').trim();
   const textOf = (el: Element | null) => clean(el?.textContent);
+  // The required mark is often drawn by CSS, so it is not in the text.
+  const marked = (el: Element | null) =>
+    !!el && (/\*/.test(el.textContent ?? '') || /required/i.test(el.getAttribute('class') ?? '') ||
+      ['::after', '::before'].some((p) => getComputedStyle(el, p).content.includes('*')));
+  /** The question above a group of options: its text, and whether it is marked required. */
+  function questionFor(start: HTMLElement, own: Element[]): { text: string; star: boolean } {
+    const legend = start.closest('fieldset')?.querySelector('legend');
+    if (legend && textOf(legend)) return { text: textOf(legend), star: marked(legend) };
+    let p: HTMLElement | null = start.parentElement;
+    for (let i = 0; i < 6 && p; i++, p = p.parentElement) {
+      const cand = Array.from(p.querySelectorAll('legend, [class*="label" i], [class*="question" i], label'))
+        .find((c) => textOf(c) && !own.some((o) => c.contains(o) || (o.id && c.getAttribute('for') === o.id)));
+      if (cand) return { text: textOf(cand), star: marked(cand) };
+    }
+    return { text: '', star: false };
+  }
 
   function labelFor(el: HTMLElement): { text: string; star: boolean } {
     const raw: string[] = [];
+    let mark = false;
     if (el.id) {
       const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-      if (l) raw.push(l.textContent ?? '');
+      if (l) { raw.push(l.textContent ?? ''); mark = marked(l); }
     }
     const wrap = el.closest('label');
     if (wrap && !raw.length) raw.push(wrap.textContent ?? '');
@@ -63,17 +80,34 @@ function collectFields(): RawField[] {
       let p: HTMLElement | null = el.parentElement;
       for (let i = 0; i < 4 && p && !raw.length; i++, p = p.parentElement) {
         const cand = p.querySelector('label, legend, [class*="label" i], [class*="question" i]');
-        if (cand && !cand.contains(el)) raw.push(cand.textContent ?? '');
+        if (cand && !cand.contains(el)) { raw.push(cand.textContent ?? ''); mark = marked(cand); }
       }
     }
     if (!raw.length && (el as HTMLInputElement).placeholder) raw.push((el as HTMLInputElement).placeholder);
     const joined = raw.join(' ');
-    return { text: clean(joined), star: /\*/.test(joined) };
+    return { text: clean(joined), star: mark || /\*/.test(joined) };
   }
 
   const out: RawField[] = [];
   let n = 0;
   const seenRadio = new Set<string>();
+
+  // Yes / No drawn as two buttons (Ashby). Answered by clicking one of them.
+  const buttonGroups = new Set<Element>();
+  for (const yes of Array.from(document.querySelectorAll<HTMLElement>('button'))) {
+    const box = yes.parentElement;
+    if (!box || buttonGroups.has(box) || !/^yes$/i.test(textOf(yes)) || !yes.getClientRects().length) continue;
+    const pair = Array.from(box.querySelectorAll<HTMLElement>(':scope > button'));
+    if (pair.length !== 2 || !pair.some((b) => /^no$/i.test(textOf(b)))) continue;
+    buttonGroups.add(box);
+    const id = `sl${n++}`;
+    pair.forEach((b, i) => { b.setAttribute('data-sl', id); b.setAttribute('data-sl-opt', String(i)); });
+    const q = questionFor(box, pair);
+    const inner = box.querySelector<HTMLInputElement>('input');
+    out.push({ id, label: q.text, kind: 'buttons', required: q.star || !!inner?.required || inner?.getAttribute('aria-required') === 'true', options: pair.map((b) => textOf(b)) });
+  }
+
+  const seenChecks = new Set<Element>();
   const controls = Array.from(document.querySelectorAll<HTMLElement>('input, textarea, select'));
 
   for (const el of controls) {
@@ -84,7 +118,40 @@ function collectFields(): RawField[] {
     if (!visible && type !== 'file') continue;
     if (input.closest('[aria-hidden="true"]') && type !== 'file') continue;
 
+    if ([...buttonGroups].some((g) => g.contains(el))) continue;
+    // "Autofill from resume" only prefills the form; it is not the upload the
+    // employer receives.
+    if (type === 'file') {
+      let p: HTMLElement | null = el.parentElement;
+      let helper = false;
+      for (let i = 0; i < 3 && p && !helper; i++, p = p.parentElement) {
+        const t = p.textContent ?? '';
+        if (t.length > 250) break;
+        helper = /autofill|auto-fill/i.test(t);
+      }
+      if (helper) continue;
+    }
+
     const required = input.required || el.getAttribute('aria-required') === 'true';
+
+    // Several checkboxes under one question are one answer, not many.
+    if (type === 'checkbox') {
+      const box = el.closest('fieldset');
+      const group = box ? Array.from(box.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) : [];
+      if (box && group.length > 1) {
+        if (seenChecks.has(box)) continue;
+        seenChecks.add(box);
+        const id = `sl${n++}`;
+        const options = group.map((r, i) => {
+          r.setAttribute('data-sl', id);
+          r.setAttribute('data-sl-opt', String(i));
+          return labelFor(r).text;
+        });
+        const q = questionFor(input, group);
+        out.push({ id, label: q.text, kind: 'radio', required: required || q.star, options });
+        continue;
+      }
+    }
 
     if (type === 'radio') {
       const name = input.name || `radio-${n}`;
@@ -97,16 +164,8 @@ function collectFields(): RawField[] {
         r.setAttribute('data-sl-opt', String(i));
         return labelFor(r).text;
       });
-      const fs = input.closest('fieldset');
-      let q = fs ? textOf(fs.querySelector('legend')) : '';
-      if (!q) {
-        let p: HTMLElement | null = input.parentElement;
-        for (let i = 0; i < 6 && p && !q; i++, p = p.parentElement) {
-          const cand = p.querySelector('legend, [class*="label" i], [class*="question" i], label:not(:has(input))');
-          if (cand && !group.some((r) => cand.contains(r))) q = textOf(cand);
-        }
-      }
-      out.push({ id, label: q, kind: 'radio', required: required || group.some((r) => r.required), options });
+      const q = questionFor(input, group);
+      out.push({ id, label: q.text, kind: 'radio', required: required || q.star || group.some((r) => r.required), options });
       continue;
     }
 
@@ -134,6 +193,9 @@ const CAPTCHA_FRAMES = 'iframe[src*="recaptcha"][src*="anchor"], iframe[src*="hc
 /** A check someone has to click. Invisible scoring badges are not a challenge and are ignored. */
 async function visibleChallenge(page: Page): Promise<boolean> {
   for (const f of await page.locator(CAPTCHA_FRAMES).all()) {
+    // The corner badge of invisible reCAPTCHA is 256 x 60 px, so size alone
+    // mistook it for a puzzle and stopped at most real forms.
+    if (/[?&]size=invisible\b/.test((await f.getAttribute('src').catch(() => '')) ?? '')) continue;
     const box = await f.boundingBox().catch(() => null);
     if (box && box.width > 60 && box.height > 40) return true;
   }
@@ -152,6 +214,8 @@ async function fill(page: Page, f: RawField, d: Decision, resumePath: string) {
       const i = f.options.indexOf(d.value);
       return page.locator(`[data-sl="${f.id}"][data-sl-opt="${i}"]`).check({ force: true });
     }
+    case 'buttons':
+      return page.locator(`[data-sl="${f.id}"][data-sl-opt="${f.options.indexOf(d.value)}"]`).click();
     case 'combobox':
       await el.first().click();
       await el.first().fill(d.value);
@@ -217,8 +281,9 @@ export async function applyOnPage(
 
   const decisions = fields.map((f) => ({ f, d: decide(f, applicant) }));
   // The first resume upload wins; later file inputs labelled resume are skipped.
+  // A required one counts before an optional one.
   let resumeDone = false;
-  for (const x of decisions) {
+  for (const x of [...decisions].sort((a, b) => Number(b.f.required) - Number(a.f.required))) {
     if (x.d.action === 'resume') {
       if (resumeDone) x.d = { action: 'skip', why: 'second resume field' };
       resumeDone = true;

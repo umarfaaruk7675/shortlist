@@ -18,14 +18,23 @@ const applicant: Applicant = {
   workCountries: [{ country: 'India', authorized: true, needsSponsorship: false }], answers: {}, jobCountry: 'India',
 };
 
+const ASHBY_EXTRA = `
+<div class="_fieldEntry"><label class="_label _required">Have you optimized models on mobile hardware?</label><div class="_yesno"><button type="button">Yes</button><button type="button">No</button><input type="checkbox" tabindex="-1"></div></div>
+<fieldset class="_fieldEntry"><legend class="_label _required">Which techniques have you used?</legend>
+<div><input type="checkbox" id="t1"><label for="t1">Quantization</label></div><div><input type="checkbox" id="t2"><label for="t2">None of the above</label></div></fieldset>`;
+
 let failed = 0;
 const check = (name: string, ok: boolean) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) failed++; };
 
 async function main() {
   const base = await readFile(path.join('test', 'fixtures', 'greenhouse-form.html'), 'utf8');
+  const ashby = await readFile(path.join('test', 'fixtures', 'ashby-form.html'), 'utf8');
   const pages: Record<string, string> = {
     '/clean': base,
     '/with-question': base.replace('<!--WHY-->', '<div class="field"><label for="why">Why do you want to work here? *</label><textarea id="why" required></textarea></div>'),
+    '/ashby': ashby,
+    '/ashby-closed-questions': ashby.replace('<!--EXTRA-->', ASHBY_EXTRA),
+    '/captcha': ashby.replace('<!--BADGE-->', '<iframe title="reCAPTCHA" src="/frame/recaptcha/anchor?size=normal" width="304" height="78"></iframe>'),
     '/login': '<form><label>Email <input type="email"></label><label>Password <input type="password"></label></form>',
   };
   const server = createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(pages[req.url ?? ''] ?? 'not found'); });
@@ -86,6 +95,32 @@ async function main() {
     page = await browser.newPage();
     const login = await applyOnPage(page, url('/login'), applicant, resumePath, { submit: true, provider: 'lever' });
     check('login wall needs the user', login.status === 'needs_human');
+    await page.close();
+
+    // 4b. Ashby layout: button pairs, CSS-drawn required marks, an autofill
+    // uploader, and the invisible reCAPTCHA badge that is not a challenge.
+    page = await browser.newPage();
+    const ash = await applyOnPage(page, url('/ashby'), applicant, resumePath, { submit: true, provider: 'ashby' });
+    check('invisible badge does not stop the form', ash.status === 'submitted');
+    await page.close();
+    page = await browser.newPage();
+    const dryAsh = await applyOnPage(page, url('/ashby'), applicant, resumePath, { submit: false, provider: 'ashby' });
+    const got = await page.evaluate(() => ({
+      visa: document.querySelector('.visa button.on')?.textContent,
+      real: (document.getElementById('real') as HTMLInputElement).files?.length,
+      auto: (document.getElementById('auto') as HTMLInputElement).files?.length,
+    }));
+    check('visa question answered with the No button', dryAsh.status === 'dry_run' && got.visa === 'No');
+    check('resume goes to the real upload, not autofill', got.real === 1 && got.auto === 0);
+    await page.close();
+    page = await browser.newPage();
+    const ashQ = await applyOnPage(page, url('/ashby-closed-questions'), applicant, resumePath, { submit: true, provider: 'ashby' });
+    const why = ashQ.status === 'needs_human' ? ashQ.reason : '';
+    check('required button and checkbox questions hold the application', /optimized models/.test(why) && /Which techniques/.test(why));
+    await page.close();
+    page = await browser.newPage();
+    const cap = await applyOnPage(page, url('/captcha'), applicant, resumePath, { submit: true, provider: 'ashby' });
+    check('a visible check still goes to the user', cap.status === 'needs_human' && /verification/.test(cap.reason));
     await page.close();
 
     // 5. unsupported hosts are never attempted
