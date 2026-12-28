@@ -30,7 +30,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'What does the match score mean?',
-    'Hard requirements you can evidence count for 55%, title fit for 20%, nice-to-haves for 15%, and years of experience for 10%. No AI model is involved, so the same job and resume always give the same number, with the covered and missing keywords listed beside it.',
+    'Hard requirements you can evidence count for 50%, years of experience for 25%, title fit for 15%, and nice-to-haves for 10%. No AI model is involved, so the same job and resume always give the same number, with the covered and missing keywords listed beside it.',
   ],
   [
     'Will it answer questions about my race, gender or disability?',

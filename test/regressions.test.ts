@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { inventoryResume } from '../src/lib/match/keywords';
 import { listJobsSafe } from '../src/lib/ats/connectors';
+import { scoreBatch } from '../src/lib/match/pipeline';
 import { saveDefaultResume } from '../src/lib/resume/save';
 
 async function main() {
@@ -34,6 +35,24 @@ async function main() {
   };
   assert.deepEqual(await run('old'), { parsed: { builder: { a: 1 }, skills: [] } });
   assert.deepEqual(await run('new'), { parsed_text: 'new', parsed: { skills: [] }, storage_path: 'inline:u' });
+  // Relevance comes from the description and resume, not the title.
+  const crit = { titles: ['AI Engineer'], regions: [], remoteOnly: false, minMatchScore: 60, maxJobAgeDays: 0, excludedCompanies: [] };
+  const cv = 'AI Engineer\nSkills: Python, PyTorch, TensorFlow, NLP, Docker, SQL\nMachine Learning Intern Jan 2026 - Jun 2026';
+  const pad = ' We are a growing team and offer good benefits to everyone who joins us in the office.';
+  const job = (title: string, d: string) => ({ id: title, title, descriptionText: d + pad, location: 'Hyderabad, India', isRemote: false, companyName: 'X', postedAt: null });
+  const got = scoreBatch([
+    job('Machine Learning Engineer', 'Requirements\nPython, PyTorch and NLP experience'),
+    job('Applied Modelling Associate', 'Requirements\nPython, TensorFlow and NLP'),
+    job('Commissioning Engineer', 'Requirements\nSite commissioning of electrical panels'),
+    job('AI Product Designer', 'Requirements\nStrong visual design portfolio'),
+    job('AI Reviewer', 'Requirements\nPython basics'),
+    job('Java Engineer', 'Requirements\nJava, Spring Boot, Kafka, Oracle, SQL'),
+  ], cv, 'AI Engineer', crit);
+  const by = new Map(got.map((m) => [m.jobId, m]));
+  assert.ok(by.get('Machine Learning Engineer')?.autoApplyEligible, 'same role, other title');
+  assert.ok(by.get('Applied Modelling Associate')?.autoApplyEligible, 'title unlike the wanted one, description fits');
+  for (const no of ['Commissioning Engineer', 'AI Product Designer', 'Java Engineer']) assert.ok(!by.has(no), `${no} should not match`);
+  assert.equal(by.get('AI Reviewer')?.autoApplyEligible ?? false, false, 'one shared skill is never sent unseen');
   console.log('regressions ok');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

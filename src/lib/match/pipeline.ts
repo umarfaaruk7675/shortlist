@@ -7,7 +7,8 @@
  * The model is used later, for one job at a time, only to re-word a resume.
  */
 
-import { analyzeJd, inventoryResume, computeCoverage, estimateYears, titleLevel, type Coverage } from './keywords';
+import { analyzeJd, inventoryResume, computeCoverage, estimateYears, titleLevel, type Coverage, type JdAnalysis, type ResumeSkill } from './keywords';
+import { relevanceOf, titleMatcher, type TitleMatcher } from './relevance';
 import { describeGaps } from '../tailor';
 import { jobFitsCountries } from '../geo';
 
@@ -41,6 +42,8 @@ export interface ScoredMatch {
   score: number;
   coverage: Coverage;
   gaps: string[];
+  /** Distinctive skills the posting and the resume share. */
+  evidence: number;
   /** true when the score clears the bar AND nothing blocks an honest apply. */
   autoApplyEligible: boolean;
 }
@@ -63,10 +66,8 @@ export function passesFilters(job: ScorableJob, c: UserCriteria): boolean {
     if (level === 'senior' && !c.levels.includes('experienced')) return false;
     if (level === 'internship' && !c.levels.includes('internship')) return false;
   }
-  if (c.titles.length) {
-    const t = job.title.toLowerCase();
-    if (!c.titles.some((want) => t.includes(want.toLowerCase()))) return false;
-  }
+  // Job titles are not a filter: the description and the resume decide what is
+  // relevant (see relevance.ts), and wanted titles only raise the score.
 
   // In one of the user's countries, or remote and actually open to them.
   // "Remote - US" is not open to someone in India; see lib/geo.
@@ -75,22 +76,48 @@ export function passesFilters(job: ScorableJob, c: UserCriteria): boolean {
   return true;
 }
 
+/** What the resume says, worked out once per run instead of once per job. */
+interface Candidate {
+  inventory: Map<string, ResumeSkill>;
+  years: number | null;
+  titles: TitleMatcher;
+}
+
+export function readCandidate(resumeText: string, resumeTitle: string, criteria: UserCriteria): Candidate {
+  const wanted = criteria.titles.length ? criteria.titles : resumeTitle.split(/\s*[/|,]\s*/).filter(Boolean);
+  return { inventory: inventoryResume(resumeText), years: estimateYears(resumeText), titles: titleMatcher(wanted) };
+}
+
+// The daily run scores the same jobs for every user; read each posting once.
+const JD_CACHE = new WeakMap<ScorableJob, JdAnalysis>();
+function readJd(job: ScorableJob): JdAnalysis {
+  let jd = JD_CACHE.get(job);
+  if (!jd) { jd = analyzeJd(job.descriptionText!, job.title); JD_CACHE.set(job, jd); }
+  return jd;
+}
+
 export function scoreJob(
   job: ScorableJob,
   resumeText: string,
   resumeTitle: string,
-  criteria: UserCriteria
+  criteria: UserCriteria,
+  who: Candidate = readCandidate(resumeText, resumeTitle, criteria)
 ): ScoredMatch | null {
   if (!job.descriptionText || job.descriptionText.length < 80) return null;
 
-  const jd = analyzeJd(job.descriptionText, job.title);
+  if (who.titles.isGig(job.title)) return null;
+  const jd = readJd(job);
   // Out of reach for this user's level: no match at all, rather than a low score.
   if (criteria.maxYearsAsked != null && jd.yearsRequired != null && jd.yearsRequired > criteria.maxYearsAsked) return null;
-  const inventory = inventoryResume(resumeText);
-  const coverage = computeCoverage(jd, inventory, {
+  // Not this person's kind of work: no match, whatever the score would say.
+  const titleFit = who.titles.fit(job.title);
+  const rel = relevanceOf(jd, who.inventory, titleFit, who.titles.literal(job.title));
+  if (!rel.relevant) return null;
+  const coverage = computeCoverage(jd, who.inventory, {
     resumeTitleText: resumeTitle,
-    candidateYears: estimateYears(resumeText),
+    candidateYears: who.years,
     jobTitle: job.title,
+    titleFit,
   });
   const gaps = describeGaps(coverage, jd);
 
@@ -107,7 +134,8 @@ export function scoreJob(
     score: coverage.score,
     coverage,
     gaps,
-    autoApplyEligible: scoreOk && noHardGaps && noDisqualifiers,
+    evidence: rel.evidence,
+    autoApplyEligible: rel.autoOk && scoreOk && noHardGaps && noDisqualifiers,
   };
 }
 
@@ -118,10 +146,11 @@ export function scoreBatch(
   criteria: UserCriteria
 ): ScoredMatch[] {
   const out: ScoredMatch[] = [];
+  const who = readCandidate(resumeText, resumeTitle, criteria);
   for (const job of jobs) {
     if (!passesFilters(job, criteria)) continue;
     try {
-      const m = scoreJob(job, resumeText, resumeTitle, criteria);
+      const m = scoreJob(job, resumeText, resumeTitle, criteria, who);
       if (m) out.push(m);
     } catch (err) {
       // One malformed posting must not abort a run covering thousands.

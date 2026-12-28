@@ -501,7 +501,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
                 <>
                   <div className="kicker">Step 4 · Job feed</div>
                   <h2>What are you looking for?</h2>
-                  <p className="lede">Add the exact job titles you would type into a job board. Matching runs on the posting&apos;s own wording.</p>
+                  <p className="lede">Add the kinds of roles you want. We compare each job description with your resume, so a role that fits shows up even when its title is worded differently.</p>
 
                   <div className="field">
                     <label className="label" htmlFor="ob-title">Job titles <span className="req">required</span></label>

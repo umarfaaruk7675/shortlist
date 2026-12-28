@@ -121,7 +121,7 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
         <div className="card-body">
           <div className="field">
             <label className="label" htmlFor="f-title">Job titles</label>
-            <Tags items={p.titles} empty="No titles yet, so nothing will be scored." onRemove={(t) => setP((s) => ({ ...s, titles: s.titles.filter((x) => x !== t) }))} />
+            <Tags items={p.titles} empty="No titles yet. Jobs are picked from your resume alone." onRemove={(t) => setP((s) => ({ ...s, titles: s.titles.filter((x) => x !== t) }))} />
             <div className="inline-add">
               <input
                 id="f-title" type="text" className="input" value={titleDraft}
@@ -246,9 +246,6 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
                 </motion.p>
               )}
             </AnimatePresence>
-            {p.autoApply && p.titles.length === 0 && (
-              <p className="msg msg-err" style={{ marginTop: 12 }}>Add at least one job title, or nothing will be lined up.</p>
-            )}
           </div>
         </FadeIn>
 

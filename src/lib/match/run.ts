@@ -11,6 +11,7 @@ import { passesFilters, scoreBatch, type ScorableJob, type UserCriteria } from '
 /** ATS forms the apply worker knows how to fill. */
 const AUTO_APPLY_PROVIDERS = new Set(['greenhouse', 'lever', 'ashby']);
 import { levelPolicy } from './level';
+import { autoEvidence, titleMatcher } from './relevance';
 
 export interface PrefRow {
   user_id: string;
@@ -106,6 +107,7 @@ export async function scoreAndStore(
             covered: m.coverage.covered.map((k) => k.surface),
             missing: [...m.coverage.missingMust, ...m.coverage.missingNice].map((k) => k.surface),
             ...m.coverage.breakdown,
+            evidence: m.evidence,
           },
           // 'new' means it cleared every auto-apply gate when scored.
           status: m.gaps.length > 0 ? 'held' : m.autoApplyEligible ? 'new' : 'skipped',
@@ -146,7 +148,7 @@ export async function queueEligible(supabase: SupabaseClient, u: PrefRow, resume
 
   const { data: candidates } = await supabase
     .from('matches')
-    .select('id, job_id, score, jobs(id, title, location, is_remote, posted_at, closed_at, provider, companies(name))')
+    .select('id, job_id, score, breakdown, jobs(id, title, location, is_remote, posted_at, closed_at, provider, companies(name))')
     .eq('user_id', u.user_id)
     // 'skipped' means "no gaps, only below the score bar when scored": once
     // the user lowers the bar those count too. 'held' (gaps) and 'dismissed'
@@ -159,6 +161,7 @@ export async function queueEligible(supabase: SupabaseClient, u: PrefRow, resume
   // The same filter scoring uses, against today's preferences: a match scored
   // before the user excluded a company or changed titles must not slip through.
   const criteria = criteriaOf(u);
+  const titles = titleMatcher(criteria.titles);
   // A job that already has an application (any status) can never be queued
   // again; leaving it in would take the same slot on every run.
   const jobIds = (candidates ?? []).map((m) => m.job_id as string);
@@ -177,7 +180,12 @@ export async function queueEligible(supabase: SupabaseClient, u: PrefRow, resume
     // Only forms the worker can fill. SmartRecruiters and Workable roles stay
     // in the feed for the user to apply to themselves.
     if (!AUTO_APPLY_PROVIDERS.has(String(j.provider))) return false;
-    return passesFilters(toScorable([j])[0]!, criteria);
+    const job = toScorable([j])[0]!;
+    if (!passesFilters(job, criteria)) return false;
+    // Enough in common with the resume to send without the user looking first.
+    // Matches scored before evidence was stored count as having none.
+    const evidence = Number((m.breakdown as { evidence?: unknown } | null)?.evidence ?? 0) || 0;
+    return autoEvidence(evidence, titles.fit(job.title));
   }).slice(0, room);
   if (!pick.length) return 0;
 
@@ -199,35 +207,51 @@ export async function queueEligible(supabase: SupabaseClient, u: PrefRow, resume
   return rows?.length ?? 0;
 }
 
-/** PostgREST or() splits on commas and parentheses; keep titles safe inside it. */
-function safeTerm(s: string) {
-  return s.replace(/[%_,()"\\]/g, ' ').trim();
-}
-
 /**
- * Score one user right now, against a job pull narrowed in SQL to their
- * titles and posting window. Used after setup and after edits, so matches
- * appear in seconds instead of at the next daily run.
+ * Score one user right now. Used after setup and after edits, so matches
+ * appear in seconds instead of at the next scheduled run.
+ *
+ * Two steps: list recent openings without their descriptions, drop the ones in
+ * the wrong country or level, then read descriptions only for what is left.
  */
 export async function scoreUserNow(supabase: SupabaseClient, userId: string): Promise<UserRunResult> {
   const { data: u } = await supabase.from('user_preferences').select(PREF_COLUMNS).eq('user_id', userId).maybeSingle<PrefRow>();
   if (!u) return { matches: 0, queued: 0 };
+  const { data: resume } = await supabase.from('resumes').select('parsed_text').eq('user_id', userId).eq('is_default', true).maybeSingle();
+  if (!resume?.parsed_text) return { matches: 0, queued: 0 };
 
-  const titles = (u.titles ?? []).map(safeTerm).filter(Boolean);
-  if (!titles.length) return scoreAndStore(supabase, u, []);
+  const policy = levelPolicy(u.levels, resume.parsed_text as string);
+  const criteria = { ...criteriaOf(u), hideSenior: policy.hideSenior };
+  const since = new Date(Date.now() - (u.max_job_age_days || 30) * 86_400_000).toISOString();
 
-  const days = u.max_job_age_days ?? 7;
-  const { data, error } = await supabase
-    .from('jobs')
-    .select(JOB_COLUMNS)
-    .is('closed_at', null)
-    .gte('posted_at', new Date(Date.now() - days * 86_400_000).toISOString())
-    .or(titles.map((t) => `title.ilike.%${t}%`).join(','))
-    .order('posted_at', { ascending: false, nullsFirst: false })
-    .limit(1500);
-  if (error) throw new Error(`job pull failed: ${error.message}`);
+  const PAGE = 1000;
+  const MAX_LISTED = 12_000;
+  const MAX_READ = 1500;
+  const ids: string[] = [];
+  for (let from = 0; from < MAX_LISTED && ids.length < MAX_READ; from += PAGE) {
+    const { data, error } = await supabase
+      .from('jobs')
+      .select('id, title, location, is_remote, posted_at, companies(name)')
+      .is('closed_at', null)
+      .gte('posted_at', since)
+      .order('posted_at', { ascending: false }).order('id')
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(`job list failed: ${error.message}`);
+    for (const j of toScorable(data ?? [])) if (passesFilters(j, criteria)) ids.push(j.id);
+    if (!data || data.length < PAGE) break;
+  }
 
-  return scoreAndStore(supabase, u, toScorable(data ?? []));
+  const rows: Array<Record<string, unknown>> = [];
+  const chunks: string[][] = [];
+  for (let k = 0; k < Math.min(ids.length, MAX_READ); k += 150) chunks.push(ids.slice(k, k + 150));
+  for (let k = 0; k < chunks.length; k += 4) {
+    const parts = await Promise.all(chunks.slice(k, k + 4).map((c) => supabase.from('jobs').select(JOB_COLUMNS).in('id', c)));
+    for (const { data, error } of parts) {
+      if (error) throw new Error(`job pull failed: ${error.message}`);
+      rows.push(...(data ?? []));
+    }
+  }
+  return scoreAndStore(supabase, u, toScorable(rows));
 }
 
 /** scoreUserNow with a time limit and no throw, for use inside request handlers. */
@@ -279,18 +303,22 @@ export interface AutoApplyStats {
 
 /** Why auto apply has, or has not, got work to do for one user. */
 export async function autoApplyStats(supabase: SupabaseClient, userId: string): Promise<AutoApplyStats> {
-  const { data: u } = await supabase.from('user_preferences').select('min_match_score, auto_apply').eq('user_id', userId).maybeSingle();
+  const { data: u } = await supabase.from('user_preferences').select('min_match_score, auto_apply, titles').eq('user_id', userId).maybeSingle();
   const min = u?.min_match_score ?? 80;
   const [{ data: rows }, { count: queued }] = await Promise.all([
-    supabase.from('matches').select('score, jobs!inner(provider, closed_at)')
+    supabase.from('matches').select('score, breakdown, jobs!inner(title, provider, closed_at)')
       .eq('user_id', userId).in('status', ['new', 'skipped']).gte('score', Math.max(0, min - 20))
       .is('jobs.closed_at', null).limit(3000),
     supabase.from('applications').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('status', ['queued', 'running']),
   ]);
+  const titles = titleMatcher((u?.titles as string[] | null) ?? []);
   let ready = 0, at10Lower = 0, at20Lower = 0, manualOnly = 0;
   for (const r of rows ?? []) {
-    const provider = String((r.jobs as unknown as { provider: string }).provider);
+    const { provider, title } = r.jobs as unknown as { provider: string; title: string };
     const s = r.score as number;
+    // Too little in common to send unseen, so not "ready" (see queueEligible).
+    const evidence = Number((r.breakdown as { evidence?: unknown } | null)?.evidence ?? 0) || 0;
+    if (!autoEvidence(evidence, titles.fit(title))) continue;
     if (!AUTO_APPLY_PROVIDERS.has(provider)) { if (s >= min) manualOnly++; continue; }
     if (s >= min) ready++;
     if (s >= min - 10) at10Lower++;

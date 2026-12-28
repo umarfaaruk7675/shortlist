@@ -25,6 +25,33 @@ function employerSlug(name: string): string {
 export const runtime = 'nodejs';
 export const maxDuration = 300;
 
+/** Delete jobs older than `cutoff` in small steps. Returns how many went. */
+async function pruneInSteps(supabase: ReturnType<typeof createAdminClient>, cutoff: string, budgetMs: number): Promise<number> {
+  const started = Date.now();
+  let step = 400;
+  let floor: string | null = null;
+  let total = 0;
+  while (Date.now() - started < budgetMs) {
+    // The date `step` rows on from the last stop; the real cutoff once fewer
+    // than that are left (that call also takes old jobs with no posting date).
+    let q = supabase.from('jobs').select('posted_at').lt('posted_at', cutoff).order('posted_at', { ascending: true });
+    if (floor) q = q.gt('posted_at', floor);
+    const { data, error: findErr } = await q.range(step, step);
+    if (findErr) { console.error('retention prune stopped', findErr.message); break; }
+    const next = (data?.[0]?.posted_at as string | undefined) ?? null;
+    const { data: gone, error } = await supabase.rpc('prune_old_jobs', { p_cutoff: next ?? cutoff });
+    if (error) {
+      if (step > 25) { step = Math.floor(step / 4); continue; }
+      console.error('retention prune stopped', error.message);
+      break;
+    }
+    total += typeof gone === 'number' ? gone : 0;
+    if (!next) break;
+    floor = next;
+  }
+  return total;
+}
+
 /**
  * Pull fresh postings from every known board.
  *
@@ -45,11 +72,13 @@ export async function GET(request: NextRequest) {
   // days, so neither does storage.
   // Jobs that application history or a saved/active match points at are kept:
   // deleting them would cascade away the user's tracker. prune_old_jobs (0008)
-  // enforces that in SQL. If the function is missing, skip pruning rather than
-  // fall back to an unsafe delete.
+  // enforces that in SQL.
+  //
+  // One call for everything ran past the 8 second statement limit, deleted
+  // nothing and left 21,000 rows behind. So walk forward from the oldest
+  // posting a few hundred rows at a time; whatever is left waits for next run.
   const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const { data: pruned, error: pruneErr } = await supabase.rpc('prune_old_jobs', { p_cutoff: cutoff });
-  if (pruneErr) console.error('retention prune skipped', pruneErr.message);
+  const pruned = await pruneInSteps(supabase, cutoff, 90_000);
 
   // Rate-limit counters only matter inside their window; clear the old ones.
   const { error: rlErr } = await supabase.rpc('prune_rate_limits');
@@ -287,7 +316,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     newBoardsSeeded: seeded,
-    staleJobsPruned: typeof pruned === 'number' ? pruned : 0,
+    staleJobsPruned: pruned,
     boardsPolled: processed,
     jobsUpserted: upserted,
     stoppedEarly,

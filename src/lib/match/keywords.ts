@@ -458,7 +458,7 @@ export function titleLevel(title: string): 'internship' | 'junior' | 'senior' | 
 export function computeCoverage(
   jd: JdAnalysis,
   inventory: Map<string, ResumeSkill>,
-  opts: { resumeTitleText?: string; candidateYears?: number | null; jobTitle?: string } = {}
+  opts: { resumeTitleText?: string; candidateYears?: number | null; jobTitle?: string; titleFit?: 'wanted' | 'near' | 'other' } = {}
 ): Coverage {
   const covered: Keyword[] = [];
   const missingMust: Keyword[] = [];
@@ -505,9 +505,16 @@ export function computeCoverage(
   // Title alignment: how many words of the job title appear in the resume's own
   // headline/title area. Catches "QA Engineer" applying to "Data Engineer".
   const titleHaystack = normalize(opts.resumeTitleText ?? '');
-  const titleAlignment = jd.titleTokens.length
+  const wordOverlap = jd.titleTokens.length
     ? jd.titleTokens.filter((t) => titleHaystack.includes(t)).length / jd.titleTokens.length
     : 0.5;
+  // Same kind of role under another name ("Machine Learning Engineer" for an AI
+  // engineer) is full alignment; sharing only a word like "Engineer" is not.
+  const titleAlignment =
+    opts.titleFit === 'wanted' ? 1
+    : opts.titleFit === 'near' ? Math.max(0.6, Math.min(0.8, wordOverlap))
+    : opts.titleFit === 'other' ? Math.min(0.4, wordOverlap)
+    : wordOverlap;
 
   // Seniority: the posting's stated years, or what its title implies.
   const level = titleLevel(opts.jobTitle ?? '');

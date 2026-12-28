@@ -84,6 +84,14 @@ export const SKILLS: SkillEntry[] = [
   { canonical: 'flutter', variants: ['flutter'], family: 'framework' },
 
   // cloud / devops
+  // CRM and business platforms
+  { canonical: 'salesforce', variants: ['salesforce', 'salesforce.com', 'sfdc'], family: 'framework' },
+  { canonical: 'apex', variants: ['apex classes', 'apex triggers', 'salesforce apex', 'apex'], family: 'language' },
+  { canonical: 'soql', variants: ['soql', 'sosl'], family: 'database' },
+  { canonical: 'lightning web components', variants: ['lightning web components', 'lightning web component', 'lwc', 'salesforce lightning'], family: 'framework' },
+  { canonical: 'visualforce', variants: ['visualforce'], family: 'framework' },
+  { canonical: 'servicenow', variants: ['servicenow', 'service now'], family: 'framework' },
+
   { canonical: 'aws', variants: ['aws', 'amazon web services'], family: 'cloud' },
   { canonical: 'azure', variants: ['azure', 'microsoft azure'], family: 'cloud' },
   { canonical: 'gcp', variants: ['gcp', 'google cloud', 'google cloud platform'], family: 'cloud' },
