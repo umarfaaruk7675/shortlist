@@ -7,9 +7,9 @@ export const THEME_KEY = 'shortliz:theme';
 
 /**
  * Runs in <head> before the page paints, so a dark-mode user never sees a
- * white flash: the saved choice, else the system setting.
+ * white flash. Light unless the user has chosen dark here.
  */
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('${THEME_KEY}');if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('${THEME_KEY}');document.documentElement.dataset.theme=t==='dark'?'dark':'light'}catch(e){}})();`;
 
 /** Light / dark switch. The choice is remembered on this device. */
 export function ThemeToggle({ className = '' }: { className?: string }) {

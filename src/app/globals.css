@@ -883,16 +883,7 @@ body:has(.app), body:has(.ob) { background: var(--canvas); }
 .jcard-title a { color: inherit; text-decoration: none; }
 .jcard-title a:hover { color: var(--accent); }
 
-/* ---------- Cursor glow ---------- */
-.cursor-glow {
-  position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  opacity: 0; transition: opacity .6s ease;
-  background:
-    radial-gradient(520px circle at var(--gx, 50%) var(--gy, 30%), var(--glow-a), transparent 62%),
-    radial-gradient(900px circle at calc(var(--gx, 50%) + 160px) calc(var(--gy, 30%) + 80px), var(--glow-b), transparent 65%);
-}
-.cursor-glow.on { opacity: 1; }
-@media (pointer: coarse), (prefers-reduced-motion: reduce), print { .cursor-glow { display: none; } }
+
 .job-cap { font-size: 13px; color: var(--warn); font-weight: 560; }
 
 .add-skills { display: grid; gap: 8px; }
