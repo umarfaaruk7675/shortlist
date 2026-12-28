@@ -8,6 +8,8 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { applyOnPage } from './form';
 import type { Applicant } from './answers';
+import { questionKey } from '../src/lib/form-answers';
+import { educationFacts } from './education';
 import nodemailer from 'nodemailer';
 import { digestHtml, digestSubject, sendDigest, type Digest } from './notify';
 
@@ -36,6 +38,7 @@ async function main() {
     '/attach': `<div role="group" aria-labelledby="ul-r"><div id="ul-r" class="label">Resume/CV<span>*</span></div><label for="rz">Attach</label><input id="rz" type="file" style="display:none"></div>
       <div role="group" aria-labelledby="ul-c"><div id="ul-c" class="label">Cover Letter</div><label for="cl">Attach</label><input id="cl" type="file" style="display:none"></div>`,
     '/no-upload': '<label for="em">Email *</label><input id="em" type="email" required><button type="submit">Submit application</button>',
+    '/dropdowns': await readFile(path.join('test', 'fixtures', 'dropdown-form.html'), 'utf8'),
     '/ashby': ashby,
     '/ashby-closed-questions': ashby.replace('<!--EXTRA-->', ASHBY_EXTRA),
     '/captcha': ashby.replace('<!--BADGE-->', '<iframe title="reCAPTCHA" src="/frame/recaptcha/anchor?size=normal" width="304" height="78"></iframe>'),
@@ -135,6 +138,28 @@ async function main() {
     page = await browser.newPage();
     const noUp = await applyOnPage(page, url('/no-upload'), applicant, resumePath, { submit: true, provider: 'greenhouse' });
     check('never submits without a resume attached', noUp.status === 'needs_human');
+    await page.close();
+
+    // 4c. Dropdowns drawn by the page: schools load as you type, long lists scroll.
+    const student: Applicant = { ...applicant, education: educationFacts([
+      { degree: 'Intermediate', school: 'Narayana Junior College', start: '2018', end: '2020' },
+      { degree: 'B.Tech in Computer Science', school: 'Osmania University, Hyderabad', start: '2020', end: 'May 2024' },
+    ]) };
+    page = await browser.newPage();
+    const asks = await applyOnPage(page, url('/dropdowns'), student, resumePath, { submit: true, provider: 'greenhouse' });
+    const qs = asks.status === 'needs_human' ? asks.questions ?? [] : [];
+    check('unknown dropdown and checkbox questions are asked with their choices', qs.length === 2
+      && qs[0]!.kind === 'choice' && qs[0]!.options.length === 5 && qs[1]!.kind === 'multi' && qs[1]!.options.includes('Docker'));
+    await page.close();
+    page = await browser.newPage();
+    const replied: Applicant = { ...student, given: { [questionKey('Which tools have you used?')]: 'Docker\nKubernetes' }, saved: { [questionKey('What is your notice period?')]: '30 days' } };
+    const done = await applyOnPage(page, url('/dropdowns'), replied, resumePath, { submit: true, provider: 'greenhouse' });
+    const picked = await page.evaluate(() => (window as unknown as { result: Record<string, unknown> }).result);
+    check('submits once the user has answered', done.status === 'submitted');
+    check('school found by typing', picked?.school === 'Osmania University');
+    check('degree, field of study and dates chosen from the lists', picked?.degree === "Bachelor's Degree" && picked?.disc === 'Computer Science' && picked?.month === 'May' && picked?.year === '2024');
+    check('user answers used in dropdown and checkboxes', picked?.notice === '30 days' && JSON.stringify(picked?.tools) === '[true,true,false]');
+    if (failed) console.log(JSON.stringify({ qs, done, picked }));
     await page.close();
 
     // 5. unsupported hosts are never attempted

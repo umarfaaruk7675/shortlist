@@ -200,7 +200,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <td><b>{a.jobs?.companies?.name ?? '\u2014'}</b></td>
                   <td className="dim">{a.jobs?.title ?? '\u2014'}</td>
                   <td className="dim">{a.resumes?.label ?? 'Default'}</td>
-                  <td><span className={`badge b-${a.status}`}>{a.status.replace('_', ' ')}</span>
+                  <td><span className={`badge b-${a.status}`}>{a.status === 'needs_human' ? 'needs you' : a.status}</span>
                     {a.status === 'needs_human' && <span className="why">{needsYouSummary(a.needs_human_reason)}</span>}
                     {a.status === 'failed' && a.last_error && <span className="why">{a.last_error.slice(0, 110)}</span>}
                   </td>

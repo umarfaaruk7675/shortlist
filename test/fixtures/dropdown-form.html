@@ -1,0 +1,26 @@
+<!doctype html><html><head><style>.menu{max-height:90px;overflow:auto;border:1px solid #ccc;width:280px;position:absolute;background:#fff;z-index:5}.opt{padding:8px;height:20px}</style></head><body>
+<div id="application-form">
+<label for="n">Full name *</label><input id="n" required>
+<label for="rz">Resume *</label><input type="file" id="rz" required>
+<div class="c" data-src="school"><label id="ls" for="school">School</label><input id="school" role="combobox" autocomplete="off"><span class="v"></span></div>
+<div class="c" data-src="degree"><label for="degree">Degree</label><input id="degree" role="combobox" autocomplete="off"><span class="v"></span></div>
+<div class="c" data-src="disc"><label for="disc">Discipline</label><input id="disc" role="combobox" autocomplete="off"><span class="v"></span></div>
+<div class="c" data-src="month"><label for="em">End date month</label><input id="em" role="combobox" autocomplete="off"><span class="v"></span></div>
+<label for="ey">End date year</label><input id="ey" type="number">
+<div class="c" data-src="notice"><label for="notice">What is your notice period? *</label><input id="notice" role="combobox" aria-required="true" autocomplete="off"><span class="v"></span></div>
+<fieldset><legend>Which tools have you used? *</legend><div><input type="checkbox" id="t1"><label for="t1">Docker</label></div><div><input type="checkbox" id="t2"><label for="t2">Kubernetes</label></div><div><input type="checkbox" id="t3"><label for="t3">None</label></div></fieldset>
+<button type="submit" id="go">Submit application</button></div>
+<script>
+const filler=[...Array(40)].map((_,i)=>'Example College '+(i+1));
+const L={school:[...filler,'Osmania University','Osaka University','Other'],degree:['High School','Associate\'s Degree','Bachelor\'s Degree','Master\'s Degree','Master of Business Administration (M.B.A.)','Doctor of Philosophy (Ph.D.)','Other'],
+disc:['Accounting','Biology','Chemistry','Civil Engineering','Computer Science','Economics','Law'],month:['January','February','March','April','May','June','July','August','September','October','November','December'],notice:['Immediate','15 days','30 days','60 days','90 days']};
+document.querySelectorAll('.c').forEach(c=>{const i=c.querySelector('input'),v=c.querySelector('.v'),src=c.dataset.src;let m;
+const close=()=>{m&&m.remove();m=null};
+const show=()=>{close();const q=i.value.toLowerCase();if(src==='school'&&!q)return;m=document.createElement('div');m.className='menu';
+L[src].filter(o=>o.toLowerCase().includes(q)).forEach(o=>{const d=document.createElement('div');d.className='opt';d.setAttribute('role','option');d.textContent=o;d.onclick=()=>{v.textContent=o;i.value='';close()};m.append(d)});c.append(m)};
+i.onclick=show;i.oninput=()=>{close();src==='school'?setTimeout(show,600):show()};i.onkeydown=e=>{if(e.key==='Escape')close()};});
+document.getElementById('go').onclick=()=>{const val=s=>document.querySelector('[data-src='+s+'] .v').textContent;
+window.result={school:val('school'),degree:val('degree'),disc:val('disc'),month:val('month'),year:ey.value,notice:val('notice'),tools:[t1,t2,t3].map(x=>x.checked)};
+const ok=n.value&&rz.files.length&&val('notice')&&(t1.checked||t2.checked||t3.checked);
+document.getElementById('application-form').outerHTML=ok?'<p>Your application was successfully submitted.</p>':'<p class="error">Missing</p>'};
+</script></body></html>

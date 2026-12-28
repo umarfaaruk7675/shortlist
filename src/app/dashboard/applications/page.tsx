@@ -1,3 +1,5 @@
+import { AnswerQuestions } from '@/components/AnswerQuestions';
+import type { PendingQuestion } from '@/lib/form-answers';
 import { needsYouLines } from '@/lib/needs-you';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
@@ -9,6 +11,7 @@ export const dynamic = 'force-dynamic';
 interface AppRow {
   id: string; status: string; queued_at: string; submitted_at: string | null;
   last_error: string | null; needs_human_reason: string | null; confirmation_ref: string | null;
+  pending_questions?: PendingQuestion[] | null;
   preview_path?: string | null; preview_url?: string | null;
   jobs: { title: string; apply_url: string; companies: { name: string } | null } | null;
   resumes: { label: string } | null;
@@ -41,7 +44,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
   const readApps = (cols: string) => supabase.from('applications').select(cols)
     .eq('user_id', user!.id).order('queued_at', { ascending: false }).limit(200).returns<AppRow[]>();
   const [appsFirst, { data: saved }] = await Promise.all([
-    readApps(`${appCols}, preview_path`),
+    readApps(`${appCols}, preview_path, pending_questions`),
     supabase
       .from('matches')
       .select('id, score, created_at, jobs(title, location, is_remote, apply_url, companies(name))')
@@ -53,6 +56,8 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
   ]);
   // Before migration 0018 there is no preview_path column.
   let apps = appsFirst.data;
+  // Before migration 0020 there are no pending_questions.
+  if (appsFirst.error && /pending_questions/.test(appsFirst.error.message)) apps = (await readApps(`${appCols}, preview_path`)).data;
   if (appsFirst.error && /preview_path/.test(appsFirst.error.message)) apps = (await readApps(appCols)).data;
   // Short-lived links to each filled-in form picture.
   const withPreview = (apps ?? []).filter((a) => a.preview_path);
@@ -144,8 +149,11 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
                       <td className="dim">{r.jobs?.title ?? dash}</td>
                       <td className="dim">{r.resumes?.label ?? 'Default'}</td>
                       <td>
-                        <span className={`badge b-${r.status}`}>{r.status.replace('_', ' ')}</span>
+                        <span className={`badge b-${r.status}`}>{r.status === 'needs_human' ? 'needs you' : r.status}</span>
                         {r.status === 'needs_human' && needsYouLines(r.needs_human_reason).map((l) => <span className="why" key={l}>{l}</span>)}
+                        {r.status === 'needs_human' && !!r.pending_questions?.length && (
+                          <div><AnswerQuestions applicationId={r.id} questions={r.pending_questions} /></div>
+                        )}
                         {(r.status === 'needs_human' || r.status === 'failed' || (r.status === 'queued' && /^Dry run: (?!Ready)/.test(r.last_error ?? ''))) && r.jobs?.apply_url && (
                           <a className="link" style={{ display: 'inline-block', marginTop: 6, fontSize: 12.5 }} href={r.jobs.apply_url} target="_blank" rel="noopener noreferrer nofollow">
                             Apply yourself &rarr;

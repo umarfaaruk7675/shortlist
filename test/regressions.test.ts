@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { inventoryResume } from '../src/lib/match/keywords';
 import { listJobsSafe } from '../src/lib/ats/connectors';
+import { educationFacts, pickDegree, pickNamed } from '../worker/education';
+import { checkAnswer, isPersonal, looksReusable, questionKey } from '../src/lib/form-answers';
 import { decide } from '../worker/answers';
 import { jobFitsCountries } from '../src/lib/geo';
 import { scoreBatch } from '../src/lib/match/pipeline';
@@ -66,6 +68,28 @@ async function main() {
   for (const [q, v] of [['Phone number', '+91 1'], ['Mobile', '+91 1'], ['Mobile number *', '+91 1'], ['Email', 'a@b.c'], ['Which country are you currently based in?', 'India'], ['City', 'Pune'], ['Name', 'Ada L'], ['Portfolio website', 'web']] as const) {
     const d = ask(q); assert.ok(d.action === 'fill' && d.value === v, q);
   }
+  // Education read from resume wording, matched to a form's own list.
+  const degrees = ["Associate's Degree", "Bachelor's Degree", "Master's Degree", 'Master of Business Administration (M.B.A.)', 'Doctor of Philosophy (Ph.D.)'];
+  for (const [d, want] of [['B.Tech in CSE', "Bachelor's Degree"], ['M.Sc Data Analytics', "Master's Degree"], ['MBA', 'Master of Business Administration (M.B.A.)'], ['Diploma in EEE', "Associate's Degree"], ['Ph.D. in Physics', 'Doctor of Philosophy (Ph.D.)']] as const)
+    assert.equal(pickDegree(degrees, educationFacts([{ degree: d, school: 'X' }])!), want, d);
+  assert.equal(educationFacts([{ degree: 'B.Tech in CSE', school: 'X', end: '06/2024' }])!.discipline, 'Computer Science');
+  assert.equal(educationFacts([{ degree: 'B.Tech', school: 'X', end: '06/2024' }])!.endMonth, 6);
+  assert.equal(pickNamed(['Indian Institute of Technology Delhi', 'Indian Institute of Technology Bombay'], 'Indian Institute of Technology Hyderabad'), null);
+  assert.equal(ask('Do you have a degree in engineering?').action, 'stop');
+
+  // Saved answers: reused by wording, but never for demographics or consents.
+  const saver = (label: string, kind: 'text' | 'radio' | 'checkbox', options: string[], extra: object) => decide({ label, kind, required: true, options }, { ...me, ...extra });
+  const s1 = saver('Notice period (in days)?*', 'text', [], { saved: { [questionKey('Notice period in days')]: '30' } });
+  assert.ok(s1.action === 'fill' && s1.value === '30');
+  assert.equal(saver('What is your gender?', 'radio', ['Male', 'Female'], { saved: { [questionKey('What is your gender?')]: 'Male' } }).action, 'stop');
+  assert.equal(saver('What is your gender?', 'radio', ['Male', 'Female'], { given: { [questionKey('What is your gender?')]: 'Male' } }).action, 'fill');
+  assert.equal(saver('I certify that this is true', 'checkbox', [], { saved: { [questionKey('I certify that this is true')]: 'Yes' } }).action, 'stop');
+  assert.equal(saver('Shift?', 'radio', ['Day', 'Night'], { saved: { shift: 'Evening' } }).action, 'stop');
+  const cq = { key: 'k', label: 'l', kind: 'choice' as const, options: ['A', 'B'], personal: false, reuse: true };
+  assert.equal(checkAnswer(cq, 'C'), null);
+  assert.equal(checkAnswer(cq, 'A'), 'A');
+  assert.equal(checkAnswer({ ...cq, kind: 'multi' }, ['A', 'C']), null);
+  assert.ok(!looksReusable('Why do you want to work at Acme?', 'text') && looksReusable('Notice period', 'text') && isPersonal('Are you a veteran?'));
   console.log('regressions ok');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

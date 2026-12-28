@@ -11,6 +11,8 @@
  */
 
 import { countriesIn } from '../src/lib/geo';
+import { EEO, OTHER_CONSENT, PRIVACY_ONLY, isPersonal, questionKey } from '../src/lib/form-answers';
+import { monthName, pickDegree, pickNamed, type EducationFacts } from './education';
 
 export interface Applicant {
   firstName: string;
@@ -30,9 +32,15 @@ export interface Applicant {
   answers: Record<string, string>;
   /** Country the job is in, when known. Drives the work-authorisation answers. */
   jobCountry: string | null;
+  citizenship?: string[];
+  education?: EducationFacts | null;
+  /** The user's replies for this one application, by question key. */
+  given?: Record<string, string>;
+  /** Replies they chose to reuse, by question key. */
+  saved?: Record<string, string>;
 }
 
-export type FieldKind = 'text' | 'textarea' | 'email' | 'tel' | 'url' | 'number' | 'select' | 'radio' | 'checkbox' | 'combobox' | 'buttons' | 'file';
+export type FieldKind = 'text' | 'textarea' | 'email' | 'tel' | 'url' | 'number' | 'select' | 'radio' | 'checkbox' | 'combobox' | 'buttons' | 'multi' | 'file';
 
 export interface FieldInfo {
   label: string;
@@ -50,11 +58,6 @@ export type Decision =
 
 const has = (label: string, re: RegExp) => re.test(label);
 
-const EEO = /\b(gender|sex\b|race|racial|ethnic|ethnicity|hispanic|latino|veteran|disab|sexual orientation|pronoun|transgender|lgbt)/i;
-// The only consent delegated at sign-up: an employer's standard privacy notice.
-const PRIVACY_ONLY = /(privacy (notice|policy|statement)|data (processing|protection)|gdpr|personal (data|information) (will be|is) (processed|used|stored))/i;
-// Anything else is the applicant's own decision.
-const OTHER_CONSENT = /(background|criminal|credit|drug|reference|polic(e|ing) check|marketing|newsletter|promotional|text message|\bsms\b|whatsapp|talent (pool|community)|future (roles|opportunities)|certify|attest|true and (complete|accurate)|\bterms\b|conditions|arbitration|non.?compete)/i;
 const DECLINE = /(decline|prefer not|don.?t wish|do not wish|not to (answer|disclose|say)|choose not|rather not)/i;
 
 /** Pick the option that best matches a wanted answer ("Yes", "No", a country). */
@@ -154,6 +157,10 @@ function valueFor(label: string, a: Applicant): { value: string | null; why: str
     const c = authFor(a, label);
     return { value: yesNo(c?.needsSponsorship), why: c ? `sponsorship in ${c.country}` : 'sponsorship' };
   }
+  if (has(l, /^(nationality|citizenship|country of (citizenship|nationality)|what is your (nationality|citizenship))\b/)) {
+    const c = a.citizenship ?? [];
+    return { value: c.length === 1 ? c[0]! : null, why: 'citizenship' };
+  }
   if (has(l, /relocat/)) return { value: storedAnswer(a, 'relocate'), why: 'relocation' };
   if (has(l, /(start|join) (immediately|right away)|immediate(ly)? available|notice period of 0/)) return { value: storedAnswer(a, 'startNow'), why: 'start immediately' };
   if (has(l, /(in[- ]person|on[- ]?site|office|hybrid)/) && has(l, /(work|open|able|comfortable|willing)/) && !has(l, /(microsoft|ms) office/) && !aboutSkills) return { value: storedAnswer(a, 'inPerson'), why: 'in-person work' };
@@ -178,7 +185,72 @@ function valueFor(label: string, a: Applicant): { value: string | null; why: str
   return { value: null, why: 'no matching answer' };
 }
 
+const OPTION_KINDS = new Set<FieldKind>(['select', 'radio', 'buttons', 'combobox', 'multi']);
+
+/** The user's own words for this question, fitted to the field; null when they have not answered it. */
+function userAnswer(field: FieldInfo, a: Applicant): Decision | null {
+  if (field.kind === 'file') return null;
+  const key = questionKey(field.label);
+  if (!key) return null;
+  const now = a.given?.[key];
+  // Demographics and consents are asked every time, whatever is saved.
+  const value = now ?? (isPersonal(field.label) ? undefined : a.saved?.[key]);
+  if (!value) return null;
+  const why = now ? 'your answer' : 'your saved answer';
+  if (field.kind === 'checkbox') return /^yes$/i.test(value) ? { action: 'check', why } : null;
+  if (OPTION_KINDS.has(field.kind) && field.options.length) {
+    const wanted = value.split('\n');
+    const hits = wanted.map((w) => field.options.find((o) => o.trim().toLowerCase() === w.trim().toLowerCase()));
+    if (hits.every(Boolean) && (field.kind === 'multi' || hits.length === 1)) return { action: 'fill', value: hits.join('\n'), why };
+    // Same question, different choices on this form: ask again rather than guess.
+    return field.required ? { action: 'stop', why: `None of the options fit your saved answer for "${field.label}"` } : null;
+  }
+  return { action: 'fill', value: field.kind === 'textarea' ? value : value.replace(/\n/g, ', '), why };
+}
+
+/** School, degree, field of study and their dates. Undefined when the field is not about education. */
+function educationAnswer(field: FieldInfo, a: Applicant): Decision | undefined {
+  const l = field.label.toLowerCase().replace(/[*?:]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (l.length > 60) return undefined;
+  const e = a.education ?? null;
+  const pick = (why: string, value: string | null, choose?: (options: string[]) => string | null): Decision => {
+    if (field.options.length && choose) {
+      const opt = choose(field.options) ?? (field.required && value ? field.options.find((o) => /^(0\s*-\s*)?other$/i.test(o.trim())) ?? null : null);
+      if (opt) return { action: 'fill', value: opt, why };
+      return field.required ? { action: 'stop', why: `No honest answer on file for "${field.label}"` } : { action: 'skip', why };
+    }
+    if (value) return { action: 'fill', value, why };
+    return field.required ? { action: 'stop', why: `No honest answer on file for "${field.label}"` } : { action: 'skip', why };
+  };
+  if (/^(school|university|college|institution|school name|name of (school|university|college|institution)|(school|university|college)\s*(\/|or)\s*(school|university|college|institution)( name)?)$/.test(l)) {
+    return pick('school', e?.school || null, (o) => (e?.school ? pickNamed(o, e.school) : null));
+  }
+  if (/^(degree|degree type|highest (degree|qualification|level of education|education)( (completed|attained|obtained|achieved))?|level of education|education level|qualification)$/.test(l)) {
+    return pick('degree', e?.degree || null, (o) => (e ? pickDegree(o, e) : null));
+  }
+  if (/^(discipline|field of study|major|area of study|course of study|speciali[sz]ation|degree (subject|field))$/.test(l)) {
+    return pick('field of study', e?.discipline || null, (o) => (e?.discipline ? pickNamed(o, e.discipline) : null));
+  }
+  const date = /^(education )?(start|end) date (month|year)$/.exec(l) ?? (/^(graduation|year of graduation|graduation year|expected graduation year)$/.test(l) ? ['', '', 'end', 'year'] : null);
+  if (date) {
+    const start = date[2] === 'start';
+    const why = `education ${date[2]} ${date[3]}`;
+    if (date[3] === 'year') {
+      const y = start ? e?.startYear : e?.endYear;
+      return pick(why, y ? String(y) : null, (o) => (y ? o.find((x) => x.trim() === String(y)) ?? null : null));
+    }
+    const m = start ? e?.startMonth : e?.endMonth;
+    return pick(why, m ? monthName(m) : null, (o) => (m ? o.find((x) => x.trim().toLowerCase().startsWith(monthName(m).slice(0, 3).toLowerCase())) ?? null : null));
+  }
+  if (/^(c?gpa|cgpa\/percentage|gpa \(.*\))$/.test(l)) return pick('GPA', e?.score.replace(/^[a-z :]+/i, '') || null);
+  return undefined;
+}
+
 export function decide(field: FieldInfo, a: Applicant): Decision {
+  const mine = userAnswer(field, a);
+  if (mine) return mine;
+  const edu = educationAnswer(field, a);
+  if (edu) return edu;
   const v = valueFor(field.label, a);
   const req = field.required;
 
@@ -219,7 +291,9 @@ export function decide(field: FieldInfo, a: Applicant): Decision {
     if (/^yes$/i.test(value)) return { action: 'check', why };
     return req ? { action: 'stop', why: `Required checkbox your saved answer does not allow: "${field.label}"` } : { action: 'skip', why };
   }
-  if (field.kind === 'select' || field.kind === 'radio' || field.kind === 'buttons') {
+  // A combobox whose list could be read is a plain choice. A long or remote list
+  // is searched by typing, unless the answer is a bare Yes or No.
+  if (field.kind === 'select' || field.kind === 'radio' || field.kind === 'buttons' || field.kind === 'multi' || (field.kind === 'combobox' && field.options.length)) {
     const opt = /^yes$/i.test(value) ? pickYesNo(field.options, true)
       : /^no$/i.test(value) ? pickYesNo(field.options, false)
       : pickOption(field.options, value);

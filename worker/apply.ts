@@ -24,6 +24,9 @@
  * CHROME_PATH to use an installed Chrome instead of Playwright's.
  */
 
+import type { PendingQuestion } from '../src/lib/form-answers';
+import { textToResumeData } from '../src/lib/resume/from-text';
+import { educationFacts } from './education';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -83,6 +86,7 @@ async function nextBatch(supabase: SupabaseClient): Promise<AppRow[]> {
 interface WorkAuth {
   countries?: { country: string; authorized: boolean | null; needsSponsorship: boolean | null }[];
   answers?: Record<string, string>;
+  citizenship?: string[];
 }
 
 async function load(supabase: SupabaseClient, app: AppRow) {
@@ -96,9 +100,17 @@ async function load(supabase: SupabaseClient, app: AppRow) {
   const { data: match } = app.match_id
     ? await supabase.from('matches').select('score').eq('id', app.match_id).maybeSingle()
     : { data: null };
+  // The user's replies to form questions. Read on their own so that a database
+  // without migration 0020 still runs, only without them.
+  const [{ data: extra }, { data: savedRows }] = await Promise.all([
+    supabase.from('applications').select('user_answers').eq('id', app.id).maybeSingle(),
+    supabase.from('saved_answers').select('question_key, answer').eq('user_id', app.user_id).limit(1000),
+  ]);
+  const given = (extra?.user_answers ?? {}) as Record<string, string>;
+  const saved = Object.fromEntries((savedRows ?? []).map((r) => [r.question_key as string, r.answer as string]));
   // A failed read is an outage, not a closed job or a missing resume.
   const readError = jobErr ?? profErr ?? resErr ?? null;
-  return { readError, job, profile, resume, prefs, score: (match?.score as number | undefined) ?? null, email: auth?.user?.email ?? profile?.email ?? '' };
+  return { readError, given, saved, job, profile, resume, prefs, score: (match?.score as number | undefined) ?? null, email: auth?.user?.email ?? profile?.email ?? '' };
 }
 
 /** Reword the resume for this job, or return the original if anything is off. */
@@ -129,6 +141,11 @@ async function tailored(original: string, jobTitle: string, company: string, des
  * happen. The preview goes in last_error with a "Dry run:" prefix on rows
  * that are still queued; a live run overwrites it.
  */
+/** What the user can answer to move this application on. Only set before anything was sent. */
+function questionsOf(outcome: Outcome): PendingQuestion[] {
+  return (outcome.status === 'needs_human' || outcome.status === 'dry_run') ? outcome.questions ?? [] : [];
+}
+
 async function recordPreview(supabase: SupabaseClient, app: AppRow, outcome: Outcome) {
   const note =
     outcome.status === 'dry_run'
@@ -145,8 +162,10 @@ async function recordPreview(supabase: SupabaseClient, app: AppRow, outcome: Out
     : null;
   if (waiting) {
     const answers = Object.fromEntries(outcome.answers.filter((a) => a.action !== 'skip').map((a) => [a.label, a.value ?? a.action]));
-    const { error } = await supabase.from('applications')
-      .update({ status: 'needs_human', needs_human_reason: waiting, answers, last_error: null }).eq('id', app.id).eq('status', 'queued');
+    const save = (more: Record<string, unknown>) => supabase.from('applications')
+      .update({ status: 'needs_human', needs_human_reason: waiting, answers, last_error: null, ...more }).eq('id', app.id).eq('status', 'queued');
+    let { error } = await save({ pending_questions: questionsOf(outcome) });
+    if (error && /pending_questions/.test(error.message)) ({ error } = await save({}));
     if (error) console.error(`could not save result ${app.id.slice(0, 8)}:`, redact(error.message));
     return;
   }
@@ -197,10 +216,12 @@ async function record(supabase: SupabaseClient, app: AppRow, outcome: Outcome) {
   // submission is what could make a later run apply twice.
   let error: { message: string } | null = null;
   for (let i = 0; i < 3; i++) {
-    const res = await supabase.from('applications')
-      .update({ ...patch, claimed_at: null, claimed_by: null })
+    const write = (more: Record<string, unknown>) => supabase.from('applications')
+      .update({ ...patch, ...more, claimed_at: null, claimed_by: null })
       .eq('id', app.id).eq('claimed_by', WORKER_ID)
       .select('id');
+    let res = await write({ pending_questions: questionsOf(outcome) });
+    if (res.error && /pending_questions/.test(res.error.message)) res = await write({});
     error = res.error ?? (res.data?.length === 1 ? null : { message: 'claim no longer held' });
     if (!error) break;
     await new Promise((r) => setTimeout(r, 1_000 * (i + 1)));
@@ -255,7 +276,7 @@ async function main() {
     for (const app of batch) {
       const started = Date.now();
       let outcome: Outcome;
-      const { readError, job, profile, resume, prefs, email, score } = await load(supabase, app);
+      const { readError, given, saved, job, profile, resume, prefs, email, score } = await load(supabase, app);
       let resumeNote: string | undefined;
       const company = (job?.companies as { name?: string } | null)?.name ?? 'Unknown';
 
@@ -275,6 +296,7 @@ async function main() {
         const wa = (profile?.work_auth ?? {}) as WorkAuth;
         const name = splitName(profile?.full_name ?? '');
         const jobCountry = job.country && countriesIn(job.country).size ? [...countriesIn(job.country)][0]! : [...countriesIn(job.location)][0] ?? null;
+        const builtResume = resumeDataSchema.safeParse((resume.parsed as { builder?: unknown } | null)?.builder);
         const applicant: Applicant = {
           firstName: name.first, lastName: name.last, fullName: profile?.full_name ?? '',
           email, phone: profile?.phone ?? '',
@@ -283,6 +305,10 @@ async function main() {
           linkedinUrl: profile?.linkedin_url ?? '', websiteUrl: profile?.website_url ?? '',
           expectedSalary: profile?.expected_salary ?? '',
           workCountries: wa.countries ?? [], answers: wa.answers ?? {}, jobCountry,
+          citizenship: wa.citizenship ?? [], given, saved,
+          education: educationFacts(
+            (builtResume.success ? builtResume.data : textToResumeData(resume.parsed_text, { email, fullName: profile?.full_name ?? '' })).education
+          ),
         };
 
         const cv = await tailored(resume.parsed_text, job.title, company, job.description_text, prefs?.tailor ?? 'reword');
@@ -293,9 +319,8 @@ async function main() {
         // A resume made in the builder uploads exactly as the user saw it,
         // unless tailoring changed the wording, in which case the plain
         // rendering of the reworded text is sent.
-        const built = resumeDataSchema.safeParse((resume.parsed as { builder?: unknown } | null)?.builder);
-        const pdf = built.success && cv.text === resume.parsed_text
-          ? await renderResumePdf(built.data)
+        const pdf = builtResume.success && cv.text === resume.parsed_text
+          ? await renderResumePdf(builtResume.data)
           : await resumePdf(cv.text, applicant.fullName);
         await writeFile(resumePath, pdf);
 

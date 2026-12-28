@@ -10,15 +10,17 @@
  */
 
 import type { Page } from 'playwright';
-import { decide, type Applicant, type Decision, type FieldInfo, type FieldKind } from './answers';
+import { isPersonal, looksReusable, questionKey, type PendingQuestion, type QuestionKind } from '../src/lib/form-answers';
+import { decide, pickOption, type Applicant, type Decision, type FieldInfo, type FieldKind } from './answers';
+import { pickNamed } from './education';
 
 export type Provider = 'greenhouse' | 'lever' | 'ashby' | 'other';
 
 export type Outcome =
   | { status: 'submitted'; ref: string; answers: Answer[] }
-  | { status: 'needs_human'; reason: string; answers: Answer[] }
+  | { status: 'needs_human'; reason: string; answers: Answer[]; questions?: PendingQuestion[] }
   | { status: 'failed'; error: string; retry: boolean; answers: Answer[] }
-  | { status: 'dry_run'; answers: Answer[]; stops: string[] }
+  | { status: 'dry_run'; answers: Answer[]; stops: string[]; questions?: PendingQuestion[] }
   | { status: 'cancelled'; reason: string; answers: Answer[] };
 
 export interface Answer { label: string; action: Decision['action']; value?: string; why: string }
@@ -148,7 +150,7 @@ function collectFields(): RawField[] {
           return labelFor(r).text;
         });
         const q = questionFor(input, group);
-        out.push({ id, label: q.text, kind: 'radio', required: required || q.star, options });
+        out.push({ id, label: q.text, kind: 'multi', required: required || q.star, options });
         continue;
       }
     }
@@ -212,6 +214,97 @@ async function visibleChallenge(page: Page): Promise<boolean> {
   return false;
 }
 
+const LIST_OPTIONS = '[role="option"]:visible, [class*="select__option"]:visible';
+const MAX_OPTIONS = 60;
+
+const plain = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/** The choices showing in the open dropdown, top to bottom. */
+async function openOptions(page: Page): Promise<string[]> {
+  return (await page.locator(LIST_OPTIONS).allTextContents().catch(() => [])).map(plain).filter(Boolean);
+}
+
+/**
+ * Open a dropdown that is drawn by the page and read its choices. Lists that
+ * are long, or only load as you type (schools), come back empty: those are
+ * searched instead.
+ */
+async function readCombobox(page: Page, id: string): Promise<string[]> {
+  const el = page.locator(`[data-sl="${id}"]`).first();
+  try {
+    await el.scrollIntoViewIfNeeded({ timeout: 2_000 });
+    await el.click({ timeout: 2_000 });
+    let opts: string[] = [];
+    for (let i = 0; i < 4 && !opts.length; i++) { await page.waitForTimeout(250); opts = await openOptions(page); }
+    await page.keyboard.press('Escape');
+    return opts.length > MAX_OPTIONS ? [] : [...new Set(opts)];
+  } catch {
+    await page.keyboard.press('Escape').catch(() => {});
+    return [];
+  }
+}
+
+/**
+ * Pick one entry in such a dropdown: open it, type to narrow it, then click the
+ * entry (Playwright scrolls the list to it). Throws when nothing fits, so an
+ * unanswered field is never mistaken for a filled one.
+ */
+async function chooseFromList(page: Page, f: RawField, value: string) {
+  const el = page.locator(`[data-sl="${f.id}"]`).first();
+  const isSchool = /\b(school|university|college|institution)\b/i.test(f.label);
+  const match = (opts: string[]) => {
+    const exact = opts.findIndex((o) => o.toLowerCase() === value.toLowerCase());
+    if (exact >= 0) return exact;
+    const near = isSchool ? pickNamed(opts, value) : pickOption(opts, value);
+    return near ? opts.indexOf(near) : -1;
+  };
+  const clickAt = async (i: number) => {
+    await page.locator(LIST_OPTIONS).filter({ hasText: /\S/ }).nth(i).click({ timeout: 5_000 });
+    await page.waitForTimeout(150);
+  };
+  await el.scrollIntoViewIfNeeded();
+  await el.click();
+  await page.waitForTimeout(300);
+  let at = match(await openOptions(page));
+  if (at >= 0) return clickAt(at);
+
+  // Type the whole answer, then its first words: "Osmania University, Hyderabad"
+  // finds nothing where "Osmania" does.
+  const firstWords = value.split(/[\s,]+/).filter((w) => w.length > 2);
+  for (const q of [...new Set([value, value.split(',')[0]!.trim(), firstWords.slice(0, 2).join(' '), firstWords[0] ?? ''])].filter(Boolean)) {
+    await el.fill(q);
+    for (let i = 0; i < 8; i++) {
+      await page.waitForTimeout(400);
+      at = match(await openOptions(page));
+      if (at >= 0) return clickAt(at);
+    }
+  }
+  // Schools the list does not have: most offer "Other".
+  if (isSchool && f.required) {
+    await el.fill('Other');
+    await page.waitForTimeout(1_200);
+    const i = (await openOptions(page)).findIndex((o) => /^(0\s*-\s*)?other$/i.test(o));
+    if (i >= 0) return clickAt(i);
+  }
+  await el.fill('').catch(() => {});
+  await page.keyboard.press('Escape').catch(() => {});
+  throw new Error('no matching entry in the list');
+}
+
+const QUESTION_KIND: Partial<Record<FieldKind, QuestionKind>> = {
+  textarea: 'textarea', number: 'number', select: 'choice', radio: 'choice', buttons: 'choice', combobox: 'choice', multi: 'multi', checkbox: 'check',
+};
+
+/** What to ask the user about a field the form requires and we could not answer. */
+function toQuestion(f: RawField): PendingQuestion | null {
+  const key = questionKey(f.label);
+  if (!key || f.kind === 'file') return null;
+  const kind = QUESTION_KIND[f.kind] ?? 'text';
+  // A choice with no readable list is typed, then searched for on the form.
+  const k: QuestionKind = kind === 'choice' && !f.options.length ? 'text' : kind;
+  return { key, label: f.label.slice(0, 600), kind: k, options: f.options.slice(0, MAX_OPTIONS), personal: isPersonal(f.label), reuse: looksReusable(f.label, k) };
+}
+
 async function fill(page: Page, f: RawField, d: Decision, resumePath: string) {
   const el = page.locator(`[data-sl="${f.id}"]`);
   if (d.action === 'resume') return el.first().setInputFiles(resumePath);
@@ -226,11 +319,13 @@ async function fill(page: Page, f: RawField, d: Decision, resumePath: string) {
     }
     case 'buttons':
       return page.locator(`[data-sl="${f.id}"][data-sl-opt="${f.options.indexOf(d.value)}"]`).click();
+    case 'multi':
+      for (const v of d.value.split('\n')) {
+        await page.locator(`[data-sl="${f.id}"][data-sl-opt="${f.options.indexOf(v)}"]`).check({ force: true });
+      }
+      return;
     case 'combobox':
-      await el.first().click();
-      await el.first().fill(d.value);
-      await page.waitForTimeout(500);
-      return page.keyboard.press('Enter');
+      return chooseFromList(page, f, d.value);
     default:
       return el.first().fill(d.value);
   }
@@ -289,7 +384,11 @@ export async function applyOnPage(
   const fields = (await page.evaluate(collectFields)).filter((f) => f.label || f.kind === 'file');
   if (!fields.length) return { status: 'failed', error: 'No form fields found on the page.', retry: true, answers: [] };
 
+  for (const f of fields) if (f.kind === 'combobox') f.options = await readCombobox(page, f.id);
+
   const decisions = fields.map((f) => ({ f, d: decide(f, applicant) }));
+  const asked = new Map<string, PendingQuestion>();
+  const ask = (f: RawField) => { const q = toQuestion(f); if (q) asked.set(q.key, q); };
   // The first resume upload wins; later file inputs labelled resume are skipped.
   // A required one counts before an optional one.
   let resumeDone = false;
@@ -303,6 +402,7 @@ export async function applyOnPage(
 
   const answers: Answer[] = decisions.map(({ f, d }) => ({ label: f.label || f.kind, action: d.action, value: 'value' in d ? d.value : undefined, why: d.why }));
   const stops = decisions.filter((x) => x.d.action === 'stop').map((x) => x.d.why);
+  for (const x of decisions) if (x.d.action === 'stop') ask(x.f);
 
   // Resume first: Lever and Greenhouse parse it and prefill fields, which our
   // own answers then overwrite.
@@ -313,7 +413,7 @@ export async function applyOnPage(
       await fill(page, f, d, resumePath);
       if (d.action === 'resume') await page.waitForTimeout(2_500);
     } catch {
-      if (f.required) stops.push(`Could not fill "${f.label}"`);
+      if (f.required) { stops.push(`Could not fill "${f.label}"`); ask(f); }
       // Public log: the field label only, never the value or the browser's message.
       console.warn(`fill failed for "${f.label.slice(0, 70)}"`);
     }
@@ -322,10 +422,10 @@ export async function applyOnPage(
   if (opts.screenshot) await page.screenshot({ path: opts.screenshot, fullPage: true, type: 'jpeg', quality: 70 }).catch(() => {});
 
   if (stops.length) {
-    if (!opts.submit) return { status: 'dry_run', answers, stops };
-    return { status: 'needs_human', reason: [...new Set(stops)].slice(0, 12).join('\n').slice(0, 1500), answers };
+    if (!opts.submit) return { status: 'dry_run', answers, stops, questions: [...asked.values()] };
+    return { status: 'needs_human', reason: [...new Set(stops)].slice(0, 12).join('\n').slice(0, 1500), answers, questions: [...asked.values()] };
   }
-  if (!opts.submit) return { status: 'dry_run', answers, stops };
+  if (!opts.submit) return { status: 'dry_run', answers, stops, questions: [...asked.values()] };
 
   const submit = page.locator('button[type="submit"]:visible, input[type="submit"]:visible, button:visible')
     .filter({ hasText: /submit|send application|apply/i })

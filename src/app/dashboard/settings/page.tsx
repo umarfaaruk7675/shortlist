@@ -6,6 +6,7 @@ import { ResumePanel } from '@/components/ResumePanel';
 import { PdfPreview } from '@/components/PdfPreview';
 import { DeleteAccount } from '@/components/DeleteAccount';
 import { AutoApplyStatus } from '@/components/AutoApplyStatus';
+import { SavedAnswers, type SavedAnswer } from '@/components/SavedAnswers';
 import { AutoApplyForm } from '@/components/AutoApplyForm';
 import { prefSeed } from '@/lib/pref-seed';
 import { resumeDataSchema } from '@/lib/resume/schema';
@@ -28,10 +29,11 @@ export default async function Profile() {
   const supabase = await createClient();
   const user = await getUser();
 
-  const [{ data: profile }, { data: resume }, { data: prefs }] = await Promise.all([
+  const [{ data: profile }, { data: resume }, { data: prefs }, { data: savedAnswers }] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user!.id).maybeSingle(),
     supabase.from('resumes').select('id, label, parsed_text, parsed, storage_path').eq('user_id', user!.id).eq('is_default', true).maybeSingle(),
     supabase.from('user_preferences').select('*').eq('user_id', user!.id).maybeSingle(),
+    supabase.from('saved_answers').select('question_key, question, answer').eq('user_id', user!.id).order('updated_at', { ascending: false }).limit(500).returns<SavedAnswer[]>(),
   ]);
 
   // Preview order: the builder version when there is one (it is the latest
@@ -109,6 +111,11 @@ export default async function Profile() {
                 Veteran, gender, race and disability questions are never answered on your behalf.
               </p>
             </div>
+          </FadeIn>
+
+          <FadeIn className="card" delay={0.18}>
+            <div className="card-head"><h2>Saved answers</h2></div>
+            <SavedAnswers initial={savedAnswers ?? []} />
           </FadeIn>
         </div>
       </div>
