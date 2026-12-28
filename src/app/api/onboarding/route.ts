@@ -37,6 +37,14 @@ export async function POST(request: NextRequest) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const d = parsed.data;
 
+  // A page opened before this step existed sends no details: keep what is saved.
+  let details: unknown = d.details;
+  if (!details) {
+    const { data: old, error } = await supabase.from('profiles').select('work_auth').eq('id', user.id).maybeSingle();
+    if (error) return NextResponse.json({ error: 'Could not save your details' }, { status: 500 });
+    details = (old?.work_auth as { details?: unknown } | null)?.details ?? {};
+  }
+
   const placeParts = [d.city, d.state, d.country].filter(Boolean);
 
   const { error: profileErr } = await supabase.from('profiles').upsert({
@@ -52,7 +60,7 @@ export async function POST(request: NextRequest) {
     location: placeParts.length ? placeParts.join(', ') : null,
     expected_salary: d.expectedSalary || null,
     linkedin_url: d.linkedinUrl || null,
-    work_auth: { citizenship: d.citizenship, countries: d.workCountries, answers: d.answers },
+    work_auth: { citizenship: d.citizenship, countries: d.workCountries, answers: d.answers, details },
     updated_at: new Date().toISOString(),
   });
 

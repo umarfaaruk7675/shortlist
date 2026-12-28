@@ -704,7 +704,7 @@ body:has(.app), body:has(.ob) { background: var(--canvas); }
 .ob-top-in { max-width: 1040px; margin: 0 auto; padding: 0 24px; height: 62px; display: flex; justify-content: space-between; align-items: center; }
 .ob-top-in span { font-size: 13px; color: var(--mute); }
 .ob { max-width: 1040px; margin: 0 auto; padding: 36px 24px 80px; }
-.ob-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }
+.ob-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
 .ob-step { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; font-weight: 580; color: var(--faint); }
 .ob-step i { display: block; height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; position: relative; }
 .ob-step i b { position: absolute; inset: 0; background: linear-gradient(90deg, var(--accent), var(--pink)); border-radius: inherit; transform-origin: left; }
@@ -1100,3 +1100,5 @@ html { transition: background-color .25s ease; }
 .qa-opt input { margin-top: 3px; accent-color: var(--accent); flex: none; }
 .qa-opt.fine { font-size: 12.5px; color: var(--mute); }
 .qa-row { display: flex; gap: 8px; align-items: center; }
+
+.ob-sub { font-size: 14px; font-weight: 640; margin: 22px 0 12px; color: var(--ink); }

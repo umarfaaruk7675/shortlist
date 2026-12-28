@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient, getUser } from '@/lib/supabase/server';
+import { detailsFromResume, readDetails } from '@/lib/form-details';
+import { resumeDataSchema } from '@/lib/resume/schema';
 import { Brand } from '@/components/Brand';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Onboarding, type OnboardingSeed } from '@/components/Onboarding';
@@ -11,22 +13,33 @@ interface WorkAuth {
   citizenship?: string[];
   countries?: { country: string; authorized: boolean | null; needsSponsorship: boolean | null; basis: string }[];
   answers?: Record<string, string>;
+  details?: unknown;
 }
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
+  const { step } = await searchParams;
   const supabase = await createClient();
   const user = await getUser();
   if (!user) redirect('/login');
 
   // Seed from whatever is already saved, so coming back here edits rather
   // than starts over.
-  const [{ data: profile }, { data: prefs }, { count: resumeCount }] = await Promise.all([
+  const [{ data: profile }, { data: prefs }, { data: resume }] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
     supabase.from('user_preferences').select('*').eq('user_id', user.id).maybeSingle(),
-    supabase.from('resumes').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+    supabase.from('resumes').select('parsed_text, parsed').eq('user_id', user.id).eq('is_default', true).maybeSingle(),
   ]);
 
   const wa: WorkAuth = (profile?.work_auth as WorkAuth) ?? {};
+
+  let fromResume: OnboardingSeed['fromResume'] = {};
+  try {
+    const built = resumeDataSchema.safeParse((resume?.parsed as { builder?: unknown } | null)?.builder);
+    if (built.success) fromResume = detailsFromResume(built.data);
+    else if (resume?.parsed_text) fromResume = detailsFromResume(resume.parsed_text);
+  } catch (err) {
+    console.error('reading details from the resume failed', err instanceof Error ? err.name : 'unknown');
+  }
 
   const seed: OnboardingSeed = {
     fullName: profile?.full_name ?? '',
@@ -44,7 +57,10 @@ export default async function OnboardingPage() {
     titles: prefs?.titles ?? [],
     levels: prefs?.levels ?? [],
     remoteOnly: prefs?.remote_only ?? false,
-    hasResume: (resumeCount ?? 0) > 0,
+    hasResume: !!resume,
+    details: readDetails(wa.details),
+    fromResume,
+    startStep: step === 'details' && resume ? 3 : 0,
   };
 
   return (

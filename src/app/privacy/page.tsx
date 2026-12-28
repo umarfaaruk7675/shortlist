@@ -13,7 +13,7 @@ export default function Privacy() {
       <ul>
         <li><b>Account:</b> your email address and sign-in details.</li>
         <li><b>Resume:</b> the file you upload (PDF or .docx), the text we read from it, and anything you enter in the resume builder.</li>
-        <li><b>Profile details for application forms:</b> name, phone, address, links such as LinkedIn, expected salary, citizenship, and your answers about work eligibility and sponsorship.</li>
+        <li><b>Profile details for application forms:</b> name, phone, address, links such as LinkedIn, education and schooling, date of birth, current job and salary, notice period, expected salary, citizenship, and your answers about work eligibility and sponsorship.</li>
         <li><b>Your answers to application questions:</b> what you reply when a form asks something new. Answers you choose to reuse are kept under Saved answers in your profile until you delete them.</li>
         <li><b>Job preferences:</b> titles, countries, experience level, companies to skip, and auto apply settings.</li>
         <li><b>Activity:</b> the jobs matched to you, the ones you save or pass on, and every application we prepare or send, with its status and a picture of the filled-in form.</li>

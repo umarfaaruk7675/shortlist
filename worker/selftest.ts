@@ -9,7 +9,7 @@ import { chromium } from 'playwright';
 import { applyOnPage } from './form';
 import type { Applicant } from './answers';
 import { questionKey } from '../src/lib/form-answers';
-import { educationFacts } from './education';
+import { educationFacts } from '../src/lib/education';
 import nodemailer from 'nodemailer';
 import { digestHtml, digestSubject, sendDigest, type Digest } from './notify';
 

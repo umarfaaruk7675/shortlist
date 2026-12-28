@@ -12,7 +12,8 @@
 
 import { countriesIn } from '../src/lib/geo';
 import { EEO, OTHER_CONSENT, PRIVACY_ONLY, isPersonal, questionKey } from '../src/lib/form-answers';
-import { monthName, pickDegree, pickNamed, type EducationFacts } from './education';
+import { ageOn, type FormDetails } from '../src/lib/form-details';
+import { monthName, pickDegree, pickNamed, type EducationFacts } from '../src/lib/education';
 
 export interface Applicant {
   firstName: string;
@@ -34,6 +35,7 @@ export interface Applicant {
   jobCountry: string | null;
   citizenship?: string[];
   education?: EducationFacts | null;
+  details?: FormDetails;
   /** The user's replies for this one application, by question key. */
   given?: Record<string, string>;
   /** Replies they chose to reuse, by question key. */
@@ -146,7 +148,7 @@ function valueFor(label: string, a: Applicant): { value: string | null; why: str
   if (has(l, /e-?mail/)) return { value: a.email, why: 'email' };
   if (has(l, /\bphone\b|\bmobile( (number|no\.?|phone))?\s*\*?$|contact number/)) return { value: a.phone, why: 'phone' };
   if (has(l, /linkedin/)) return { value: a.linkedinUrl, why: 'LinkedIn' };
-  if (has(l, /website|portfolio|personal site|github/)) return { value: a.websiteUrl, why: 'website' };
+  if (has(l, /website|portfolio|personal site/)) return { value: a.websiteUrl, why: 'website' };
   }
 
   if (has(l, /(authori[sz]ed|eligible|legally (able|allowed|permitted)|right) to work/)) {
@@ -246,10 +248,86 @@ function educationAnswer(field: FieldInfo, a: Applicant): Decision | undefined {
   return undefined;
 }
 
+/** The option whose range holds `n`: "0-1 years", "5+", "Less than 1". Null when none or more than one fits. */
+export function pickRange(options: string[], n: number, perUnit: (option: string) => number = () => 1): string | null {
+  const hits = options.filter((o) => {
+    const l = o.toLowerCase();
+    const u = perUnit(l);
+    const nums = (l.match(/\d+(\.\d+)?/g) ?? []).map((x) => Number(x) * u);
+    if (/immediate|no notice|serving none/.test(l) && !nums.length) return n === 0;
+    if (/^(none|no experience|fresher)/.test(l)) return n === 0;
+    if (!nums.length) return false;
+    if (/(less than|under|below|<)/.test(l)) return n < nums[0]!;
+    if (/(more than|over|above|>)/.test(l)) return n > nums[0]!;
+    if (/\+|or more|and above|at least/.test(l)) return n >= nums[0]!;
+    if (/or less|up to|within/.test(l)) return n <= nums[0]!;
+    return nums.length >= 2 ? n >= nums[0]! && n <= nums[1]! : n === nums[0]!;
+  });
+  if (hits.length <= 1) return hits[0] ?? null;
+  // "0-1" and "1-3" both hold 1: an exact figure wins, else it is ambiguous.
+  const exact = hits.filter((o) => (o.match(/\d+(\.\d+)?/g) ?? []).length === 1 && Number(o.match(/\d+(\.\d+)?/)![0]) * perUnit(o.toLowerCase()) === n);
+  return exact.length === 1 ? exact[0]! : null;
+}
+
+const daysPer = (o: string) => (/month/.test(o) ? 30 : /week/.test(o) ? 7 : 1);
+
+/** Schooling, age, notice period and current job, from the setup step. */
+function detailsAnswer(field: FieldInfo, a: Applicant): Decision | undefined {
+  const d = a.details;
+  if (!d) return undefined;
+  const l = field.label.toLowerCase().replace(/[*?:]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (l.length > 90) return undefined;
+  // Undefined when nothing is on file, so the older rules still get their turn.
+  const put = (why: string, value: string | null | undefined, choose?: (o: string[]) => string | null, sensitive = false): Decision | undefined => {
+    if (!value) return undefined;
+    if (sensitive && !field.required) return { action: 'skip', why: `${why}, not required` };
+    if (!field.options.length) return { action: 'fill', value, why };
+    const opt = choose ? choose(field.options) : pickOption(field.options, value);
+    if (opt) return { action: 'fill', value: opt, why };
+    return field.required ? { action: 'stop', why: `None of the options fit your saved answer for "${field.label}"` } : { action: 'skip', why };
+  };
+
+  if (d.dob) {
+    const age = ageOn(d.dob);
+    if (/^(date of birth|birth ?date|dob|d\.o\.b\.?)\b/.test(l)) {
+      const [y, m, day] = d.dob.split('-');
+      const v = /dd ?[/.-] ?mm/.test(l) ? `${day}/${m}/${y}` : /mm ?[/.-] ?dd/.test(l) ? `${m}/${day}/${y}` : d.dob;
+      return put('date of birth', v, undefined, true);
+    }
+    if (age != null && /^(your )?(current )?age( \(?in years\)?)?$/.test(l)) return put('age', String(age), (o) => pickRange(o, age), true);
+    const min = /\b(?:at least|over|above|older than)\s+(?:the age of\s+)?(\d{2})\b(?! years of exp)/.exec(l) ?? /\b(\d{2}) years (?:of age|old) or (?:older|over|above)\b/.exec(l) ?? /\b(\d{2}) (?:years )?or older\b/.exec(l);
+    if (age != null && min && /(\bage\b|years old|\bor older\b|older than|^(are you|i am) (at least|over|above) \d{2}( years)?$)/.test(l) && !/(experience|team|months)/.test(l)) {
+      const ok = age >= Number(min[1]);
+      if (field.kind === 'checkbox') return ok ? { action: 'check', why: 'age requirement' } : undefined;
+      return put('age requirement', ok ? 'Yes' : 'No', (o) => pickYesNo(o, ok));
+    }
+  }
+  if (d.noticeDays && /\bnotice period\b/.test(l) && !/(negotiable|buy ?out|serving|willing|can you)/.test(l)) {
+    const n = Number(d.noticeDays);
+    const bare = field.kind === 'number' || /in days|\(days\)/.test(l);
+    return put('notice period', bare ? d.noticeDays : n === 0 ? 'Immediate' : `${n} days`, (o) => pickRange(o, n, daysPer));
+  }
+  if (d.experienceYears && (/^(total |overall )?(years of |number of years of )?(total |overall |work |professional )*experience( \(?(in )?(years|yrs)\)?)?$/.test(l) || /^how many years of (total |overall |work |professional )*experience do you have( in total)?$/.test(l))) {
+    return put('years of experience', d.experienceYears, (o) => pickRange(o, Number(d.experienceYears)));
+  }
+  if (/^(current|present|most recent|current or most recent|current\/most recent) (company|employer|organi[sz]ation)( name)?$/.test(l)) return put('current company', d.currentCompany);
+  if (/^(current|present|most recent) (job )?(title|role|position|designation)$/.test(l)) return put('current title', d.currentTitle);
+  if (/^(current|present) (annual )?(salary|ctc|compensation|pay)\b/.test(l)) return put('current salary', d.currentSalary, undefined, true);
+  if (/^(languages( (you )?(speak|spoken|known))?|which languages do you speak|what languages do you speak)$/.test(l)) return field.options.length ? undefined : put('languages', d.languages);
+  if (/^(your )?github( (profile|link|url|username))*$/.test(l)) return put('GitHub', d.github);
+  const cls = /\b(12th|xii|class 12|intermediate|hsc|higher secondary|10th|class 10|ssc|sslc)\b/.exec(l);
+  if (cls && l.length <= 60) {
+    const twelve = /12|xii|intermediate|hsc|higher/.test(cls[0]);
+    if (/year|passing/.test(l)) return put(`class ${twelve ? 12 : 10} year`, twelve ? d.class12Year : d.class10Year);
+    if (/%|percent|marks|score/.test(l)) return put(`class ${twelve ? 12 : 10} score`, twelve ? d.class12 : d.class10, (o) => pickRange(o, Number(twelve ? d.class12 : d.class10)));
+  }
+  return undefined;
+}
+
 export function decide(field: FieldInfo, a: Applicant): Decision {
   const mine = userAnswer(field, a);
   if (mine) return mine;
-  const edu = educationAnswer(field, a);
+  const edu = educationAnswer(field, a) ?? detailsAnswer(field, a);
   if (edu) return edu;
   const v = valueFor(field.label, a);
   const req = field.required;

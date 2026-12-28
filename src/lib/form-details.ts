@@ -1,0 +1,91 @@
+/**
+ * What application forms ask that a resume often leaves out: schooling, date
+ * of birth, notice period, current job. Asked once in setup, stored with the
+ * profile, and used by the apply worker. Everything is optional.
+ */
+import { z } from 'zod';
+import { educationFacts, type EducationFacts } from './education';
+import { textToResumeData } from './resume/from-text';
+import type { ResumeData } from './resume/schema';
+
+const text = (max: number) => z.string().trim().max(max).default('');
+const matching = (re: RegExp, message: string) => z.string().trim().max(20).refine((v) => v === '' || re.test(v), message).default('');
+const month = (what: string) => matching(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/, `Pick the ${what} month and year`);
+const number = (max: number, what: string) =>
+  matching(/^\d{1,2}(\.\d{1,2})?$|^100$/, `${what} should be a number`).refine((v) => v === '' || Number(v) <= max, `${what} looks too high`);
+const link = (what: string) => z.string().trim().max(300).refine((v) => v === '' || /^https?:\/\/[^\s]+\.[^\s]+$/i.test(v), `${what} should start with https://`).default('');
+
+export const formDetailsSchema = z.object({
+  school: text(160),
+  degree: text(120),
+  discipline: text(120),
+  eduStart: month('start'),
+  eduEnd: month('end'),
+  cgpa: text(20),
+  class12: number(100, 'Class 12 score'),
+  class12Year: matching(/^(19|20)\d{2}$/, 'Class 12 year should be like 2020'),
+  class10: number(100, 'Class 10 score'),
+  class10Year: matching(/^(19|20)\d{2}$/, 'Class 10 year should be like 2018'),
+  dob: matching(/^(19|20)\d{2}-\d{2}-\d{2}$/, 'Pick your date of birth'),
+  experienceYears: number(60, 'Years of experience'),
+  currentCompany: text(120),
+  currentTitle: text(120),
+  currentSalary: text(40),
+  noticeDays: matching(/^(0|15|30|60|90)$/, 'Pick a notice period'),
+  languages: text(200),
+  github: link('GitHub link'),
+  portfolio: link('Portfolio link'),
+});
+
+export type FormDetails = z.infer<typeof formDetailsSchema>;
+export const emptyDetails = (): FormDetails => formDetailsSchema.parse({});
+
+/** Stored details, tolerating anything saved by an older version. */
+export function readDetails(raw: unknown): FormDetails {
+  const out = emptyDetails();
+  if (raw && typeof raw === 'object') {
+    for (const k of Object.keys(out) as (keyof FormDetails)[]) {
+      const v = formDetailsSchema.shape[k].safeParse((raw as Record<string, unknown>)[k]);
+      if (v.success) out[k] = v.data;
+    }
+  }
+  return out;
+}
+
+const ym = (y: number | null, m: number | null) => (y && m ? `${y}-${String(m).padStart(2, '0')}` : '');
+
+/** What the resume already says, so the user only fills the gaps. */
+export function detailsFromResume(resume: ResumeData | string): Partial<FormDetails> {
+  const d = typeof resume === 'string' ? textToResumeData(resume) : resume;
+  const e = educationFacts(d.education);
+  const job = d.experience[0];
+  const isCurrent = !!job && /present|current|now/i.test(job.end ?? '');
+  const out: Partial<FormDetails> = {
+    school: e?.school, degree: e?.degree, discipline: e?.discipline,
+    eduStart: e ? ym(e.startYear, e.startMonth) : '', eduEnd: e ? ym(e.endYear, e.endMonth) : '',
+    cgpa: e?.score.replace(/^[a-z :-]+/i, ''),
+    currentCompany: isCurrent ? job.company : '', currentTitle: isCurrent ? job.role : '',
+    languages: d.languages, github: d.github, portfolio: d.website,
+  };
+  // Only offer values the form would accept as they are.
+  return Object.fromEntries((Object.entries(out) as [keyof FormDetails, string | undefined][])
+    .filter(([k, v]) => v && formDetailsSchema.shape[k].safeParse(v).success));
+}
+
+/** Education for a form: what the user confirmed wins over what we read. */
+export function educationFor(d: FormDetails, fromResume: EducationFacts | null): EducationFacts | null {
+  if (!d.school && !d.degree) return fromResume;
+  const own = educationFacts([{ school: d.school, degree: d.degree, score: d.cgpa }])!;
+  const [sy, sm] = d.eduStart.split('-').map(Number);
+  const [ey, em] = d.eduEnd.split('-').map(Number);
+  return { ...own, discipline: d.discipline || own.discipline, startYear: sy || null, startMonth: sm || null, endYear: ey || null, endMonth: em || null };
+}
+
+/** Whole years since the date of birth. */
+export function ageOn(dob: string, now = new Date()): number | null {
+  const [y, m, d] = dob.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  const had = now.getMonth() + 1 > m || (now.getMonth() + 1 === m && now.getDate() >= d);
+  const age = now.getFullYear() - y - (had ? 0 : 1);
+  return age >= 0 && age < 120 ? age : null;
+}

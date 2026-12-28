@@ -7,6 +7,7 @@ import { PdfPreview } from '@/components/PdfPreview';
 import { DeleteAccount } from '@/components/DeleteAccount';
 import { AutoApplyStatus } from '@/components/AutoApplyStatus';
 import { SavedAnswers, type SavedAnswer } from '@/components/SavedAnswers';
+import { readDetails } from '@/lib/form-details';
 import { AutoApplyForm } from '@/components/AutoApplyForm';
 import { prefSeed } from '@/lib/pref-seed';
 import { resumeDataSchema } from '@/lib/resume/schema';
@@ -19,6 +20,7 @@ interface WorkAuth {
   citizenship?: string[];
   countries?: { country: string; authorized: boolean | null; needsSponsorship: boolean | null; basis: string }[];
   answers?: Record<string, string>;
+  details?: unknown;
 }
 
 function yn(v: boolean | null) {
@@ -65,6 +67,18 @@ export default async function Profile() {
     ['Citizenship', (wa.citizenship ?? []).join(', ') || '\u2014'],
   ];
 
+  const fd = readDetails(wa.details);
+  const filled = Object.values(fd).filter(Boolean).length;
+  const formRows: [string, string][] = ([
+    ['Education', [fd.degree, fd.discipline, fd.school].filter(Boolean).join(', ')],
+    ['Class 12', [fd.class12 && `${fd.class12}%`, fd.class12Year].filter(Boolean).join(', ')],
+    ['Class 10', [fd.class10 && `${fd.class10}%`, fd.class10Year].filter(Boolean).join(', ')],
+    ['Experience', fd.experienceYears && `${fd.experienceYears} years`],
+    ['Current job', [fd.currentTitle, fd.currentCompany].filter(Boolean).join(', ')],
+    ['Notice period', fd.noticeDays && (fd.noticeDays === '0' ? 'Immediate' : `${fd.noticeDays} days`)],
+    ['Languages', fd.languages],
+  ] as [string, string][]).filter(([, v]) => v);
+
   return (
     <>
       <div className="page-head">
@@ -110,6 +124,15 @@ export default async function Profile() {
               <p className="fine" style={{ marginTop: 14 }}>
                 Veteran, gender, race and disability questions are never answered on your behalf.
               </p>
+            </div>
+          </FadeIn>
+
+          <FadeIn className="card" delay={0.15}>
+            <div className="card-head"><h2>Form details</h2><Link className="link" href="/onboarding?step=details">{filled ? 'Edit' : 'Add'}</Link></div>
+            <div className="card-body">
+              {formRows.length === 0
+                ? <p className="fine">Schooling, notice period and other things forms ask for. Add them once so fewer applications stop to ask you.</p>
+                : <dl className="deflist">{formRows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
             </div>
           </FadeIn>
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formDetailsSchema } from './form-details';
 
 /**
  * Every value that crosses a trust boundary is parsed here before it reaches
@@ -76,6 +77,7 @@ export const onboardingSchema = z.object({
   workCountries: z.array(workCountrySchema).max(10).default([]),
   // Free-form yes/no/prefer-not answers to the questions boards keep asking.
   answers: z.record(z.string().max(40), z.string().max(40)).default({}),
+  details: formDetailsSchema.optional(),
   titles: z.array(z.string().trim().min(1).max(80)).max(12).default([]),
   levels: z.array(z.enum(['internship', 'entry', 'mid', 'experienced'])).max(4).default([]),
   remoteOnly: z.boolean().default(false),

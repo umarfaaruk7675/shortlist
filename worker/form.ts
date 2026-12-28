@@ -12,7 +12,7 @@
 import type { Page } from 'playwright';
 import { isPersonal, looksReusable, questionKey, type PendingQuestion, type QuestionKind } from '../src/lib/form-answers';
 import { decide, pickOption, type Applicant, type Decision, type FieldInfo, type FieldKind } from './answers';
-import { pickNamed } from './education';
+import { pickNamed } from '../src/lib/education';
 
 export type Provider = 'greenhouse' | 'lever' | 'ashby' | 'other';
 

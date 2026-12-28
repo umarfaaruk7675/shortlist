@@ -8,6 +8,8 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, ChevronRight, FileCheck2, PenLine, Upload, X } from 'lucide-react';
 import { COUNTRIES, AUTH_BASIS } from '@/lib/countries';
 import { STASH_KEY } from '@/components/HeroUpload';
+import { FormDetailsFields } from '@/components/FormDetailsFields';
+import { detailsFromResume, formDetailsSchema, type FormDetails } from '@/lib/form-details';
 import { EASE } from '@/components/motion';
 
 type Tri = boolean | null;
@@ -36,9 +38,13 @@ export interface OnboardingSeed {
   levels: string[];
   remoteOnly: boolean;
   hasResume: boolean;
+  details: FormDetails;
+  /** What the saved resume already answers. */
+  fromResume: Partial<FormDetails>;
+  startStep: number;
 }
 
-const STEPS = ['Resume', 'About you', 'Work eligibility', 'Job feed'];
+const STEPS = ['Resume', 'About you', 'Work eligibility', 'Form details', 'Job feed'];
 
 /** Experience, asked plainly. Each answer maps to the levels the feed shows. */
 const EXPERIENCE = [
@@ -69,9 +75,21 @@ const PREF_QUESTIONS = [
   },
 ];
 
+/** Keep what the user entered; use the resume only where nothing is set. */
+function fillGaps(current: FormDetails, found: Partial<FormDetails>): FormDetails {
+  const out = { ...current };
+  // Education is one record: never mix a school from one with dates from another.
+  const edu: (keyof FormDetails)[] = ['school', 'degree', 'discipline', 'eduStart', 'eduEnd', 'cgpa'];
+  const hasEdu = edu.some((k) => current[k]);
+  for (const [k, v] of Object.entries(found) as [keyof FormDetails, string][]) {
+    if (!out[k] && !(hasEdu && edu.includes(k))) out[k] = v;
+  }
+  return out;
+}
+
 export function Onboarding({ seed }: { seed: OnboardingSeed }) {
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(seed.startStep);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -98,6 +116,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
   });
   const [citizenship, setCitizenship] = useState<string[]>(seed.citizenship);
   const [workCountries, setWorkCountries] = useState<WorkCountry[]>(seed.workCountries);
+  const [details, setDetails] = useState<FormDetails>(() => fillGaps(seed.details, seed.fromResume));
   const [answers, setAnswers] = useState<Record<string, string>>(seed.answers);
   const [titles, setTitles] = useState<string[]>(seed.titles);
   const [titleDraft, setTitleDraft] = useState('');
@@ -107,7 +126,20 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
   const [showMore, setShowMore] = useState(false);
   const [dir, setDir] = useState(1);
 
-  const go = (to: number) => { setDir(to > step ? 1 : -1); setErr(''); setStep(to); };
+  const go = (to: number) => {
+    setErr('');
+    // Leaving the details step: point at a bad value here, not after Finish.
+    if (step === 3 && to > step) {
+      const ok = formDetailsSchema.safeParse(details);
+      if (!ok.success) { setErr(ok.error.issues[0]?.message ?? 'Check the details above.'); return; }
+    }
+    // A resume read just now answers some of the details.
+    if (to === 3 && resumeText) {
+      try { setDetails((d) => fillGaps(d, detailsFromResume(resumeText))); } catch { /* the user can type them */ }
+    }
+    setDir(to > step ? 1 : -1);
+    setStep(to);
+  };
 
   // A resume stashed by the landing-page drop zone follows the user in.
   useEffect(() => {
@@ -177,7 +209,7 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
       const res = await fetch('/api/onboarding', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...f, resumeText: resumeText || undefined, citizenship, workCountries, answers, titles, levels, remoteOnly }),
+        body: JSON.stringify({ ...f, resumeText: resumeText || undefined, citizenship, workCountries, answers, details, titles, levels, remoteOnly }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -499,7 +531,16 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
 
               {step === 3 && (
                 <>
-                  <div className="kicker">Step 4 · Job feed</div>
+                  <div className="kicker">Step 4 · Form details</div>
+                  <h2>What forms ask and resumes skip.</h2>
+                  <p className="lede">Fill in what you can. We added what your resume says; check it. The more you answer here, the fewer applications stop to ask you.</p>
+                  <FormDetailsFields value={details} onChange={(p) => setDetails((d) => ({ ...d, ...p }))} />
+                </>
+              )}
+
+              {step === 4 && (
+                <>
+                  <div className="kicker">Step 5 · Job feed</div>
                   <h2>What are you looking for?</h2>
                   <p className="lede">Add the kinds of roles you want. We compare each job description with your resume, so a role that fits shows up even when its title is worded differently.</p>
 
@@ -567,10 +608,10 @@ export function Onboarding({ seed }: { seed: OnboardingSeed }) {
             )}
             {step === 0 && !resumeText && seed.hasResume && <span className="need">Your saved resume is kept unless you upload a new one.</span>}
             {step === 2 && workCountries.length === 0 && <span className="need">Add at least one country you would work in.</span>}
-            {step === 3 && titles.length === 0 && <span className="need">Add at least one job title.</span>}
-            {step === 3 && titles.length > 0 && !experience && <span className="need">Pick your experience.</span>}
+            {step === 4 && titles.length === 0 && <span className="need">Add at least one job title.</span>}
+            {step === 4 && titles.length > 0 && !experience && <span className="need">Pick your experience.</span>}
             <span className="spacer" />
-            {step < 3 ? (
+            {step < 4 ? (
               <button
                 className="btn btn-primary"
                 type="button"

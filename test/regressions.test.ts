@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { inventoryResume } from '../src/lib/match/keywords';
 import { listJobsSafe } from '../src/lib/ats/connectors';
-import { educationFacts, pickDegree, pickNamed } from '../worker/education';
+import { educationFacts, pickDegree, pickNamed } from '../src/lib/education';
 import { checkAnswer, isPersonal, looksReusable, questionKey } from '../src/lib/form-answers';
-import { decide } from '../worker/answers';
+import { ageOn, detailsFromResume, educationFor, emptyDetails, readDetails } from '../src/lib/form-details';
+import { decide, pickRange } from '../worker/answers';
 import { jobFitsCountries } from '../src/lib/geo';
 import { scoreBatch } from '../src/lib/match/pipeline';
 import { saveDefaultResume } from '../src/lib/resume/save';
@@ -90,6 +91,31 @@ async function main() {
   assert.equal(checkAnswer(cq, 'A'), 'A');
   assert.equal(checkAnswer({ ...cq, kind: 'multi' }, ['A', 'C']), null);
   assert.ok(!looksReusable('Why do you want to work at Acme?', 'text') && looksReusable('Notice period', 'text') && isPersonal('Are you a veteran?'));
+  // Setup details: age, notice period, schooling, ranges.
+  const det = { ...emptyDetails(), dob: '2002-05-10', noticeDays: '30', experienceYears: '1.5', class12: '92.5', class12Year: '2020', currentSalary: '6,00,000', github: 'https://github.com/a', currentCompany: 'Acme' };
+  const q = (label: string, o: { kind?: 'text' | 'radio' | 'number' | 'checkbox'; required?: boolean; options?: string[] } = {}) =>
+    decide({ label, kind: o.kind ?? (o.options ? 'radio' : 'text'), required: o.required ?? true, options: o.options ?? [] }, { ...me, details: det });
+  const is = (d: ReturnType<typeof q>, v: string, m: string) => assert.ok(d.action === 'fill' && d.value === v, `${m}: ${JSON.stringify(d)}`);
+  is(q('Date of birth'), '2002-05-10', 'iso');
+  is(q('Date of Birth (DD/MM/YYYY) *'), '10/05/2002', 'dmy');
+  assert.equal(q('Date of birth', { required: false }).action, 'skip');
+  assert.equal(q('Current CTC', { required: false }).action, 'skip');
+  is(q('Are you at least 18 years of age?', { options: ['Yes', 'No'] }), 'Yes', '18');
+  is(q('Notice period', { options: ['Immediate', '15 days', '1 month', '2 months'] }), '1 month', 'months');
+  is(q('What is your notice period (in days)?', { kind: 'number' }), '30', 'days');
+  is(q('Total years of experience', { options: ['0-1 years', '1-3 years', '3+ years'] }), '1-3 years', 'range');
+  is(q('12th percentage'), '92.5', '12th');
+  is(q('Year of passing 12th'), '2020', '12th year');
+  is(q('GitHub'), 'https://github.com/a', 'github');
+  is(q('Current company'), 'Acme', 'company');
+  for (const no of ['How many years of Python experience do you have?', 'Are you able to manage a team of at least 10?', 'Do you have at least 18 months of experience?', 'Is your notice period negotiable?']) assert.equal(q(no).action, 'stop', no);
+  assert.equal(pickRange(['0-1', '1-3'], 1), null);
+  assert.equal(readDetails({ dob: 'junk', school: 'X' }).dob, '');
+  assert.equal(readDetails({ dob: 'junk', school: 'X' }).school, 'X');
+  assert.equal(ageOn('2008-12-29', new Date(2026, 11, 28)), 17);
+  const read = detailsFromResume('Asha R\nEDUCATION\nB.Tech in Computer Science, Osmania University Jun 2020 - May 2024\nSKILLS\nPython, SQL');
+  assert.ok(/Osmania/.test(read.school ?? '') && read.eduEnd === '2024-05', JSON.stringify(read));
+  assert.equal(educationFor({ ...emptyDetails(), school: 'JNTU', degree: 'M.Tech', eduEnd: '2025-06' }, null)!.endYear, 2025);
   console.log('regressions ok');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

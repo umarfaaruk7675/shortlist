@@ -26,7 +26,8 @@
 
 import type { PendingQuestion } from '../src/lib/form-answers';
 import { textToResumeData } from '../src/lib/resume/from-text';
-import { educationFacts } from './education';
+import { educationFor, readDetails } from '../src/lib/form-details';
+import { educationFacts } from '../src/lib/education';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -87,6 +88,7 @@ interface WorkAuth {
   countries?: { country: string; authorized: boolean | null; needsSponsorship: boolean | null }[];
   answers?: Record<string, string>;
   citizenship?: string[];
+  details?: unknown;
 }
 
 async function load(supabase: SupabaseClient, app: AppRow) {
@@ -297,18 +299,20 @@ async function main() {
         const name = splitName(profile?.full_name ?? '');
         const jobCountry = job.country && countriesIn(job.country).size ? [...countriesIn(job.country)][0]! : [...countriesIn(job.location)][0] ?? null;
         const builtResume = resumeDataSchema.safeParse((resume.parsed as { builder?: unknown } | null)?.builder);
+        const details = readDetails(wa.details);
         const applicant: Applicant = {
           firstName: name.first, lastName: name.last, fullName: profile?.full_name ?? '',
           email, phone: profile?.phone ?? '',
           city: profile?.city ?? '', state: profile?.state ?? '', country: profile?.country ?? '',
           postalCode: profile?.postal_code ?? '', addressLine: profile?.address_line ?? '',
-          linkedinUrl: profile?.linkedin_url ?? '', websiteUrl: profile?.website_url ?? '',
+          linkedinUrl: profile?.linkedin_url ?? '', websiteUrl: details.portfolio || (profile?.website_url ?? ''),
           expectedSalary: profile?.expected_salary ?? '',
           workCountries: wa.countries ?? [], answers: wa.answers ?? {}, jobCountry,
           citizenship: wa.citizenship ?? [], given, saved,
-          education: educationFacts(
+          details,
+          education: educationFor(details, educationFacts(
             (builtResume.success ? builtResume.data : textToResumeData(resume.parsed_text, { email, fullName: profile?.full_name ?? '' })).education
-          ),
+          )),
         };
 
         const cv = await tailored(resume.parsed_text, job.title, company, job.description_text, prefs?.tailor ?? 'reword');
