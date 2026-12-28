@@ -41,6 +41,7 @@ import { resumeDataSchema } from '../src/lib/resume/schema';
 
 import { publicDetail, redact } from './redact';
 
+const JOB_CLOSED = 'The job has closed.';
 const LIVE = process.env.APPLY_LIVE === '1';
 const WORKER_ID = process.env.WORKER_ID || `worker-${process.pid}`;
 const BATCH = Math.max(1, Math.min(20, Number(process.env.WORKER_BATCH_SIZE) || 5));
@@ -137,6 +138,13 @@ async function recordPreview(supabase: SupabaseClient, app: AppRow, outcome: Out
       : outcome.status === 'cancelled' ? outcome.reason
       : '';
   if (!note) return;
+  // A posting that is gone will not come back: say so in a test run too.
+  if (outcome.status === 'failed' && !outcome.retry) {
+    const { error } = await supabase.from('applications')
+      .update({ status: 'failed', last_error: outcome.error.slice(0, 500) }).eq('id', app.id).eq('status', 'queued');
+    if (error) console.error(`could not save result ${app.id.slice(0, 8)}:`, redact(error.message));
+    return;
+  }
   const { error } = await supabase.from('applications')
     .update({ last_error: `Dry run: ${note}`.slice(0, 500) })
     .eq('id', app.id).eq('status', 'queued');
@@ -242,7 +250,7 @@ async function main() {
       if (readError) {
         outcome = { status: 'failed', error: 'Could not read the application data; will retry.', retry: true, answers: [] };
       } else if (!job || job.closed_at) {
-        outcome = { status: 'failed', error: 'The job has closed.', retry: false, answers: [] };
+        outcome = { status: 'failed', error: JOB_CLOSED, retry: false, answers: [] };
       } else if (!resume?.parsed_text) {
         outcome = { status: 'needs_human', reason: 'No resume on file.', answers: [] };
       } else if (!email) {
@@ -305,6 +313,11 @@ async function main() {
       }
 
       await record(supabase, app, outcome);
+      // Take a dead posting out of everyone's feed; the next refresh reopens it
+      // if the employer still lists it.
+      if (outcome.status === 'failed' && outcome.error === JOB_CLOSED) {
+        await supabase.from('jobs').update({ closed_at: new Date().toISOString() }).eq('id', app.job_id).is('closed_at', null);
+      }
       await savePreview(supabase, app, path.join(OUT, app.id, 'form.jpg'));
 
       if (LIVE && (outcome.status === 'submitted' || outcome.status === 'needs_human') && job && email) {

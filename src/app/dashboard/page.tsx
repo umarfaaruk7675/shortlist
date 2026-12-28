@@ -56,6 +56,14 @@ function short(iso: string | null) {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
+/** What a test run found on the form, for applications that are still queued. */
+function testNote(a: { status: string; last_error: string | null }): string | null {
+  const m = a.status === 'queued' ? /^Dry run: (?:Would stop: )?(.+)$/s.exec(a.last_error ?? '') : null;
+  if (!m) return null;
+  const note = m[1]!.replace(/^No honest answer on file for /, 'Needs your answer: ');
+  return note.length > 110 ? `${note.slice(0, 107)}...` : note;
+}
+
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { status = 'all' } = await searchParams;
   const supabase = await createClient();
@@ -199,7 +207,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <td><b>{a.jobs?.companies?.name ?? '\u2014'}</b></td>
                   <td className="dim">{a.jobs?.title ?? '\u2014'}</td>
                   <td className="dim">{a.resumes?.label ?? 'Default'}</td>
-                  <td><span className={`badge b-${a.status}`}>{a.status.replace('_', ' ')}</span></td>
+                  <td><span className={`badge b-${a.status}`}>{a.status.replace('_', ' ')}</span>
+                    {testNote(a) && <span className="why">{testNote(a)}</span>}
+                  </td>
                   <td className="dim">{short(a.submitted_at ?? a.queued_at)}</td>
                 </tr>
               ))}
@@ -209,8 +219,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </FadeIn>
 
       <p className="page-note">
-        With Auto apply on, matching roles are sent every two hours and show up here. Every Apply
-        button opens the employer&apos;s own posting if you would rather send one yourself.
+        {allApps.some((a) => testNote(a))
+          ? <>Auto apply is in test mode: forms are filled in and checked, but nothing has been sent to these employers yet. </>
+          : <>With Auto apply on, matching roles are sent every two hours and show up here. </>}
+        Every Apply button opens the employer&apos;s own posting if you would rather send one yourself.
       </p>
     </>
   );
