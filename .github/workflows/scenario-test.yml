@@ -1,0 +1,41 @@
+# Opens a few real job pages with an invented person and reports how far an
+# application gets and how long it takes. It never submits, uses no secrets
+# and touches no database, so its pictures are safe to keep as a download.
+name: Scenario test
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: 'One or more "Name|https://job-link", separated by a space-semicolon-space'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Run scenarios
+        env:
+          JOBS: ${{ inputs.jobs }}
+        run: |
+          export SCENARIOS="$(printf '%s' "$JOBS" | sed 's/ ; /\n/g')"
+          npx tsx worker/scenarios.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scenario-pictures
+          path: worker-output/scenarios
+          retention-days: 7
