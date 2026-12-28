@@ -42,7 +42,7 @@ B.Tech in Computer Science, Osmania University Aug 2021 - May 2025`;
 
 const details = {
   ...emptyDetails(), school: 'Osmania University', degree: 'B.Tech', discipline: 'Computer Science',
-  eduStart: '2021-08', eduEnd: '2025-05', workStatus: 'fresher' as const, languages: 'English, Hindi',
+  eduStart: '2021-08', eduEnd: '2025-05', workStatus: 'fresher' as const, noticeDays: '0', languages: 'English, Hindi',
 };
 
 const PERSON: Applicant = {

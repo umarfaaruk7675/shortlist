@@ -168,7 +168,7 @@ function valueFor(label: string, a: Applicant): { value: string | null; why: str
   if (has(l, /(in[- ]person|on[- ]?site|office|hybrid)/) && has(l, /(work|open|able|comfortable|willing)/) && !has(l, /(microsoft|ms) office/) && !aboutSkills) return { value: storedAnswer(a, 'inPerson'), why: 'in-person work' };
   if (has(l, /transport/)) return { value: storedAnswer(a, 'transport'), why: 'transport' };
   if (has(l, /accommodation/)) return { value: storedAnswer(a, 'accommodations'), why: 'accommodations' };
-  if (has(l, /(salary|compensation|ctc|pay) (expectation|requirement|expected)|expected (salary|ctc|compensation)|desired (salary|pay)/)) return { value: a.expectedSalary || null, why: 'expected salary' };
+  if (has(l, /(salary|compensation|ctc|pay) (expectation|requirement|expected)|expected (annual |yearly |gross )?(salary|ctc|compensation|pay)\b|desired (annual )?(salary|pay)/)) return { value: salaryAs(l, a.expectedSalary), why: 'expected salary' };
 
   if (!aboutSkills) {
   if (has(l, /postal|\bzip\b|pin ?code/)) return { value: a.postalCode, why: 'postcode' };
@@ -185,6 +185,22 @@ function valueFor(label: string, a: Applicant): { value: string | null; why: str
     return { value: 'Company website', why: 'how you heard' };
   }
   return { value: null, why: 'no matching answer' };
+}
+
+/**
+ * A saved yearly amount in the unit the form asks for. "12,00,000" typed into
+ * a box that wants lakhs would read as twelve lakh lakhs, so anything that
+ * cannot be converted safely is left for the user.
+ */
+export function salaryAs(label: string, saved: string): string | null {
+  const l = label.toLowerCase();
+  if (!saved.trim()) return null;
+  const m = /^\s*(?:\u20b9|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(lpa|lakhs?|lacs?|l)?\s*(?:per annum|p\.?a\.?|\/ ?-|inr)?\s*$/i.exec(saved);
+  const yearly = m ? Number(m[1]!.replace(/,/g, '')) * (m[2] ? 100_000 : 1) : null;
+  if (/per month|monthly|\/ ?month|hourly|per hour/.test(l)) return null;
+  if (/\b(usd|eur|euro|gbp|aed|sgd)\b|[$\u20ac\u00a3]/.test(l) && !/inr|\u20b9/.test(l)) return m ? null : saved;
+  if (/\b(lakhs?|lacs?|lpa)\b/.test(l)) return yearly && yearly >= 10_000 ? String(Math.round(yearly / 1_000) / 100) : null;
+  return saved;
 }
 
 const OPTION_KINDS = new Set<FieldKind>(['select', 'radio', 'buttons', 'combobox', 'multi']);
@@ -277,6 +293,9 @@ function detailsAnswer(field: FieldInfo, a: Applicant): Decision | undefined {
   if (!d) return undefined;
   const l = field.label.toLowerCase().replace(/[*?:]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (l.length > 90) return undefined;
+  // "What is your official notice period / LWD" and "Notice period" ask the same.
+  const q = l.replace(/^(please )?(mention|share|enter|provide|specify|state) /, '').replace(/^(what is|what's|what are) /, '').replace(/^(your|the) /, '').replace(/^official /, '')
+    .replace(/ (in (inr|rupees)|with your current employer|if selected)$/, '').replace(/ \((in )?inr\)$/, '').trim();
   // Undefined when nothing is on file, so the older rules still get their turn.
   const put = (why: string, value: string | null | undefined, choose?: (o: string[]) => string | null, sensitive = false): Decision | undefined => {
     if (!value) return undefined;
@@ -302,7 +321,8 @@ function detailsAnswer(field: FieldInfo, a: Applicant): Decision | undefined {
       return put('age requirement', ok ? 'Yes' : 'No', (o) => pickYesNo(o, ok));
     }
   }
-  if (d.noticeDays && /\bnotice period\b/.test(l) && !/(negotiable|buy ?out|serving|willing|can you)/.test(l)) {
+  const joinSoon = /^(how soon|when) (can|could|will|are|would) you (be )?(able to |available to )?(join|start)( us| work| working)?$/.test(q);
+  if (d.noticeDays && (joinSoon || (/\bnotice period\b/.test(l) && !/(negotiable|buy ?out|serving|willing|can you)/.test(l) && (d.workStatus === 'fresher' || !/\blwd\b|last working/.test(l))))) {
     const n = Number(d.noticeDays);
     const bare = field.kind === 'number' || /in days|\(days\)/.test(l);
     return put('notice period', bare ? d.noticeDays : n === 0 ? 'Immediate' : `${n} days`, (o) => pickRange(o, n, daysPer));
@@ -312,13 +332,13 @@ function detailsAnswer(field: FieldInfo, a: Applicant): Decision | undefined {
   // A form that insists on a current job gets the true answer: there is none.
   const none = (why: string): Decision | undefined =>
     field.required && !field.options.length ? { action: 'fill', value: field.kind === 'number' ? '0' : 'Not applicable (fresher)', why } : field.required ? undefined : { action: 'skip', why };
-  if (years && (/^(total |overall )?(years of |number of years of )?(total |overall |work |professional )*experience( \(?(in )?(years|yrs)\)?)?$/.test(l) || /^how many years of (total |overall |work |professional )*experience do you have( in total)?$/.test(l))) {
+  if (years && (/^(total |overall )?(years of |number of years of )?(total |overall |work |professional )*experience( \(?(in )?(years|yrs)\)?)?$/.test(q) || /^how many years of (total |overall |work |professional )*experience do you have( in total)?$/.test(q))) {
     return put('years of experience', years, (o) => pickRange(o, Number(years)));
   }
-  if (/^(current|present|most recent|current or most recent|current\/most recent) (company|employer|organi[sz]ation)( name)?$/.test(l)) return fresh ? none('no current job') : put('current company', d.currentCompany);
-  if (/^(current|present|most recent) (job )?(title|role|position|designation)$/.test(l)) return fresh ? none('no current job') : put('current title', d.currentTitle);
-  if (/^(current|present) (annual )?(salary|ctc|compensation|pay)\b/.test(l)) return fresh ? none('no current salary') : put('current salary', d.currentSalary, undefined, true);
-  if (fresh && /^are you (currently )?(a )?fresher$/.test(l)) return put('fresher', 'Yes', (o) => pickYesNo(o, true));
+  if (/^(current|present|most recent|current or most recent|current\/most recent) (company|employer|organi[sz]ation)( name)?$/.test(q)) return fresh ? none('no current job') : put('current company', d.currentCompany);
+  if (/^(current|present|most recent) (job )?(title|role|position|designation)$/.test(q)) return fresh ? none('no current job') : put('current title', d.currentTitle);
+  if (/^(current|present) (annual )?(salary|ctc|compensation|pay)\b/.test(q)) return fresh ? none('no current salary') : put('current salary', d.currentSalary, undefined, true);
+  if (fresh && /^are you (currently )?(a )?fresher$/.test(q)) return put('fresher', 'Yes', (o) => pickYesNo(o, true));
   if (/\bintern(ship)?s?\b/.test(l) && /^(do you have|have you)\b.*\b(internship|interned|completed|done|any)\b/.test(l) && !/\b(in|with|at|using) (?!the past|a company)\w+/.test(l)) {
     // The internship boxes are optional, so empty does not mean "no": ask.
     if (interned(d)) return put('internship', 'Yes', (o) => pickYesNo(o, true));
@@ -398,10 +418,18 @@ export function decide(field: FieldInfo, a: Applicant): Decision {
   if (field.kind === 'select' || field.kind === 'radio' || field.kind === 'buttons' || field.kind === 'multi' || (field.kind === 'combobox' && field.options.length)) {
     const opt = /^yes$/i.test(value) ? pickYesNo(field.options, true)
       : /^no$/i.test(value) ? pickYesNo(field.options, false)
-      : pickOption(field.options, value);
+      : pickOption(field.options, value)
+        // A list of cities holds "Hyderabad", not the whole "city, state, country".
+        ?? (why === 'location' ? field.options.find((o) => o.trim().toLowerCase() === a.city.trim().toLowerCase()) : undefined);
     if (opt) return { action: 'fill', value: opt, why };
     // The reason is printed in public logs: name the field, never the answer.
     return req ? { action: 'stop', why: `None of the options fit your saved answer for "${field.label}"` } : { action: 'skip', why };
+  }
+  if (field.kind === 'number') {
+    // Number boxes refuse "\u20b912,00,000".
+    const n = value.replace(/[\u20b9,\s]/g, '');
+    if (/^\d+(\.\d+)?$/.test(n)) return { action: 'fill', value: n, why };
+    return req ? { action: 'stop', why: `No honest answer on file for "${field.label}"` } : { action: 'skip', why };
   }
   return { action: 'fill', value, why };
 }

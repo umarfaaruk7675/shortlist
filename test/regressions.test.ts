@@ -8,7 +8,7 @@ import { listJobsSafe } from '../src/lib/ats/connectors';
 import { educationFacts, pickDegree, pickNamed } from '../src/lib/education';
 import { checkAnswer, isPersonal, looksReusable, questionKey } from '../src/lib/form-answers';
 import { after10Of, ageOn, detailsFromResume, educationFor, emptyDetails, readDetails } from '../src/lib/form-details';
-import { decide, pickRange } from '../worker/answers';
+import { decide, pickRange, salaryAs } from '../worker/answers';
 import { jobFitsCountries } from '../src/lib/geo';
 import { scoreBatch } from '../src/lib/match/pipeline';
 import { saveDefaultResume } from '../src/lib/resume/save';
@@ -142,6 +142,31 @@ async function main() {
   const read = detailsFromResume('Asha R\nEDUCATION\nB.Tech in Computer Science, Osmania University Jun 2020 - May 2024\nSKILLS\nPython, SQL');
   assert.ok(/Osmania/.test(read.school ?? '') && read.eduEnd === '2024-05', JSON.stringify(read));
   assert.equal(educationFor({ ...emptyDetails(), school: 'JNTU', degree: 'M.Tech', eduEnd: '2025-06' }, null)!.endYear, 2025);
+  // Indian forms ask the same few things in many ways.
+  assert.equal(salaryAs('Expected CTC (in lakhs)', '\u20b912,00,000'), '12');
+  assert.equal(salaryAs('Expected CTC in LPA', '6.5 LPA'), '6.5');
+  assert.equal(salaryAs('What is your expected annual CTC in INR ?', '600000'), '600000');
+  assert.equal(salaryAs('Expected monthly salary', '600000'), null);
+  assert.equal(salaryAs('Expected salary (USD)', '600000'), null);
+  assert.equal(salaryAs('Expected CTC in lakhs', 'negotiable'), null);
+  {
+    const me = { firstName: 'A', lastName: 'B', fullName: 'A B', email: 'a@b.c', phone: '1', city: 'Hyderabad', state: 'Telangana', country: 'India', postalCode: '', addressLine: '', linkedinUrl: '', websiteUrl: '',
+      expectedSalary: '\u20b96,00,000', workCountries: [], answers: {}, jobCountry: 'India', details: { ...emptyDetails(), workStatus: 'fresher' as const, noticeDays: '0' } };
+    const ask = (label: string, more: object = {}) => { const d = decide({ label, kind: 'text', required: true, options: [], ...more }, me); return 'value' in d ? d.value : d.action; };
+    for (const l of ['Notice Period', 'Official Notice Period', 'What is your Notice Period / LWD?', 'What is your notice period with your current employer?', 'How soon can you join us?', 'How soon are you able to join if selected?']) assert.equal(ask(l), 'Immediate', l);
+    assert.equal(ask('What is your total years of experience ?'), '0');
+    assert.match(ask('What is your current annual CTC in INR ?'), /fresher/);
+    assert.match(ask('What is your current CTC (Current Cost to Company)?'), /fresher/);
+    assert.equal(ask('What is your expected annual CTC in INR ?', { kind: 'number' }), '600000');
+    assert.equal(ask('What is your Current Location?', { kind: 'select', options: ['Bangalore', 'Hyderabad', 'Other'] }), 'Hyderabad');
+    assert.equal(ask('How Much Experience in Java?'), 'stop');
+    assert.equal(ask('What is your total years of experience in Java?'), 'stop');
+    assert.equal(ask('Can you negotiate your notice period?'), 'stop');
+    me.details = { ...me.details, workStatus: 'working' as never, noticeDays: '30', experienceYears: '2' };
+    assert.equal(ask('What is your Notice Period / LWD?'), 'stop', 'a last working day is a date we do not have');
+    assert.equal(ask('How soon can you join?'), '30 days');
+  }
+
   // The three steps follow what the worker records, and never claim a test run applied.
   const steps = (a: Parameters<typeof flowOf>[0]) => flowOf(a).map((x) => x.state).join(' ');
   assert.equal(steps({ status: 'queued' }), 'done todo todo');

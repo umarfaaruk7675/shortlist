@@ -20,6 +20,11 @@ name: Apply worker
 on:
   schedule:
     - cron: '41 */2 * * *'
+  # GitHub often skips or delays scheduled runs by hours, so also start as soon
+  # as a refresh has found and queued new jobs.
+  workflow_run:
+    workflows: ['Refresh jobs']
+    types: [completed]
   workflow_dispatch:
 
 concurrency:
