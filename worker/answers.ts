@@ -163,6 +163,8 @@ function valueFor(label: string, a: Applicant): { value: string | null; why: str
     const c = a.citizenship ?? [];
     return { value: c.length === 1 ? c[0]! : null, why: 'citizenship' };
   }
+  // Where someone wants to work is not where they live.
+  if (has(l, /\b(preferred|desired|preference)\b/) && has(l, /\b(location|city|state|country|region)\b/)) return { value: null, why: 'preferred location' };
   if (has(l, /relocat/)) return { value: storedAnswer(a, 'relocate'), why: 'relocation' };
   if (has(l, /(start|join) (immediately|right away)|immediate(ly)? available|notice period of 0/)) return { value: storedAnswer(a, 'startNow'), why: 'start immediately' };
   if (has(l, /(in[- ]person|on[- ]?site|office|hybrid)/) && has(l, /(work|open|able|comfortable|willing)/) && !has(l, /(microsoft|ms) office/) && !aboutSkills) return { value: storedAnswer(a, 'inPerson'), why: 'in-person work' };

@@ -160,6 +160,8 @@ async function main() {
     assert.equal(ask('What is your expected annual CTC in INR ?', { kind: 'number' }), '600000');
     assert.equal(ask('What is your Current Location?', { kind: 'select', options: ['Bangalore', 'Hyderabad', 'Other'] }), 'Hyderabad');
     assert.equal(ask('How Much Experience in Java?'), 'stop');
+    assert.equal(ask('Preferred Work Location'), 'stop');
+    assert.equal(ask('Current Location'), 'Hyderabad, Telangana, India');
     assert.equal(ask('What is your total years of experience in Java?'), 'stop');
     assert.equal(ask('Can you negotiate your notice period?'), 'stop');
     me.details = { ...me.details, workStatus: 'working' as never, noticeDays: '30', experienceYears: '2' };

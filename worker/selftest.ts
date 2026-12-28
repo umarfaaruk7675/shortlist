@@ -49,6 +49,9 @@ async function main() {
       <li><label><div class="application-label">Current location <span class="required">\u2731</span></div><input class="location-input" id="loc" type="text" required><input type="hidden" id="sel"><div id="dd"></div></label></li>
       <li><label><div class="application-label">Current company <span class="required">\u2731</span></div><input type="text" id="co"></label></li></ul><button type="submit">Submit application</button></form>
       <script>const i=document.getElementById('loc'),dd=document.getElementById('dd');i.oninput=()=>{dd.innerHTML='';const v=i.value;if(v.length>3)setTimeout(()=>{dd.innerHTML='<div class="dropdown-location">'+v+', Sindh, PAK</div><div class="dropdown-location">'+v+', Telangana, IND</div>';[...dd.children].forEach(d=>d.onclick=(e)=>{e.preventDefault();window.picked=d.textContent;i.value=d.textContent;dd.innerHTML='';});},50)};i.onblur=()=>setTimeout(()=>{if(!window.picked)i.value='';},300);</script>`,
+    '/city': `<label for="em">Email *</label><input id="em" type="email" required><label for="rs">Resume *</label><input id="rs" type="file" required>
+      <label for="ct">Location (City) *</label><input id="ct" role="combobox" aria-required="true"><div id="ls"></div><button type="submit">Submit application</button>
+      <script>const c=document.getElementById('ct'),ls=document.getElementById('ls');c.oninput=()=>{ls.innerHTML='';if(c.value.length>3)['Hyderabad, Sindh, Pakistan','Hyderabad, Andhra Pradesh, India'].forEach(t=>{const d=document.createElement('div');d.setAttribute('role','option');d.textContent=t;d.onclick=()=>{window.city=t;c.value=t;ls.innerHTML=''};ls.append(d)})}</script>`,
     '/login': '<form><label>Email <input type="email"></label><label>Password <input type="password"></label></form>',
   };
   const server = createServer((req, res) => { res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(pages[req.url ?? ''] ?? 'not found'); });
@@ -183,6 +186,12 @@ async function main() {
     await page.close();
     check('same-named cities are told apart', pickPlace(['Hyderabad, Sindh, PAK', 'Hyderābād, Telangāna, IND'], 'Hyderabad, Telangana, India') === 1
       && pickPlace(['Hyderabad, Sindh, PAK'], 'Hyderabad, Telangana, India') === -1 && pickPlace(['Pune, Maharashtra, IND'], 'Pune, India') === 0);
+
+    // A typed city list whose first entry is the wrong country
+    page = await browser.newPage();
+    await applyOnPage(page, url('/city'), fresher, resumePath, { submit: false, provider: 'greenhouse' });
+    check('city list: right country chosen over the first entry', (await page.evaluate(() => (window as unknown as { city?: string }).city)) === 'Hyderabad, Andhra Pradesh, India');
+    await page.close();
 
     // 5. unsupported hosts are never attempted
     page = await browser.newPage();

@@ -265,10 +265,13 @@ async function readCombobox(page: Page, id: string): Promise<string[]> {
  * entry (Playwright scrolls the list to it). Throws when nothing fits, so an
  * unanswered field is never mistaken for a filled one.
  */
-async function chooseFromList(page: Page, f: RawField, value: string) {
+async function chooseFromList(page: Page, f: RawField, value: string, place: string) {
   const el = page.locator(`[data-sl="${f.id}"]`).first();
   const isSchool = /\b(school|university|college|institution)\b/i.test(f.label);
+  // Same-named cities: go by state and country, never by the first in the list.
+  const isPlace = /\b(city|location|town)\b/i.test(f.label) && !isSchool && !!place && fold(place).startsWith(fold(value).split(',')[0]!.trim());
   const match = (opts: string[]) => {
+    if (isPlace && opts.some((o) => o.includes(','))) return pickPlace(opts, place);
     const exact = opts.findIndex((o) => o.toLowerCase() === value.toLowerCase());
     if (exact >= 0) return exact;
     const near = isSchool ? pickNamed(opts, value) : pickOption(opts, value);
@@ -357,7 +360,7 @@ async function chooseLocation(page: Page, id: string, place: string) {
   throw new Error('no matching place in the list');
 }
 
-async function fill(page: Page, f: RawField, d: Decision, resumePath: string) {
+async function fill(page: Page, f: RawField, d: Decision, resumePath: string, place: string) {
   const el = page.locator(`[data-sl="${f.id}"]`);
   if (d.action === 'resume') return el.first().setInputFiles(resumePath);
   if (d.action === 'check') return el.first().check({ force: true });
@@ -377,9 +380,9 @@ async function fill(page: Page, f: RawField, d: Decision, resumePath: string) {
       }
       return;
     case 'combobox':
-      return chooseFromList(page, f, d.value);
+      return chooseFromList(page, f, d.value, place);
     default:
-      if (await el.first().evaluate((n) => n.classList.contains('location-input')).catch(() => false)) return chooseLocation(page, f.id, d.value);
+      if (await el.first().evaluate((n) => n.classList.contains('location-input')).catch(() => false)) return chooseLocation(page, f.id, place || d.value);
       return el.first().fill(d.value);
   }
 }
@@ -459,11 +462,12 @@ export async function applyOnPage(
 
   // Resume first: Lever and Greenhouse parse it and prefill fields, which our
   // own answers then overwrite.
+  const place = [applicant.city, applicant.state, applicant.country].filter(Boolean).join(', ');
   const ordered = [...decisions].sort((a, b) => Number(b.d.action === 'resume') - Number(a.d.action === 'resume'));
   for (const { f, d } of ordered) {
     if (!f.id || d.action === 'skip' || d.action === 'stop') continue;
     try {
-      await fill(page, f, d, resumePath);
+      await fill(page, f, d, resumePath, place);
       if (d.action === 'resume') await page.waitForTimeout(2_500);
     } catch {
       if (f.required) { stops.push(`Could not fill "${f.label}"`); ask(f); }
