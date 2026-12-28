@@ -25,10 +25,24 @@ export function FormDetailsFields({ value, onChange }: { value: FormDetails; onC
       <datalist id="fd-degrees">{DEGREES.map((d) => <option key={d} value={d} />)}</datalist>
       {box('cgpa', 'CGPA or percentage', { placeholder: '8.2 or 78%', maxLength: 20 })}
 
-      <h3 className="ob-sub">Schooling</h3>
+      <h3 className="ob-sub">Diploma <span className="opt muted">if you did one</span></h3>
+      {box('diplomaSchool', 'Diploma college', { placeholder: 'Government Polytechnic, Hyderabad', maxLength: 160 })}
+      {box('diplomaBranch', 'Branch', { placeholder: 'Electronics and Communication', maxLength: 120 })}
+      <div className="row-2">
+        {box('diploma', 'Diploma %', { inputMode: 'decimal', placeholder: '85' })}
+        {box('diplomaYear', 'Diploma year', { inputMode: 'numeric', placeholder: '2021', maxLength: 4 })}
+      </div>
+
+      <h3 className="ob-sub">Class 12 / Intermediate</h3>
+      {box('class12School', 'School or junior college', { placeholder: 'Narayana Junior College', maxLength: 160 })}
       <div className="row-2">
         {box('class12', 'Class 12 / Intermediate %', { inputMode: 'decimal', placeholder: '92.5' })}
         {box('class12Year', 'Class 12 year', { inputMode: 'numeric', placeholder: '2020', maxLength: 4 })}
+      </div>
+
+      <h3 className="ob-sub">Class 10</h3>
+      {box('class10School', 'School', { placeholder: 'Name of your school', maxLength: 160 })}
+      <div className="row-2">
         {box('class10', 'Class 10 %', { inputMode: 'decimal', placeholder: '95' })}
         {box('class10Year', 'Class 10 year', { inputMode: 'numeric', placeholder: '2018', maxLength: 4 })}
       </div>

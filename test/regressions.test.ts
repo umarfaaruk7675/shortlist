@@ -109,6 +109,15 @@ async function main() {
   is(q('GitHub'), 'https://github.com/a', 'github');
   is(q('Current company'), 'Acme', 'company');
   for (const no of ['How many years of Python experience do you have?', 'Are you able to manage a team of at least 10?', 'Do you have at least 18 months of experience?', 'Is your notice period negotiable?']) assert.equal(q(no).action, 'stop', no);
+  Object.assign(det, { diplomaSchool: 'Govt Polytechnic', diplomaBranch: 'ECE', diploma: '85', diplomaYear: '2021', class12School: 'Narayana', class10School: 'ZPHS' });
+  is(q('Diploma college name'), 'Govt Polytechnic', 'diploma college');
+  is(q('Diploma branch'), 'ECE', 'diploma branch');
+  is(q('Diploma percentage'), '85', 'diploma score');
+  is(q('Year of passing (Diploma)'), '2021', 'diploma year');
+  is(q('10th school name'), 'ZPHS', '10th school');
+  is(q('Intermediate college name'), 'Narayana', '12th school');
+  assert.equal(q('12th / Diploma percentage').action, 'stop');
+  assert.equal(q('Do you have a diploma?').action, 'stop');
   assert.equal(pickRange(['0-1', '1-3'], 1), null);
   assert.equal(readDetails({ dob: 'junk', school: 'X' }).dob, '');
   assert.equal(readDetails({ dob: 'junk', school: 'X' }).school, 'X');

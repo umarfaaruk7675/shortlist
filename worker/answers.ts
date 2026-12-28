@@ -315,11 +315,18 @@ function detailsAnswer(field: FieldInfo, a: Applicant): Decision | undefined {
   if (/^(current|present) (annual )?(salary|ctc|compensation|pay)\b/.test(l)) return put('current salary', d.currentSalary, undefined, true);
   if (/^(languages( (you )?(speak|spoken|known))?|which languages do you speak|what languages do you speak)$/.test(l)) return field.options.length ? undefined : put('languages', d.languages);
   if (/^(your )?github( (profile|link|url|username))*$/.test(l)) return put('GitHub', d.github);
-  const cls = /\b(12th|xii|class 12|intermediate|hsc|higher secondary|10th|class 10|ssc|sslc)\b/.exec(l);
-  if (cls && l.length <= 60) {
-    const twelve = /12|xii|intermediate|hsc|higher/.test(cls[0]);
-    if (/year|passing/.test(l)) return put(`class ${twelve ? 12 : 10} year`, twelve ? d.class12Year : d.class10Year);
-    if (/%|percent|marks|score/.test(l)) return put(`class ${twelve ? 12 : 10} score`, twelve ? d.class12 : d.class10, (o) => pickRange(o, Number(twelve ? d.class12 : d.class10)));
+  const cls = /\b(12th|xii|class 12|intermediate|hsc|higher secondary|10th|class 10|ssc|sslc|diploma|polytechnic)\b/.exec(l);
+  // "10th/12th/Diploma percentage" names more than one: only the user can say which.
+  const which = new Set((l.match(/\b(12th|xii|class 12|intermediate|hsc|higher secondary|10th|class 10|ssc|sslc|diploma|polytechnic)\b/g) ?? [])
+    .map((w) => (/diploma|poly/.test(w) ? 'diploma' : /12|xii|inter|hsc|higher/.test(w) ? 'class 12' : 'class 10')));
+  if (cls && which.size === 1 && l.length <= 60 && !/^(do|did|have|are|is) /.test(l)) {
+    const level = [...which][0]!;
+    const [name, score, year] = level === 'diploma' ? [d.diplomaSchool, d.diploma, d.diplomaYear]
+      : level === 'class 12' ? [d.class12School, d.class12, d.class12Year] : [d.class10School, d.class10, d.class10Year];
+    if (/year|passing|passed/.test(l)) return put(`${level} year`, year);
+    if (/%|percent|marks|score/.test(l)) return put(`${level} score`, score, (o) => pickRange(o, Number(score)));
+    if (/\b(branch|speciali[sz]ation|stream|discipline)\b/.test(l)) return level === 'diploma' ? put('diploma branch', d.diplomaBranch, (o) => pickNamed(o, d.diplomaBranch)) : undefined;
+    if (/\b(school|college|institut(e|ion)|polytechnic)\b/.test(l)) return put(`${level} school`, name, (o) => pickNamed(o, name));
   }
   return undefined;
 }

@@ -71,8 +71,9 @@ export default async function Profile() {
   const filled = Object.values(fd).filter(Boolean).length;
   const formRows: [string, string][] = ([
     ['Education', [fd.degree, fd.discipline, fd.school].filter(Boolean).join(', ')],
-    ['Class 12', [fd.class12 && `${fd.class12}%`, fd.class12Year].filter(Boolean).join(', ')],
-    ['Class 10', [fd.class10 && `${fd.class10}%`, fd.class10Year].filter(Boolean).join(', ')],
+    ['Diploma', [fd.diplomaBranch, fd.diplomaSchool, fd.diploma && `${fd.diploma}%`, fd.diplomaYear].filter(Boolean).join(', ')],
+    ['Class 12', [fd.class12School, fd.class12 && `${fd.class12}%`, fd.class12Year].filter(Boolean).join(', ')],
+    ['Class 10', [fd.class10School, fd.class10 && `${fd.class10}%`, fd.class10Year].filter(Boolean).join(', ')],
     ['Experience', fd.experienceYears && `${fd.experienceYears} years`],
     ['Current job', [fd.currentTitle, fd.currentCompany].filter(Boolean).join(', ')],
     ['Notice period', fd.noticeDays && (fd.noticeDays === '0' ? 'Immediate' : `${fd.noticeDays} days`)],
