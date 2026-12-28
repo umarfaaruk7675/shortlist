@@ -171,7 +171,15 @@ function collectFields(): RawField[] {
 
     const id = `sl${n++}`;
     el.setAttribute('data-sl', id);
-    const { text, star } = labelFor(el);
+    let { text, star } = labelFor(el);
+    // Greenhouse labels the input itself "Attach"; what the upload is for is
+    // the name of the group around it ("Resume/CV").
+    if (type === 'file' && /^(attach|upload|choose|browse|select|add)?\s*(a |your )?(file|document)?s?$/i.test(text)) {
+      const box = el.closest('[role="group"], fieldset');
+      const by = box?.getAttribute('aria-labelledby')?.split(/\s+/).map((x) => document.getElementById(x)).find(Boolean) ?? box?.querySelector('legend, [class*="label" i]') ?? null;
+      const name = textOf(by) || clean(box?.getAttribute('aria-label'));
+      if (name) { text = name; star = marked(by) || /\*/.test(by?.textContent ?? '') || box?.getAttribute('aria-required') === 'true'; }
+    }
     let kind: FieldKind =
       el.tagName === 'SELECT' ? 'select'
       : el.tagName === 'TEXTAREA' ? 'textarea'
@@ -196,8 +204,10 @@ async function visibleChallenge(page: Page): Promise<boolean> {
     // The corner badge of invisible reCAPTCHA is 256 x 60 px, so size alone
     // mistook it for a puzzle and stopped at most real forms.
     if (/[?&]size=invisible\b/.test((await f.getAttribute('src').catch(() => '')) ?? '')) continue;
+    // The puzzle frame is loaded in advance, hidden and far off the page.
+    if (!(await f.isVisible().catch(() => false))) continue;
     const box = await f.boundingBox().catch(() => null);
-    if (box && box.width > 60 && box.height > 40) return true;
+    if (box && box.x + box.width > 0 && box.y + box.height > 0 && box.width > 60 && box.height > 40) return true;
   }
   return false;
 }
@@ -289,7 +299,7 @@ export async function applyOnPage(
       resumeDone = true;
     }
   }
-  if (!resumeDone) decisions.push({ f: { id: '', label: 'Resume', kind: 'file', required: false, options: [] }, d: { action: 'skip', why: 'no resume upload on this form' } });
+  if (!resumeDone) decisions.push({ f: { id: '', label: 'Resume', kind: 'file', required: true, options: [] }, d: { action: 'stop', why: 'Could not find where to attach your resume on this form' } });
 
   const answers: Answer[] = decisions.map(({ f, d }) => ({ label: f.label || f.kind, action: d.action, value: 'value' in d ? d.value : undefined, why: d.why }));
   const stops = decisions.filter((x) => x.d.action === 'stop').map((x) => x.d.why);

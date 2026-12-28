@@ -32,6 +32,10 @@ async function main() {
   const pages: Record<string, string> = {
     '/clean': base,
     '/with-question': base.replace('<!--WHY-->', '<div class="field"><label for="why">Why do you want to work here? *</label><textarea id="why" required></textarea></div>'),
+    // Greenhouse's current markup: the input's own label says only "Attach".
+    '/attach': `<div role="group" aria-labelledby="ul-r"><div id="ul-r" class="label">Resume/CV<span>*</span></div><label for="rz">Attach</label><input id="rz" type="file" style="display:none"></div>
+      <div role="group" aria-labelledby="ul-c"><div id="ul-c" class="label">Cover Letter</div><label for="cl">Attach</label><input id="cl" type="file" style="display:none"></div>`,
+    '/no-upload': '<label for="em">Email *</label><input id="em" type="email" required><button type="submit">Submit application</button>',
     '/ashby': ashby,
     '/ashby-closed-questions': ashby.replace('<!--EXTRA-->', ASHBY_EXTRA),
     '/captcha': ashby.replace('<!--BADGE-->', '<iframe title="reCAPTCHA" src="/frame/recaptcha/anchor?size=normal" width="304" height="78"></iframe>'),
@@ -121,6 +125,16 @@ async function main() {
     page = await browser.newPage();
     const cap = await applyOnPage(page, url('/captcha'), applicant, resumePath, { submit: true, provider: 'ashby' });
     check('a visible check still goes to the user', cap.status === 'needs_human' && /verification/.test(cap.reason));
+    await page.close();
+
+    page = await browser.newPage();
+    await applyOnPage(page, url('/attach'), applicant, resumePath, { submit: false, provider: 'greenhouse' });
+    const up = await page.evaluate(() => ['rz', 'cl'].map((i) => (document.getElementById(i) as HTMLInputElement).files?.length));
+    check('resume attached under an "Attach" label, cover letter left empty', up[0] === 1 && up[1] === 0);
+    await page.close();
+    page = await browser.newPage();
+    const noUp = await applyOnPage(page, url('/no-upload'), applicant, resumePath, { submit: true, provider: 'greenhouse' });
+    check('never submits without a resume attached', noUp.status === 'needs_human');
     await page.close();
 
     // 5. unsupported hosts are never attempted

@@ -10,6 +10,7 @@
 <button type="button" id="go">Submit Application</button></div>
 <!--BADGE-->
 <div class="grecaptcha-badge" style="position:fixed;right:0;bottom:14px;width:256px;height:60px"><iframe title="reCAPTCHA" src="/frame/recaptcha/anchor?ar=1&size=invisible&cb=x" width="256" height="60"></iframe></div>
+<div style="visibility:hidden;position:absolute;top:-10000px"><iframe title="recaptcha challenge expires in two minutes" src="/frame/recaptcha/bframe" width="400" height="580"></iframe></div>
 <script>
 document.querySelectorAll('._yesno button').forEach(b=>b.onclick=()=>{b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on')});
 document.getElementById('go').onclick=()=>{const ok=['n','e','c'].every(i=>document.getElementById(i).value)&&document.getElementById('real').files.length&&document.querySelector('.visa .on');
