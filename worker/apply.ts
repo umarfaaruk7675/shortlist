@@ -20,7 +20,7 @@
  * uploads nothing as an artifact.
  *
  * Env: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, optional
- * APPLY_LIVE=1, SMTP_USER + SMTP_PASS (summary emails), APP_URL, WORKER_ID, WORKER_BATCH_SIZE, an LLM key for tailoring, and
+ * APPLY_LIVE=1, SEND_ONE (an application id: submit that one only), SMTP_USER + SMTP_PASS (summary emails), APP_URL, WORKER_ID, WORKER_BATCH_SIZE, an LLM key for tailoring, and
  * CHROME_PATH to use an installed Chrome instead of Playwright's.
  */
 
@@ -48,7 +48,10 @@ import { publicDetail, redact } from './redact';
 import { FILLING_NOTE } from '../src/lib/flow';
 
 const JOB_CLOSED = 'The job has closed.';
-const LIVE = process.env.APPLY_LIVE === '1';
+/** One application to really submit, whatever APPLY_LIVE says. Every other one is left alone. */
+const SEND_ONE = (process.env.SEND_ONE ?? '').trim();
+if (SEND_ONE && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(SEND_ONE)) throw new Error('SEND_ONE must be one application id');
+const LIVE = process.env.APPLY_LIVE === '1' || !!SEND_ONE;
 const WORKER_ID = process.env.WORKER_ID || `worker-${process.pid}`;
 const BATCH = Math.max(1, Math.min(20, Number(process.env.WORKER_BATCH_SIZE) || 5));
 const OUT = path.resolve(process.env.WORKER_OUT || 'worker-output');
@@ -68,7 +71,29 @@ function db(): SupabaseClient {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+/** Claim exactly one named application, with the same checks the queue uses. */
+async function claimOne(supabase: SupabaseClient, id: string): Promise<AppRow[]> {
+  const { data: app, error } = await supabase.from('applications').select('id, user_id, job_id, match_id, attempts, status').eq('id', id).maybeSingle();
+  if (error || !app) throw new Error('that application was not found');
+  if (app.status !== 'queued') { console.log(`not sent: the application is ${app.status}, not queued`); return []; }
+  const [{ data: allowed, error: aErr }, { data: today, error: tErr }, { data: prefs }] = await Promise.all([
+    supabase.rpc('application_allowed', { p_app_id: id }),
+    supabase.rpc('applications_today', { p_user_id: app.user_id }),
+    supabase.from('user_preferences').select('daily_cap').eq('user_id', app.user_id).maybeSingle(),
+  ]);
+  if (aErr || tErr || allowed !== true) { console.log('not sent: auto apply is off, the job closed, or the user passed on it'); return []; }
+  if (Number(today ?? 0) >= (prefs?.daily_cap ?? 0)) { console.log('not sent: the daily cap is used up'); return []; }
+  // Only a row that is still queued, so two runs cannot both take it.
+  const { data, error: cErr } = await supabase.from('applications')
+    .update({ status: 'running', claimed_at: new Date().toISOString(), claimed_by: WORKER_ID, attempts: app.attempts + 1 })
+    .eq('id', id).eq('status', 'queued')
+    .select('id, user_id, job_id, match_id, attempts');
+  if (cErr) throw new Error(`claim failed: ${cErr.message}`);
+  return (data ?? []) as AppRow[];
+}
+
 async function nextBatch(supabase: SupabaseClient): Promise<AppRow[]> {
+  if (SEND_ONE) return claimOne(supabase, SEND_ONE);
   if (LIVE) {
     await supabase.rpc('requeue_stale_claims');
     const { data, error } = await supabase.rpc('claim_applications', { p_worker_id: WORKER_ID, p_batch_size: BATCH });
@@ -282,7 +307,7 @@ async function main() {
   const supabase = db();
   await mkdir(OUT, { recursive: true });
   const batch = await nextBatch(supabase);
-  console.log(`${LIVE ? 'LIVE' : 'DRY RUN'} · ${batch.length} application(s) · ${WORKER_ID}`);
+  console.log(`${SEND_ONE ? 'LIVE, one application only' : LIVE ? 'LIVE' : 'DRY RUN'} · ${batch.length} application(s) · ${WORKER_ID}`);
   if (!batch.length) return;
 
   const report: unknown[] = [];

@@ -13,6 +13,8 @@ interface Fit {
   applyUrl: string;
   closed: boolean;
   threshold: number;
+  /** The worker knows this form. */
+  canFill?: boolean;
   verdict: 'good' | 'partial' | 'poor' | 'review' | 'no_resume' | 'unknown';
   asks?: string[];
   score?: number;
@@ -46,6 +48,8 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
   const [open, setOpen] = useState(false);
   const [fit, setFit] = useState<Fit | null>(null);
   const [err, setErr] = useState('');
+  const [auto, setAuto] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [autoErr, setAutoErr] = useState('');
   const [mounted, setMounted] = useState(false);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -59,8 +63,16 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
     setFit(j as Fit);
   }, [jobId]);
 
+  async function autoApply() {
+    setAuto('busy'); setAutoErr('');
+    const res = await fetch('/api/auto/one', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jobId }) }).catch(() => null);
+    if (res?.ok) { setAuto('done'); router.refresh(); return; }
+    const j = res ? await res.json().catch(() => null) : null;
+    setAuto('idle'); setAutoErr(j?.error ?? 'Could not add that job. Try again.');
+  }
+
   function start() {
-    setOpen(true);
+    setOpen(true); setAuto('idle'); setAutoErr('');
     setFit(null);
     void check();
   }
@@ -160,7 +172,12 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
                         <a className="btn btn-primary" href="/onboarding">Add my resume</a>
                       ) : (
                         <>
+                          {autoErr && <p className="msg-err" role="alert">{autoErr}</p>}
+                          {auto === 'done' && <p className="hint" role="status">Added. Follow it in the <a className="link" href="/dashboard/applications">Tracker</a>.</p>}
                           <a className="btn btn-quiet" href={`/dashboard/jobs/${jobId}`}>Full description</a>
+                          {fit.canFill && auto !== 'done' && (
+                            <button type="button" className="btn btn-ghost" disabled={auto === 'busy'} onClick={() => void autoApply()}>{auto === 'busy' ? 'Adding…' : 'Auto apply this job'}</button>
+                          )}
                           <a
                             className={`btn ${fit.verdict === 'good' ? 'btn-accent' : 'btn-ghost'}`}
                             href={fit.applyUrl} target="_blank" rel="noopener noreferrer nofollow"

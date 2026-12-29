@@ -9,7 +9,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { passesFilters, scoreBatch, type ScorableJob, type UserCriteria } from './pipeline';
 
 /** ATS forms the apply worker knows how to fill. */
-const AUTO_APPLY_PROVIDERS = new Set(['greenhouse', 'lever', 'ashby']);
+export const AUTO_APPLY_PROVIDERS = new Set(['greenhouse', 'lever', 'ashby']);
 import { levelPolicy } from './level';
 import { autoEvidence, titleMatcher } from './relevance';
 

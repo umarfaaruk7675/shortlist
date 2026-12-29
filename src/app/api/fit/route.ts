@@ -2,6 +2,7 @@ import { IMPLIED_BY } from '@/lib/match/taxonomy';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { analyzeJd, bandLines, computeCoverage, estimateYears, inventoryResume, isHeading } from '@/lib/match/keywords';
+import { AUTO_APPLY_PROVIDERS } from '@/lib/match/run';
 import { describeGaps } from '@/lib/tailor';
 
 export const runtime = 'nodejs';
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
   const [{ data: job }, { data: resume }, { data: prefs }] = await Promise.all([
-    supabase.from('jobs').select('id, title, description_text, apply_url, closed_at, companies(name)').eq('id', jobId).maybeSingle(),
+    supabase.from('jobs').select('id, title, description_text, apply_url, closed_at, provider, companies(name)').eq('id', jobId).maybeSingle(),
     supabase.from('resumes').select('parsed_text, parsed').eq('user_id', user.id).eq('is_default', true).maybeSingle(),
     supabase.from('user_preferences').select('min_match_score').eq('user_id', user.id).maybeSingle(),
   ]);
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
 
   const company = (job.companies as unknown as { name?: string } | null)?.name ?? 'the company';
   const threshold = prefs?.min_match_score ?? 80;
-  const base = { title: job.title as string, company, applyUrl: job.apply_url as string, closed: !!job.closed_at, threshold };
+  const base = { title: job.title as string, company, applyUrl: job.apply_url as string, closed: !!job.closed_at, threshold, canFill: AUTO_APPLY_PROVIDERS.has(String(job.provider)) && !job.closed_at };
 
   if (!resume?.parsed_text) return NextResponse.json({ ...base, verdict: 'no_resume' });
   const text = (job.description_text as string | null) ?? '';
