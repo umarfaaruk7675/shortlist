@@ -169,7 +169,7 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
                       {fit.closed ? (
                         <p className="msg-err">This posting has closed.</p>
                       ) : fit.verdict === 'no_resume' ? (
-                        <a className="btn btn-primary" href="/onboarding">Add my resume</a>
+                        <a className="btn btn-primary" href="/dashboard/settings#resume">Add my resume</a>
                       ) : (
                         <>
                           {autoErr && <p className="msg-err" role="alert">{autoErr}</p>}

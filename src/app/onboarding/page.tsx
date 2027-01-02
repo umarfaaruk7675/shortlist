@@ -16,8 +16,7 @@ interface WorkAuth {
   details?: unknown;
 }
 
-export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
-  const { step } = await searchParams;
+export default async function OnboardingPage() {
   const supabase = await createClient();
   const user = await getUser();
   if (!user) redirect('/login');
@@ -29,6 +28,9 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     supabase.from('user_preferences').select('*').eq('user_id', user.id).maybeSingle(),
     supabase.from('resumes').select('parsed_text, parsed').eq('user_id', user.id).eq('is_default', true).maybeSingle(),
   ]);
+
+  // Setup happens once. Afterwards every detail is edited in Profile.
+  if (prefs?.onboarded_at) redirect('/dashboard/settings');
 
   const wa: WorkAuth = (profile?.work_auth as WorkAuth) ?? {};
 
@@ -60,7 +62,8 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     hasResume: !!resume,
     details: readDetails(wa.details),
     fromResume,
-    startStep: step === 'details' && resume ? 3 : 0,
+    // A resume that is already saved is not asked for again.
+    startStep: resume ? 1 : 0,
   };
 
   return (

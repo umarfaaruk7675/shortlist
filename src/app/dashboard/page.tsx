@@ -56,12 +56,12 @@ function short(iso: string | null) {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const { status = 'all' } = await searchParams;
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ status?: string; skills?: string }> }) {
+  const { status = 'all', skills } = await searchParams;
   const supabase = await createClient();
   const user = await getUser();
 
-  const [{ data: matches }, { data: prefs }, { data: apps }, { count: resumeCount }] = await Promise.all([
+  const [{ data: matches }, { data: prefs }, { data: apps }, { data: resume }, { count: asked }] = await Promise.all([
     supabase
       .from('matches')
       .select('id, job_id, score, status, saved, breakdown, jobs(title, location, is_remote, apply_url, posted_at, closed_at, companies(name))')
@@ -79,7 +79,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       .order('queued_at', { ascending: false })
       .limit(100)
       .returns<AppRow[]>(),
-    supabase.from('resumes').select('*', { count: 'exact', head: true }).eq('user_id', user!.id),
+    supabase.from('resumes').select('storage_path').eq('user_id', user!.id).eq('is_default', true).maybeSingle(),
+    supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', user!.id).eq('kind', 'skills').is('read_at', null),
   ]);
 
   // Matches scored before a country change (or by the older, looser location
@@ -125,7 +126,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           prefs?.remote_only ? 'Remote only' : regions.length ? `${describeCountries(regions)} and remote` : 'All countries',
           ...(levels.length ? [levels.map((l) => LEVEL[l] ?? l).join(', ')] : []),
         ],
-        hasResume: (resumeCount ?? 0) > 0,
+        hasResume: !!resume,
+        askSkills: !!resume && (!!skills || (asked ?? 0) > 0),
+        ownPdf: !!resume?.storage_path?.endsWith('.pdf'),
         apps: shown.slice(0, 8).map((a) => ({
           id: a.id, status: a.status, company: a.jobs?.companies?.name ?? 'Unknown', title: a.jobs?.title ?? 'Untitled role',
           date: short(a.submitted_at ?? a.queued_at), reason: a.needs_human_reason, flow: a,

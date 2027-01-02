@@ -8,6 +8,7 @@ import { educationFor, readDetails } from '../src/lib/form-details';
 import { educationFacts } from '../src/lib/education';
 import { countriesIn } from '../src/lib/geo';
 import { resolveWork } from '../src/lib/work-auth';
+import { resumeFileName } from '../src/lib/resume/file-name';
 import { textToResumeData } from '../src/lib/resume/from-text';
 import { resumeDataSchema, type ResumeData } from '../src/lib/resume/schema';
 
@@ -16,6 +17,7 @@ interface WorkAuth {
   answers?: Record<string, string>;
   citizenship?: string[];
   details?: unknown;
+  resumeFile?: string;
 }
 
 export interface ApplicantSource {
@@ -50,6 +52,5 @@ export function buildApplicant({ profile, resume, job, email, given, saved }: Ap
       (built.success ? built.data : textToResumeData(resume.parsed_text, { email, fullName })).education
     )),
   };
-  const fileName = `${(fullName || 'Resume').replace(/[^\p{L}\p{N} ]/gu, '').trim().replace(/\s+/g, '_')}_Resume.pdf`;
-  return { applicant, builtResume: built.success ? built.data : null, fileName };
+  return { applicant, builtResume: built.success ? built.data : null, fileName: resumeFileName(fullName, wa.resumeFile) };
 }

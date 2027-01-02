@@ -3,6 +3,7 @@ import { needsYouSummary } from '@/lib/needs-you';
 import { flowNote, type FlowInput } from '@/lib/flow';
 import { FlowSteps } from '@/components/FlowSteps';
 import { KeepFresh } from '@/components/KeepFresh';
+import { SkillCheck } from '@/components/SkillCheck';
 import { MatchRow, type MatchRowData } from '@/components/MatchRow';
 
 export interface DashApp { id: string; status: string; company: string; title: string; date: string; reason: string | null; flow: FlowInput }
@@ -13,6 +14,10 @@ export interface DashboardData {
   /** "India and remote", "Entry level": what the list is filtered to. */
   filters: string[];
   hasResume: boolean;
+  /** The weekly "any new skills?" question is waiting, or was asked for. */
+  askSkills: boolean;
+  /** Employers get the PDF the user uploaded. */
+  ownPdf: boolean;
   apps: DashApp[];
   counts: { id: string; label: string; n: number }[];
   active: string;
@@ -38,6 +43,8 @@ export function DashboardView({ d }: { d: DashboardData }) {
       ) : d.needsYou > 0 && (
         <div className="v2-note"><span>{d.needsYou === 1 ? '1 application needs' : `${d.needsYou} applications need`} an answer from you.</span><Link className="btn2 solid" href="/dashboard/applications?view=needs">Answer now</Link></div>
       )}
+
+      {d.askSkills && <SkillCheck ownPdf={d.ownPdf} />}
 
       {d.matches.length === 0 ? (
         <p className="v2-empty">No matches yet. New jobs are scored every 4 hours. <Link href="/dashboard/jobs">Browse all jobs</Link></p>

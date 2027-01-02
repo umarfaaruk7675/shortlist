@@ -401,7 +401,7 @@ textarea.input { height: auto; padding: 12px 14px; line-height: 1.55; resize: ve
    ========================================================================== */
 
 .ob-top { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
-.ob-top-in { max-width: 920px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; justify-content: space-between; align-items: center; }
+.ob-top-in { max-width: 640px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; justify-content: space-between; align-items: center; }
 .ob-top-right { font-size: 13px; color: var(--mute); }
 .topbar-in > a, .ob-top-in > a { display: flex; text-decoration: none; }
 .ob { max-width: 640px; margin: 0 auto; padding: 28px 24px 72px; }
@@ -834,3 +834,49 @@ html { transition: background-color .25s ease; }
 .ext h2 { font-size: 17px; margin: 26px 0 8px; }
 .ext ol { padding-left: 20px; }
 .ext li + li { margin-top: 6px; }
+
+/* Profile, edited in place */
+.pf .cats { margin-bottom: 16px; }
+.pf > .msg { margin-top: 14px; }
+.pf-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.pf-saved { font-size: 13px; color: var(--ok); }
+.deflist .none { color: var(--mute); font-weight: 400; }
+.deflist div { grid-template-columns: 200px minmax(0, 1fr); }
+@media (max-width: 560px) { .deflist div { grid-template-columns: 1fr; gap: 1px; } }
+.filename { max-width: 460px; }
+.suffix { position: relative; flex: 1; min-width: 0; }
+.suffix .input { padding-right: 48px; }
+.suffix i { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 14px; color: var(--mute); pointer-events: none; }
+.more { margin: 0 0 16px; }
+.more > summary { width: fit-content; cursor: pointer; font-size: 13.5px; font-weight: 560; color: var(--accent-dk); }
+.skillform { margin-top: 12px; }
+.skillform .fine { margin: -4px 0 12px; }
+.skillform .msg { margin-top: 12px; }
+.skillcheck { margin-top: 16px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--r); }
+.skillcheck .hint { margin-top: 2px; }
+
+/* Notifications */
+.bell { position: relative; }
+.bell .theme-toggle { position: relative; }
+.bell .theme-toggle i { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font: 600 10px/16px var(--sans); text-align: center; }
+.notes { position: absolute; right: 0; top: calc(100% + 8px); z-index: 70; width: 360px; max-height: min(480px, calc(100dvh - 90px)); overflow-y: auto; overscroll-behavior: contain; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 12px 32px -12px rgba(11, 11, 16, .25); }
+.notes header { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--card); border-bottom: 1px solid var(--line); font-size: 14px; }
+.notes header .link { font-size: 13px; }
+.notes ul { list-style: none; }
+.notes li + li { border-top: 1px solid var(--line-2); }
+.note { display: grid; gap: 2px; padding: 11px 14px 11px 28px; text-decoration: none; font-size: 13.5px; line-height: 1.45; color: var(--soft); overflow-wrap: anywhere; position: relative; }
+.note:hover { background: var(--surface-hover); }
+.note b { font-weight: 500; color: var(--ink); }
+.note.new b { font-weight: 620; }
+.note.new::before { content: ""; position: absolute; left: 12px; top: 18px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.note time { font-size: 12px; color: var(--mute); }
+.notes-none { padding: 22px 14px; font-size: 13.5px; color: var(--mute); }
+@media (max-width: 560px) {
+  .notes { position: fixed; left: 12px; right: 12px; top: 62px; width: auto; }
+  .topbar-right { gap: 2px; }
+  .topbar-right .btn span { display: none; }
+  .topbar-right .btn { width: 36px; padding: 0; }
+}
+/* The last header button lines up with the edge of the page below it. */
+.topbar-right form { margin-right: -14px; }
+@media (max-width: 560px) { .topbar-right form { margin-right: -10px; } }

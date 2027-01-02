@@ -31,12 +31,11 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { chromium } from 'playwright';
 import { applyAddress, applyOnPage, type Outcome } from './form';
 import { buildApplicant } from './applicant';
-import { resumePdf } from './resume-pdf';
+import { resumeFor } from './resume-file';
 import { mailer, sendDigest, type Digest } from './notify';
 import { analyzeJd, computeCoverage, estimateYears, inventoryResume } from '../src/lib/match/keywords';
 import { buildTailorPrompt, surfaceableKeywords, validateFactsPreserved, validateNoFabrication, validateNoNewTerms } from '../src/lib/tailor';
 import { completeOrNull } from '../src/lib/llm';
-import { renderResumePdf, unsupportedLetters } from '../src/lib/resume/pdf';
 
 import { publicDetail, redact } from './redact';
 import { FILLING_NOTE } from '../src/lib/flow';
@@ -109,7 +108,7 @@ async function load(supabase: SupabaseClient, app: AppRow) {
   const [{ data: job, error: jobErr }, { data: profile, error: profErr }, { data: resume, error: resErr }, { data: prefs }, { data: auth }] = await Promise.all([
     supabase.from('jobs').select('title, apply_url, location, country, description_text, closed_at, provider, ats_job_id, companies(name, board_slug)').eq('id', app.job_id).maybeSingle(),
     supabase.from('profiles').select('*').eq('id', app.user_id).maybeSingle(),
-    supabase.from('resumes').select('id, parsed_text, label, parsed').eq('user_id', app.user_id).eq('is_default', true).maybeSingle(),
+    supabase.from('resumes').select('id, parsed_text, label, parsed, storage_path').eq('user_id', app.user_id).eq('is_default', true).maybeSingle(),
     supabase.from('user_preferences').select('tailor, auto_apply, excluded_companies').eq('user_id', app.user_id).maybeSingle(),
     supabase.auth.admin.getUserById(app.user_id),
   ]);
@@ -318,10 +317,6 @@ async function main() {
         outcome = { status: 'needs_human', reason: 'No resume on file.', answers: [] };
       } else if (!email) {
         outcome = { status: 'needs_human', reason: 'No email address on the account.', answers: [] };
-      } else if (unsupportedLetters(`${resume.parsed_text} ${profile?.full_name ?? ''}`).length) {
-        // The PDF fonts would silently drop these letters; never upload a resume
-        // with parts of the name or text missing.
-        outcome = { status: 'needs_human', reason: 'Your resume has letters the PDF font cannot show (for example non-Latin script), so it was not sent. Apply with your own PDF.', answers: [] };
       } else {
         const { applicant, builtResume, fileName } = buildApplicant({ profile, resume: { parsed: resume.parsed, parsed_text: resume.parsed_text }, job, email, given, saved });
 
@@ -329,42 +324,43 @@ async function main() {
         const dir = path.join(OUT, app.id);
         await mkdir(dir, { recursive: true });
         const resumePath = path.join(dir, fileName);
-        // A resume made in the builder uploads exactly as the user saw it,
-        // unless tailoring changed the wording, in which case the plain
-        // rendering of the reworded text is sent.
-        const pdf = builtResume && cv.text === resume.parsed_text
-          ? await renderResumePdf(builtResume)
-          : await resumePdf(cv.text, applicant.fullName);
-        await writeFile(resumePath, pdf);
+        const pdf = await resumeFor(supabase, {
+          storagePath: resume.storage_path, savedText: resume.parsed_text, built: builtResume, fullName: applicant.fullName, text: cv.text,
+        });
+        if (!pdf) {
+          outcome = { status: 'needs_human', reason: 'Your resume has letters our PDF cannot show, so it was not sent. Upload it as a PDF in Profile.', answers: [] };
+        } else {
+          await writeFile(resumePath, pdf);
 
-        const board = (job.companies as { board_slug?: string } | null)?.board_slug;
-        const context = await browser!.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
-        const page = await context.newPage();
-        // A live run already shows as running; a test run says so in the note.
-        if (!LIVE) await supabase.from('applications').update({ last_error: FILLING_NOTE }).eq('id', app.id).eq('status', 'queued');
-        // Set once the submit intent is recorded: from then on an error means
-        // "may have been sent", which goes to the user instead of a retry.
-        let intentRecorded = false;
-        try {
-          outcome = await applyOnPage(page, await applyAddress({ ...job, board_slug: board }), applicant, resumePath, {
-            submit: LIVE, screenshot: path.join(dir, 'form.jpg'),
-            beforeSubmit: async () => {
-              const gate = await stillWanted(supabase, app, company);
-              if (gate === 'go') intentRecorded = true;
-              return gate;
-            },
-          });
-        } catch (err) {
-          outcome = intentRecorded
-            ? { status: 'needs_human', reason: 'Something went wrong right after submitting. Check your email or the employer site to see whether it went through.', answers: [] }
-            : { status: 'failed', error: err instanceof Error ? err.message.split('\n')[0]! : String(err), retry: true, answers: [] };
-        } finally {
-          await context.close();
-        }
-        // Some employers list jobs on Ashby but take applications only on their own
-        // site: the hosted page is missing while the listing is still open.
-        if (outcome.status === 'failed' && outcome.error === JOB_CLOSED && job.provider === 'ashby' && await ashbyLists(board, job.ats_job_id)) {
-          outcome = { status: 'needs_human', reason: 'This employer takes applications only on its own site. Open the job and apply there.', answers: [] };
+          const board = (job.companies as { board_slug?: string } | null)?.board_slug;
+          const context = await browser!.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+          const page = await context.newPage();
+          // A live run already shows as running; a test run says so in the note.
+          if (!LIVE) await supabase.from('applications').update({ last_error: FILLING_NOTE }).eq('id', app.id).eq('status', 'queued');
+          // Set once the submit intent is recorded: from then on an error means
+          // "may have been sent", which goes to the user instead of a retry.
+          let intentRecorded = false;
+          try {
+            outcome = await applyOnPage(page, await applyAddress({ ...job, board_slug: board }), applicant, resumePath, {
+              submit: LIVE, screenshot: path.join(dir, 'form.jpg'),
+              beforeSubmit: async () => {
+                const gate = await stillWanted(supabase, app, company);
+                if (gate === 'go') intentRecorded = true;
+                return gate;
+              },
+            });
+          } catch (err) {
+            outcome = intentRecorded
+              ? { status: 'needs_human', reason: 'Something went wrong right after submitting. Check your email or the employer site to see whether it went through.', answers: [] }
+              : { status: 'failed', error: err instanceof Error ? err.message.split('\n')[0]! : String(err), retry: true, answers: [] };
+          } finally {
+            await context.close();
+          }
+          // Some employers list jobs on Ashby but take applications only on their own
+          // site: the hosted page is missing while the listing is still open.
+          if (outcome.status === 'failed' && outcome.error === JOB_CLOSED && job.provider === 'ashby' && await ashbyLists(board, job.ats_job_id)) {
+            outcome = { status: 'needs_human', reason: 'This employer takes applications only on its own site. Open the job and apply there.', answers: [] };
+          }
         }
         console.log(`  resume: ${cv.note}`);
         resumeNote = cv.note;

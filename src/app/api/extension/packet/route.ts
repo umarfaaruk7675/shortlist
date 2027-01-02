@@ -5,10 +5,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { rateLimit } from '@/lib/ratelimit';
 import { parse } from '@/lib/validation';
 import { isFormHost, jobKey, type FormPacket } from '@/lib/extension';
-import { renderResumePdf, unsupportedLetters } from '@/lib/resume/pdf';
 import { applyAddress, formUrl, providerOf } from '../../../../../worker/form';
 import { buildApplicant } from '../../../../../worker/applicant';
-import { resumePdf } from '../../../../../worker/resume-pdf';
+import { resumeFor } from '../../../../../worker/resume-file';
 
 export const runtime = 'nodejs';
 
@@ -41,19 +40,25 @@ export async function POST(request: NextRequest) {
   const [{ data: job }, { data: profile }, { data: resume }, { data: saved }] = await Promise.all([
     db.from('jobs').select('title, apply_url, location, country, closed_at, provider, ats_job_id, companies(name, board_slug)').eq('id', app.job_id).maybeSingle(),
     db.from('profiles').select('*').eq('id', user.id).maybeSingle(),
-    db.from('resumes').select('parsed_text, parsed').eq('user_id', user.id).eq('is_default', true).maybeSingle(),
+    db.from('resumes').select('parsed_text, parsed, storage_path').eq('user_id', user.id).eq('is_default', true).maybeSingle(),
     db.from('saved_answers').select('question_key, answer').eq('user_id', user.id).limit(1000),
   ]);
   if (!job || job.closed_at) return NextResponse.json({ error: 'This posting has closed.' }, { status: 410 });
   if (!resume?.parsed_text) return NextResponse.json({ error: 'Add your resume first.' }, { status: 400 });
-  if (unsupportedLetters(`${resume.parsed_text} ${profile?.full_name ?? ''}`).length) {
-    return NextResponse.json({ error: 'Your resume has letters our PDF cannot show. Apply with your own file.' }, { status: 400 });
-  }
 
   const company = job.companies as unknown as { name?: string; board_slug?: string } | null;
   const address = await applyAddress({ ...job, board_slug: company?.board_slug });
   const url = isFormHost(address) ? formUrl(address, providerOf(address)) : '';
   if (!url || !jobKey(url)) return NextResponse.json({ error: 'We cannot fill this form yet. Apply on their site.' }, { status: 400 });
+
+  const { applicant, builtResume, fileName } = buildApplicant({
+    profile, resume: { parsed: resume.parsed, parsed_text: resume.parsed_text }, job,
+    email: user.email ?? (profile?.email as string | undefined) ?? '',
+    given: (app.user_answers ?? {}) as Record<string, string>,
+    saved: Object.fromEntries((saved ?? []).map((r) => [r.question_key as string, r.answer as string])),
+  });
+  const pdf = await resumeFor(db, { storagePath: resume.storage_path, savedText: resume.parsed_text, built: builtResume, fullName: applicant.fullName });
+  if (!pdf) return NextResponse.json({ error: 'Your resume has letters our PDF cannot show. Upload it as a PDF in Profile.' }, { status: 400 });
 
   // Out of the queue before it opens, so the worker cannot send the same one.
   if (app.status === 'queued') {
@@ -63,13 +68,6 @@ export async function POST(request: NextRequest) {
     if (error || !moved?.length) return NextResponse.json({ error: 'This form is being filled right now. Try again in a minute.' }, { status: 409 });
   }
 
-  const { applicant, builtResume, fileName } = buildApplicant({
-    profile, resume: { parsed: resume.parsed, parsed_text: resume.parsed_text }, job,
-    email: user.email ?? (profile?.email as string | undefined) ?? '',
-    given: (app.user_answers ?? {}) as Record<string, string>,
-    saved: Object.fromEntries((saved ?? []).map((r) => [r.question_key as string, r.answer as string])),
-  });
-  const pdf = builtResume ? await renderResumePdf(builtResume) : await resumePdf(resume.parsed_text, applicant.fullName);
   const packet: FormPacket = {
     applicationId: app.id, url, title: job.title, company: company?.name ?? '', applicant,
     resume: { name: fileName, base64: Buffer.from(pdf).toString('base64') },

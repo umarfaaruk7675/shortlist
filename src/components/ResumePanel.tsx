@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { FileUp, PencilLine } from 'lucide-react';
+import { FileName } from '@/components/ProfileSections';
+import { SkillForm } from '@/components/SkillCheck';
 import { storeOriginal } from '@/lib/resume/store-original';
 
 /**
@@ -13,7 +15,7 @@ import { storeOriginal } from '@/lib/resume/store-original';
  * change it: edit in the resume builder, or replace it from a file. There is
  * no raw text box any more; edits happen in the builder.
  */
-export function ResumePanel({ skills, hasResume, children }: { skills: string[]; hasResume: boolean; children: React.ReactNode }) {
+export function ResumePanel({ skills, hasResume, fileName, ownPdf, children }: { skills: string[]; hasResume: boolean; fileName: string; ownPdf: boolean; children: React.ReactNode }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -72,6 +74,8 @@ export function ResumePanel({ skills, hasResume, children }: { skills: string[];
         )}
       </AnimatePresence>
 
+      {hasResume && <FileName current={fileName} />}
+
       {skills.length > 0 && (
         <div className="field">
           <span className="label">Recognised skills <span className="opt">the only ones Shortliz may claim for you</span></span>
@@ -79,6 +83,13 @@ export function ResumePanel({ skills, hasResume, children }: { skills: string[];
             {skills.map((s) => <span className="kw kw-y" key={s}>{s}</span>)}
           </div>
         </div>
+      )}
+
+      {hasResume && (
+        <details className="more">
+          <summary>Add a skill you learned</summary>
+          <SkillForm ownPdf={ownPdf} />
+        </details>
       )}
 
       {hasResume ? children : <p className="fine">No resume yet. Build one or upload a file.</p>}

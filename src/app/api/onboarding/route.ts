@@ -38,13 +38,11 @@ export async function POST(request: NextRequest) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const d = parsed.data;
 
-  // A page opened before this step existed sends no details: keep what is saved.
-  let details: unknown = d.details;
-  if (!details) {
-    const { data: old, error } = await supabase.from('profiles').select('work_auth').eq('id', user.id).maybeSingle();
-    if (error) return NextResponse.json({ error: 'Could not save your details' }, { status: 500 });
-    details = (old?.work_auth as { details?: unknown } | null)?.details ?? {};
-  }
+  // Keep what is stored beside these answers, such as the resume file name.
+  const { data: old, error: oldErr } = await supabase.from('profiles').select('work_auth').eq('id', user.id).maybeSingle();
+  if (oldErr) return NextResponse.json({ error: 'Could not save your details' }, { status: 500 });
+  const kept = (old?.work_auth ?? {}) as Record<string, unknown>;
+  const details = d.details ?? kept.details ?? {};
 
   const placeParts = [d.city, d.state, d.country].filter(Boolean);
 
@@ -61,7 +59,7 @@ export async function POST(request: NextRequest) {
     location: placeParts.length ? placeParts.join(', ') : null,
     expected_salary: d.expectedSalary || null,
     linkedin_url: d.linkedinUrl || null,
-    work_auth: { citizenship: d.citizenship, countries: d.workCountries.map((c) => resolveWork(c, d.citizenship)), answers: d.answers, details },
+    work_auth: { ...kept, citizenship: d.citizenship, countries: d.workCountries.map((c) => resolveWork(c, d.citizenship)), answers: d.answers, details },
     updated_at: new Date().toISOString(),
   });
 

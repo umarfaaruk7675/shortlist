@@ -141,8 +141,13 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // New-match notes and the weekly skills question, in each user's bell.
+  const { data: notified, error: noteErr } = await supabase.rpc('notify_users');
+  if (noteErr) console.error('notifications skipped', noteErr.message);
+
   return NextResponse.json({
     ok: true,
+    notified: notified ?? 0,
     users: users.length,
     skippedUsers,
     jobsConsidered: jobs.length,

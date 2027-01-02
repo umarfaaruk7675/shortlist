@@ -55,7 +55,8 @@ export async function POST(request: NextRequest) {
   const inventory = inventoryResume(text);
   const { error: upErr } = await supabase
     .from('resumes')
-    .update({ parsed_text: text, parsed: { ...parsed, skills: [...inventory.keys()], ...(builder ? { builder } : {}) } })
+    // An uploaded PDF cannot be edited, so it no longer matches: stop sending it.
+    .update({ storage_path: `inline:${user.id}`, parsed_text: text, parsed: { ...parsed, skills: [...inventory.keys()], ...(builder ? { builder } : {}) } })
     .eq('id', resume.id);
   if (upErr) return NextResponse.json({ error: 'Could not save the skill.' }, { status: 500 });
 

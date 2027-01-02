@@ -4,6 +4,8 @@ import path from 'node:path';
 import { FILLING_NOTE, flowNote, flowOf, isWorking } from '../src/lib/flow';
 import { resolveWork } from '../src/lib/work-auth';
 import { isOtherSchool } from '../worker/answers';
+import { resumeFileName } from '../src/lib/resume/file-name';
+import { resumeFor } from '../worker/resume-file';
 import { isFormHost, jobKey } from '../src/lib/extension';
 import { isPublic } from '../src/lib/routes';
 import { inventoryResume } from '../src/lib/match/keywords';
@@ -217,6 +219,19 @@ async function main() {
   for (const p of ['/api/new-thing', '/admin', '/api/post-job/list', '/dashboard', '/loginx', '/api/resume/preview/x']) assert.equal(isPublic(p), false, p);
   for (const o of ['Other', '0 - Other', 'Other (not listed)', 'My school is not listed', 'Other University']) assert.ok(isOtherSchool(o), o);
   for (const o of ['Christian Brothers University', 'Otherton College', 'Another University']) assert.ok(!isOtherSchool(o), o);
+  // The resume file name: the user's choice, else their name; never anything a form rejects.
+  assert.equal(resumeFileName('Ada Lovelace'), 'Ada_Lovelace_Resume.pdf');
+  assert.equal(resumeFileName('Ada Lovelace', 'Ada AI Engineer.pdf'), 'Ada_AI_Engineer.pdf');
+  assert.equal(resumeFileName('Ada', '../../etc/<x>'), 'etcx.pdf');
+  assert.equal(resumeFileName('', ' .pdf '), 'My_Resume.pdf');
+  // An uploaded PDF goes out byte for byte; reworded text does not.
+  const own = new Uint8Array([0x25, 0x50, 0x44, 0x46, 1, 2, 3]);
+  const store = (bytes: Uint8Array | null) => ({ storage: { from: () => ({ download: async () => ({ data: bytes && new Blob([bytes as BlobPart]), error: null }) }) } }) as never;
+  const src = { storagePath: 'u/resume.pdf', savedText: 'Ada\nSkills\nPython', built: null, fullName: 'Ada' };
+  assert.deepEqual(await resumeFor(store(own), src), own);
+  assert.notDeepEqual(await resumeFor(store(own), { ...src, text: 'Ada\nSkills\nPython, SQL' }), own);
+  assert.ok((await resumeFor(store(null), src))!.length > 300);
+  assert.equal(await resumeFor(store(null), { ...src, fullName: '\u0c09\u0c2e\u0c30\u0c4d' }), null);
   // The extension fills only the job it was opened for, on the hosts it knows.
   const uuid = '8439bfcb-a8a8-4f2c-8714-f286d91b824d';
   assert.equal(jobKey('https://job-boards.greenhouse.io/acme/jobs/6303845004/confirmation'), '6303845004');

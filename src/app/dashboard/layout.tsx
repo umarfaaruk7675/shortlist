@@ -4,6 +4,8 @@ import { LogOut } from 'lucide-react';
 import { createClient, getUser } from '@/lib/supabase/server';
 import { Brand } from '@/components/Brand';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { NotificationBell } from '@/components/NotificationBell';
+import { latestNotes } from '@/lib/notifications';
 import { DashNav } from '@/components/DashNav';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +17,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // never depend on that alone.
   if (!user) redirect('/login');
 
-  const { data: prefs } = await supabase.from('user_preferences').select('onboarded_at').eq('user_id', user.id).maybeSingle();
+  const [{ data: prefs }, notes] = await Promise.all([
+    supabase.from('user_preferences').select('onboarded_at').eq('user_id', user.id).maybeSingle(),
+    latestNotes(supabase, user.id),
+  ]);
 
   // A half-set-up account has nothing to show, so send it to setup first.
   if (!prefs?.onboarded_at) redirect('/onboarding');
@@ -27,9 +32,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Link href="/dashboard" aria-label="Dashboard home"><Brand /></Link>
           <DashNav />
           <div className="topbar-right">
+            <NotificationBell initial={notes} />
             <ThemeToggle />
             <form action="/auth/signout" method="post">
-              <button className="btn btn-quiet btn-sm" type="submit" title="Sign out"><LogOut /> Sign out</button>
+              <button className="btn btn-quiet btn-sm" type="submit" title="Sign out" aria-label="Sign out"><LogOut /><span>Sign out</span></button>
             </form>
           </div>
         </div>

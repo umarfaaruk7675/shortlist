@@ -127,3 +127,17 @@ export function ageOn(dob: string, now = new Date()): number | null {
   const age = now.getFullYear() - y - (had ? 0 : 1);
   return age >= 0 && age < 120 ? age : null;
 }
+
+/** Keep what the user entered; use the resume only where nothing is set. */
+export function fillGaps(current: FormDetails, found: Partial<FormDetails>): FormDetails {
+  const out = { ...current };
+  // Education is one record: never mix a school from one with dates from another.
+  const edu: (keyof FormDetails)[] = ['school', 'degree', 'discipline', 'eduStart', 'eduEnd', 'cgpa'];
+  const hasEdu = edu.some((k) => current[k]);
+  const work: (keyof FormDetails)[] = ['workStatus', 'internCompany', 'internRole', 'currentCompany', 'currentTitle'];
+  const hasWork = work.some((k) => current[k]);
+  for (const [k, v] of Object.entries(found) as [keyof FormDetails, string][]) {
+    if (!out[k] && !(hasEdu && edu.includes(k)) && !(hasWork && work.includes(k))) out[k] = v as never;
+  }
+  return out;
+}
