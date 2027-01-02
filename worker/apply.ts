@@ -25,24 +25,18 @@
  */
 
 import type { PendingQuestion } from '../src/lib/form-answers';
-import { textToResumeData } from '../src/lib/resume/from-text';
-import { educationFor, readDetails } from '../src/lib/form-details';
-import { educationFacts } from '../src/lib/education';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { chromium } from 'playwright';
 import { applyAddress, applyOnPage, type Outcome } from './form';
-import { splitName, type Applicant } from './answers';
+import { buildApplicant } from './applicant';
 import { resumePdf } from './resume-pdf';
 import { mailer, sendDigest, type Digest } from './notify';
 import { analyzeJd, computeCoverage, estimateYears, inventoryResume } from '../src/lib/match/keywords';
 import { buildTailorPrompt, surfaceableKeywords, validateFactsPreserved, validateNoFabrication, validateNoNewTerms } from '../src/lib/tailor';
 import { completeOrNull } from '../src/lib/llm';
-import { countriesIn } from '../src/lib/geo';
-import { resolveWork } from '../src/lib/work-auth';
 import { renderResumePdf, unsupportedLetters } from '../src/lib/resume/pdf';
-import { resumeDataSchema } from '../src/lib/resume/schema';
 
 import { publicDetail, redact } from './redact';
 import { FILLING_NOTE } from '../src/lib/flow';
@@ -109,13 +103,6 @@ async function nextBatch(supabase: SupabaseClient): Promise<AppRow[]> {
     .limit(BATCH);
   if (error) throw new Error(`queue read failed: ${error.message}`);
   return (data ?? []) as AppRow[];
-}
-
-interface WorkAuth {
-  countries?: { country: string; authorized: boolean | null; needsSponsorship: boolean | null; basis?: string }[];
-  answers?: Record<string, string>;
-  citizenship?: string[];
-  details?: unknown;
 }
 
 async function load(supabase: SupabaseClient, app: AppRow) {
@@ -336,36 +323,17 @@ async function main() {
         // with parts of the name or text missing.
         outcome = { status: 'needs_human', reason: 'Your resume has letters the PDF font cannot show (for example non-Latin script), so it was not sent. Apply with your own PDF.', answers: [] };
       } else {
-        const wa = (profile?.work_auth ?? {}) as WorkAuth;
-        const name = splitName(profile?.full_name ?? '');
-        const jobCountry = job.country && countriesIn(job.country).size ? [...countriesIn(job.country)][0]! : [...countriesIn(job.location)][0] ?? null;
-        const builtResume = resumeDataSchema.safeParse((resume.parsed as { builder?: unknown } | null)?.builder);
-        const details = readDetails(wa.details);
-        const applicant: Applicant = {
-          firstName: name.first, lastName: name.last, fullName: profile?.full_name ?? '',
-          email, phone: profile?.phone ?? '',
-          city: profile?.city ?? '', state: profile?.state ?? '', country: profile?.country ?? '',
-          postalCode: profile?.postal_code ?? '', addressLine: profile?.address_line ?? '',
-          linkedinUrl: profile?.linkedin_url ?? '', websiteUrl: details.portfolio || (profile?.website_url ?? ''),
-          expectedSalary: profile?.expected_salary ?? '',
-          workCountries: (wa.countries ?? []).map((c) => resolveWork(c, wa.citizenship ?? [])), answers: wa.answers ?? {}, jobCountry,
-          citizenship: wa.citizenship ?? [], given, saved,
-          details,
-          education: educationFor(details, educationFacts(
-            (builtResume.success ? builtResume.data : textToResumeData(resume.parsed_text, { email, fullName: profile?.full_name ?? '' })).education
-          )),
-        };
+        const { applicant, builtResume, fileName } = buildApplicant({ profile, resume: { parsed: resume.parsed, parsed_text: resume.parsed_text }, job, email, given, saved });
 
         const cv = await tailored(resume.parsed_text, job.title, company, job.description_text, prefs?.tailor ?? 'reword');
-        const fileName = `${(applicant.fullName || 'Resume').replace(/[^\p{L}\p{N} ]/gu, '').trim().replace(/\s+/g, '_')}_Resume.pdf`;
         const dir = path.join(OUT, app.id);
         await mkdir(dir, { recursive: true });
         const resumePath = path.join(dir, fileName);
         // A resume made in the builder uploads exactly as the user saw it,
         // unless tailoring changed the wording, in which case the plain
         // rendering of the reworded text is sent.
-        const pdf = builtResume.success && cv.text === resume.parsed_text
-          ? await renderResumePdf(builtResume.data)
+        const pdf = builtResume && cv.text === resume.parsed_text
+          ? await renderResumePdf(builtResume)
           : await resumePdf(cv.text, applicant.fullName);
         await writeFile(resumePath, pdf);
 

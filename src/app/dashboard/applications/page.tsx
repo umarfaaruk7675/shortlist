@@ -1,6 +1,8 @@
 import { flowNote, isWorking } from '@/lib/flow';
 import { FlowSteps } from '@/components/FlowSteps';
 import { KeepFresh } from '@/components/KeepFresh';
+import { BrowserFinish } from '@/components/BrowserFinish';
+import { AUTO_APPLY_PROVIDERS } from '@/lib/match/run';
 import { AnswerQuestions } from '@/components/AnswerQuestions';
 import type { PendingQuestion } from '@/lib/form-answers';
 import { needsYouLines } from '@/lib/needs-you';
@@ -14,7 +16,7 @@ interface AppRow {
   last_error: string | null; needs_human_reason: string | null; confirmation_ref: string | null; submit_attempted_at: string | null;
   pending_questions?: PendingQuestion[] | null;
   preview_path?: string | null; preview_url?: string | null;
-  jobs: { title: string; apply_url: string; companies: { name: string } | null } | null;
+  jobs: { title: string; apply_url: string; provider: string; companies: { name: string } | null } | null;
   resumes: { label: string } | null;
 }
 
@@ -45,7 +47,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
   const supabase = await createClient();
   const user = await getUser();
 
-  const appCols = 'id, status, queued_at, submitted_at, last_error, needs_human_reason, confirmation_ref, submit_attempted_at, jobs(title, apply_url, companies(name)), resumes(label)';
+  const appCols = 'id, status, queued_at, submitted_at, last_error, needs_human_reason, confirmation_ref, submit_attempted_at, jobs(title, apply_url, provider, companies(name)), resumes(label)';
   const readApps = (cols: string) => supabase.from('applications').select(cols)
     .eq('user_id', user!.id).order('queued_at', { ascending: false }).limit(200).returns<AppRow[]>();
   const [appsFirst, { data: saved }] = await Promise.all([
@@ -126,6 +128,9 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
                   {waiting && needsYouLines(r.needs_human_reason).map((l) => <p className="mrow-why" key={l}>{l}</p>)}
                   {waiting && !!r.pending_questions?.length && <AnswerQuestions applicationId={r.id} questions={r.pending_questions} />}
                   {note && <p className="mrow-why">{note}</p>}
+                  {r.jobs && ['needs_human', 'failed', 'queued'].includes(r.status) && !isWorking(r) && (
+                    <BrowserFinish applicationId={r.id} canFill={AUTO_APPLY_PROVIDERS.has(r.jobs.provider)} maybeSent={!!r.submit_attempted_at} quiet={!!r.pending_questions?.length} />
+                  )}
                   {((stuck && r.jobs?.apply_url) || r.preview_url) && (
                     <p className="mrow-links">
                       {stuck && r.jobs?.apply_url && <a href={r.jobs.apply_url} target="_blank" rel="noopener noreferrer nofollow">Apply yourself</a>}

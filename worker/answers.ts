@@ -133,7 +133,7 @@ function valueFor(label: string, a: Applicant): { value: string | null; why: str
   if (EEO.test(l)) return 'eeo';
   if (has(l, /\b(resume|résumé|cv)\b/) && !has(l, /cover/)) return 'resume';
   if (has(l, /cover letter/)) return 'cover';
-  if (has(l, /(privacy|consent|acknowledge|i agree|agree to|terms|gdpr|data processing|certify that|authori[sz]e)/) && !has(l, /(authori[sz]ed|eligible) to work/)) {
+  if (has(l, /(privacy|consent|acknowledge|i agree|agree to|terms|gdpr|data processing|certify that|authori[sz]e)/) && !has(l, /(authori[sz]ed|eligible) to (lawfully |legally )?work/)) {
     return PRIVACY_ONLY.test(l) && !OTHER_CONSENT.test(l) ? 'consent' : 'other-consent';
   }
 
@@ -151,7 +151,7 @@ function valueFor(label: string, a: Applicant): { value: string | null; why: str
   if (has(l, /website|portfolio|personal site/)) return { value: a.websiteUrl, why: 'website' };
   }
 
-  if (has(l, /(authori[sz]ed|eligible|legally (able|allowed|permitted)|right) to work/)) {
+  if (has(l, /(authori[sz]ed|eligible|legally (able|allowed|permitted)|right) to (lawfully |legally )?work/)) {
     const c = authFor(a, label);
     return { value: yesNo(c?.authorized), why: c ? `work authorisation in ${c.country}` : 'work authorisation' };
   }
@@ -178,7 +178,7 @@ function valueFor(label: string, a: Applicant): { value: string | null; why: str
   if (has(l, /\bcity\b|\btown\b/)) return { value: a.city, why: 'city' };
   if (has(l, /\bstate\b|\bprovince\b|\bregion\b/)) return { value: a.state, why: 'state' };
   if (has(l, /country/) && !has(l, /(authori|eligib|sponsor)/)) return { value: a.country, why: 'country' };
-  if (has(l, /(current )?location|where are you (based|located)/)) {
+  if (has(l, /(current )?location|where are you (currently )?(based|located)/)) {
     const v = [a.city, a.state, a.country].filter(Boolean).join(', ');
     return { value: v || null, why: 'location' };
   }

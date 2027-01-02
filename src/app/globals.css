@@ -823,3 +823,14 @@ html { transition: background-color .25s ease; }
 @media (prefers-reduced-motion: reduce) { .flow .flow-now::before { animation: none; background: var(--accent); } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 560px) { .flow { font-size: 12.5px; } .flow li::before { margin-right: 5px; } .flow li + li { margin-left: 5px; } .flow li:not(:last-child)::after { width: 8px; margin-left: 5px; } }
+
+/* Finish in my browser */
+.bf { margin-top: 8px; }
+.bf-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mrow-main .bf-note { margin-top: 6px; color: var(--soft); }
+.bf-note .link { margin-right: 10px; }
+.ext { max-width: 620px; }
+.ext p, .ext ol { font-size: 15px; line-height: 1.6; color: var(--soft); margin: 0 0 14px; }
+.ext h2 { font-size: 17px; margin: 26px 0 8px; }
+.ext ol { padding-left: 20px; }
+.ext li + li { margin-top: 6px; }

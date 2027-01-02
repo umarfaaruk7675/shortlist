@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FILLING_NOTE, flowNote, flowOf, isWorking } from '../src/lib/flow';
 import { resolveWork } from '../src/lib/work-auth';
+import { isFormHost, jobKey } from '../src/lib/extension';
 import { isPublic } from '../src/lib/routes';
 import { inventoryResume } from '../src/lib/match/keywords';
 import { listJobsSafe } from '../src/lib/ats/connectors';
@@ -213,6 +214,14 @@ async function main() {
     assert.ok(want.test(src), `${r} has no check of its own`);
   }
   for (const p of ['/api/new-thing', '/admin', '/api/post-job/list', '/dashboard', '/loginx', '/api/resume/preview/x']) assert.equal(isPublic(p), false, p);
+  // The extension fills only the job it was opened for, on the hosts it knows.
+  const uuid = '8439bfcb-a8a8-4f2c-8714-f286d91b824d';
+  assert.equal(jobKey('https://job-boards.greenhouse.io/acme/jobs/6303845004/confirmation'), '6303845004');
+  assert.equal(jobKey('https://job-boards.greenhouse.io/embed/job_app?for=roku&token=8484520'), '8484520');
+  assert.equal(jobKey(`https://jobs.lever.co/distro/${uuid}/thanks`), uuid);
+  assert.equal(jobKey('https://jobs.ashbyhq.com/acme'), null);
+  for (const h of ['https://greenhouse.io.evil.com/jobs/12345', 'http://jobs.lever.co/x', 'https://notlever.co/x', 'javascript:1']) assert.equal(isFormHost(h), false, h);
+  assert.equal(isFormHost('https://job-boards.eu.greenhouse.io/x/jobs/1234'), true);
   console.log('regressions ok');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

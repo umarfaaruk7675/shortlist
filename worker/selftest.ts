@@ -6,7 +6,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { applyOnPage, pickPlace } from './form';
+import { CODE_REASON, applyOnPage, pickPlace } from './form';
 import { emptyDetails } from '../src/lib/form-details';
 import type { Applicant } from './answers';
 import { questionKey } from '../src/lib/form-answers';
@@ -52,6 +52,8 @@ async function main() {
     '/city': `<label for="em">Email *</label><input id="em" type="email" required><label for="rs">Resume *</label><input id="rs" type="file" required>
       <label for="ct">Location (City) *</label><input id="ct" role="combobox" aria-required="true"><div id="ls"></div><button type="submit">Submit application</button>
       <script>const c=document.getElementById('ct'),ls=document.getElementById('ls');c.oninput=()=>{ls.innerHTML='';if(c.value.length>3)['Hyderabad, Sindh, Pakistan','Hyderabad, Andhra Pradesh, India'].forEach(t=>{const d=document.createElement('div');d.setAttribute('role','option');d.textContent=t;d.onclick=()=>{window.city=t;c.value=t;ls.innerHTML=''};ls.append(d)})}</script>`,
+    // Greenhouse, unsure a person is applying: an emailed code instead of a confirmation.
+    '/code': base.replace('</body>', `<script>document.querySelector('form').addEventListener('submit',(e)=>{e.preventDefault();e.stopImmediatePropagation();const d=document.createElement('div');d.innerHTML='<label>Security code</label><input id="security-input-0">';document.body.append(d)},true)</script></body>`),
     '/login': '<form><label>Email <input type="email"></label><label>Password <input type="password"></label></form>',
   };
   const server = createServer((req, res) => { res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(pages[req.url ?? ''] ?? 'not found'); });
@@ -191,6 +193,11 @@ async function main() {
     page = await browser.newPage();
     await applyOnPage(page, url('/city'), fresher, resumePath, { submit: false, provider: 'greenhouse' });
     check('city list: right country chosen over the first entry', (await page.evaluate(() => (window as unknown as { city?: string }).city)) === 'Hyderabad, Andhra Pradesh, India');
+    await page.close();
+
+    page = await browser.newPage();
+    const code = await applyOnPage(page, url('/code'), applicant, resumePath, { submit: true, provider: 'greenhouse' });
+    check('an emailed security code is named, not taken for sent', code.status === 'needs_human' && code.reason === CODE_REASON);
     await page.close();
 
     // 5. unsupported hosts are never attempted

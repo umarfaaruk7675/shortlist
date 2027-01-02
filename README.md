@@ -253,3 +253,7 @@ You can always trigger a run by hand with the curl commands above.
 
 No licence chosen yet. Without one, default copyright applies and nobody else
 may reuse this.
+
+## Browser extension
+
+`extension/` fills a form in the user's own Chrome, for employers that check a person is applying. It answers with the same code as the worker and never presses Submit. After a change, raise the version in `extension/manifest.json` and `src/lib/extension.ts`, run `npm run build:ext`, and commit `public/shortliz-extension.zip`.

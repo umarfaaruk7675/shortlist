@@ -25,7 +25,7 @@ export type Outcome =
 
 export interface Answer { label: string; action: Decision['action']; value?: string; why: string }
 
-interface RawField extends FieldInfo { id: string }
+export interface RawField extends FieldInfo { id: string }
 
 export function providerOf(url: string): Provider {
   const host = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
@@ -60,7 +60,7 @@ export async function applyAddress(job: { apply_url: string; provider?: string |
 }
 
 /** Runs in the page: tag every answerable control and describe it. */
-function collectFields(): RawField[] {
+export function collectFields(): RawField[] {
   const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').replace(/\s*[*\u2731\uff0a]\s*$/, '').trim();
   const textOf = (el: Element | null) => clean(el?.textContent);
   // The required mark is often drawn by CSS, so it is not in the text.
@@ -230,10 +230,10 @@ async function visibleChallenge(page: Page): Promise<boolean> {
   return false;
 }
 
-const LIST_OPTIONS = '[role="option"]:visible, [class*="select__option"]:visible';
-const MAX_OPTIONS = 60;
+export const LIST_OPTIONS = '[role="option"]:visible, [class*="select__option"]:visible';
+export const MAX_OPTIONS = 60;
 
-const plain = (s: string) => s.replace(/\s+/g, ' ').trim();
+export const plain = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /** The choices showing in the open dropdown, top to bottom. */
 async function openOptions(page: Page): Promise<string[]> {
@@ -260,6 +260,29 @@ async function readCombobox(page: Page, id: string): Promise<string[]> {
   }
 }
 
+export const SCHOOL = /\b(school|university|college|institution)\b/i;
+
+/** Which entry of an open list is the answer, or -1 when none is. */
+export function matchInList(opts: string[], label: string, value: string, place: string): number {
+  const isSchool = SCHOOL.test(label);
+  // Same-named cities: go by state and country, never by the first in the list.
+  const isPlace = /\b(city|location|town)\b/i.test(label) && !isSchool && !!place && fold(place).startsWith(fold(value).split(',')[0]!.trim());
+  if (isPlace && opts.some((o) => o.includes(','))) return pickPlace(opts, place);
+  const exact = opts.findIndex((o) => o.toLowerCase() === value.toLowerCase());
+  if (exact >= 0) return exact;
+  const near = isSchool ? pickNamed(opts, value) : pickOption(opts, value);
+  return near ? opts.indexOf(near) : -1;
+}
+
+/**
+ * What to type to find an answer in a long list: the whole of it, then its
+ * first words. "Osmania University, Hyderabad" finds nothing where "Osmania" does.
+ */
+export function searchTerms(value: string): string[] {
+  const words = value.split(/[\s,]+/).filter((w) => w.length > 2);
+  return [...new Set([value, value.split(',')[0]!.trim(), words.slice(0, 2).join(' '), words[0] ?? ''])].filter(Boolean);
+}
+
 /**
  * Pick one entry in such a dropdown: open it, type to narrow it, then click the
  * entry (Playwright scrolls the list to it). Throws when nothing fits, so an
@@ -267,16 +290,8 @@ async function readCombobox(page: Page, id: string): Promise<string[]> {
  */
 async function chooseFromList(page: Page, f: RawField, value: string, place: string) {
   const el = page.locator(`[data-sl="${f.id}"]`).first();
-  const isSchool = /\b(school|university|college|institution)\b/i.test(f.label);
-  // Same-named cities: go by state and country, never by the first in the list.
-  const isPlace = /\b(city|location|town)\b/i.test(f.label) && !isSchool && !!place && fold(place).startsWith(fold(value).split(',')[0]!.trim());
-  const match = (opts: string[]) => {
-    if (isPlace && opts.some((o) => o.includes(','))) return pickPlace(opts, place);
-    const exact = opts.findIndex((o) => o.toLowerCase() === value.toLowerCase());
-    if (exact >= 0) return exact;
-    const near = isSchool ? pickNamed(opts, value) : pickOption(opts, value);
-    return near ? opts.indexOf(near) : -1;
-  };
+  const isSchool = SCHOOL.test(f.label);
+  const match = (opts: string[]) => matchInList(opts, f.label, value, place);
   const clickAt = async (i: number) => {
     await page.locator(LIST_OPTIONS).filter({ hasText: /\S/ }).nth(i).click({ timeout: 5_000 });
     await page.waitForTimeout(150);
@@ -287,10 +302,7 @@ async function chooseFromList(page: Page, f: RawField, value: string, place: str
   let at = match(await openOptions(page));
   if (at >= 0) return clickAt(at);
 
-  // Type the whole answer, then its first words: "Osmania University, Hyderabad"
-  // finds nothing where "Osmania" does.
-  const firstWords = value.split(/[\s,]+/).filter((w) => w.length > 2);
-  for (const q of [...new Set([value, value.split(',')[0]!.trim(), firstWords.slice(0, 2).join(' '), firstWords[0] ?? ''])].filter(Boolean)) {
+  for (const q of searchTerms(value)) {
     await el.fill(q);
     for (let i = 0; i < 8; i++) {
       await page.waitForTimeout(400);
@@ -308,6 +320,22 @@ async function chooseFromList(page: Page, f: RawField, value: string, place: str
   await el.fill('').catch(() => {});
   await page.keyboard.press('Escape').catch(() => {});
   throw new Error('no matching entry in the list');
+}
+
+/** What goes in each field. The worker and the browser extension both use this, so they answer alike. */
+export function planFields(fields: RawField[], applicant: Applicant): { f: RawField; d: Decision }[] {
+  const decisions = fields.map((f) => ({ f, d: decide(f, applicant) }));
+  // The first resume upload wins; later file inputs labelled resume are skipped.
+  // A required one counts before an optional one.
+  let resumeDone = false;
+  for (const x of [...decisions].sort((a, b) => Number(b.f.required) - Number(a.f.required))) {
+    if (x.d.action === 'resume') {
+      if (resumeDone) x.d = { action: 'skip', why: 'second resume field' };
+      resumeDone = true;
+    }
+  }
+  if (!resumeDone) decisions.push({ f: { id: '', label: 'Resume', kind: 'file', required: true, options: [] }, d: { action: 'stop', why: 'Could not find where to attach your resume on this form' } });
+  return decisions;
 }
 
 const QUESTION_KIND: Partial<Record<FieldKind, QuestionKind>> = {
@@ -387,8 +415,12 @@ async function fill(page: Page, f: RawField, d: Decision, resumePath: string, pl
   }
 }
 
-const SUCCESS = /(thank(s| you)[^.]{0,40}(appl|interest|submitt)|application (has been |was )?(submitted|received)|we('ve| have) received your application|successfully submitted)/i;
-const countSuccess = (text: string) => (text.match(new RegExp(SUCCESS.source, SUCCESS.flags.includes('g') ? SUCCESS.flags : SUCCESS.flags + 'g')) ?? []).length;
+export const SUCCESS = /(thank(s| you)[^.]{0,40}(appl|interest|submitt)|application (has been |was )?(submitted|received)|we('ve| have) received your application|successfully submitted)/i;
+export const countSuccess = (text: string) => (text.match(new RegExp(SUCCESS.source, SUCCESS.flags.includes('g') ? SUCCESS.flags : SUCCESS.flags + 'g')) ?? []).length;
+
+/** Greenhouse emails a code instead of showing a puzzle when it is unsure a person is applying. */
+const CODE_BOX = 'input[id*="security-input"], input[name*="security_code" i], input[id*="security_code" i]';
+export const CODE_REASON = 'The employer emailed you a security code to confirm you are a person. Nothing was sent yet: finish this one in your own browser.';
 
 export async function applyOnPage(
   page: Page,
@@ -442,19 +474,9 @@ export async function applyOnPage(
 
   for (const f of fields) if (f.kind === 'combobox') f.options = await readCombobox(page, f.id);
 
-  const decisions = fields.map((f) => ({ f, d: decide(f, applicant) }));
+  const decisions = planFields(fields, applicant);
   const asked = new Map<string, PendingQuestion>();
   const ask = (f: RawField) => { const q = toQuestion(f); if (q) asked.set(q.key, q); };
-  // The first resume upload wins; later file inputs labelled resume are skipped.
-  // A required one counts before an optional one.
-  let resumeDone = false;
-  for (const x of [...decisions].sort((a, b) => Number(b.f.required) - Number(a.f.required))) {
-    if (x.d.action === 'resume') {
-      if (resumeDone) x.d = { action: 'skip', why: 'second resume field' };
-      resumeDone = true;
-    }
-  }
-  if (!resumeDone) decisions.push({ f: { id: '', label: 'Resume', kind: 'file', required: true, options: [] }, d: { action: 'stop', why: 'Could not find where to attach your resume on this form' } });
 
   const answers: Answer[] = decisions.map(({ f, d }) => ({ label: f.label || f.kind, action: d.action, value: 'value' in d ? d.value : undefined, why: d.why }));
   const stops = decisions.filter((x) => x.d.action === 'stop').map((x) => x.d.why);
@@ -530,6 +552,7 @@ export async function applyOnPage(
     if (await visibleChallenge(page)) {
       return { status: 'needs_human', reason: 'A human-verification check appeared when submitting.', answers };
     }
+    if (await page.locator(CODE_BOX).locator('visible=true').count().catch(() => 0)) return { status: 'needs_human', reason: CODE_REASON, answers };
   }
 
   const invalid = await page.locator('[aria-invalid="true"], .error:visible, [class*="error" i]:visible').allTextContents().catch(() => []);
