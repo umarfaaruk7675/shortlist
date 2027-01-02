@@ -10,14 +10,14 @@ import { resumeFileName } from '../src/lib/resume/file-name';
 import { resumeFor } from '../worker/resume-file';
 import { isFormHost, jobKey } from '../src/lib/extension';
 import { isPublic } from '../src/lib/routes';
-import { inventoryResume } from '../src/lib/match/keywords';
+import { analyzeJd, inventoryResume } from '../src/lib/match/keywords';
 import { listJobsSafe } from '../src/lib/ats/connectors';
 import { educationFacts, pickDegree, pickNamed } from '../src/lib/education';
 import { checkAnswer, isPersonal, looksReusable, questionKey } from '../src/lib/form-answers';
 import { after10Of, ageOn, detailsFromResume, educationFor, emptyDetails, readDetails } from '../src/lib/form-details';
 import { decide, pickRange, salaryAs } from '../worker/answers';
 import { jobFitsCountries } from '../src/lib/geo';
-import { scoreBatch } from '../src/lib/match/pipeline';
+import { candidateTitle, coverageFor, readCandidate, scoreBatch, scoreJob } from '../src/lib/match/pipeline';
 import { saveDefaultResume } from '../src/lib/resume/save';
 
 async function main() {
@@ -233,6 +233,15 @@ async function main() {
   assert.deepEqual(['UG percentage', 'UG year of passing', 'PG college', 'PG CGPA'].map((x) => stage(x, pgd)), ['75%', '2022', 'IIT', '8']);
   const ugd = { ...emptyDetails(), school: 'JNTU', degree: 'B.Tech', cgpa: '7.9', eduEnd: '2024-05' };
   assert.deepEqual(['UG percentage', 'UG college', 'PG college'].map((x) => stage(x, ugd)), ['7.9', 'JNTU', 'stop']);
+  // The list and the Apply popup give one job one score, wanted title included.
+  const jdText = 'Requirements\nDeep learning, NLP, PyTorch, LoRA and LLM evaluation\nNice to have\nAgentic systems experience in production';
+  const cvText = 'Ada\nSkills: machine learning, deep learning, NLP, PyTorch, LoRA, Python, LLMs\nEducation\nB.Tech 2025';
+  for (const titles of [['AI engineer'], ['Data Analyst'], []]) for (const t of ['Applied ML / Model Engineer', 'AI Engineer', 'Python Developer']) {
+    const own = candidateTitle(null, titles);
+    const inList = scoreJob({ id: 'j', title: t, descriptionText: jdText, location: 'Remote', isRemote: true, companyName: 'X', postedAt: null }, cvText, own, { titles, regions: [], remoteOnly: false, minMatchScore: 80, maxJobAgeDays: 0, excludedCompanies: [] });
+    if (inList) assert.equal(coverageFor(analyzeJd(jdText, t), readCandidate(cvText, own, { titles }), t, own).score, inList.score, `${titles} / ${t}`);
+    if (titles[0] === 'AI engineer') assert.ok(inList, t);
+  }
   // The resume file name: the user's choice, else their name; never anything a form rejects.
   assert.equal(resumeFileName('Ada Lovelace'), 'Ada_Lovelace_Resume.pdf');
   assert.equal(resumeFileName('Ada Lovelace', 'Ada AI Engineer.pdf'), 'Ada_AI_Engineer.pdf');

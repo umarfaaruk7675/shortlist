@@ -61,7 +61,9 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
     const j = res ? await res.json().catch(() => null) : null;
     if (!res?.ok || !j) { setErr(j?.error ?? 'Could not check this job. You can still apply.'); return; }
     setFit(j as Fit);
-  }, [jobId]);
+    // The list behind still shows the older number.
+    if (j.rescored) router.refresh();
+  }, [jobId, router]);
 
   async function autoApply() {
     setAuto('busy'); setAutoErr('');

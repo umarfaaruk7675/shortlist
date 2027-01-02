@@ -83,9 +83,19 @@ interface Candidate {
   titles: TitleMatcher;
 }
 
-export function readCandidate(resumeText: string, resumeTitle: string, criteria: UserCriteria): Candidate {
+export function readCandidate(resumeText: string, resumeTitle: string, criteria: Pick<UserCriteria, 'titles'>): Candidate {
   const wanted = criteria.titles.length ? criteria.titles : resumeTitle.split(/\s*[/|,]\s*/).filter(Boolean);
   return { inventory: inventoryResume(resumeText), years: estimateYears(resumeText), titles: titleMatcher(wanted) };
+}
+
+/** What the candidate is: the builder headline, else the titles they asked for. Never the storage label ("Default"). */
+export function candidateTitle(parsed: unknown, titles: string[] | null | undefined): string {
+  return ((parsed as { builder?: { headline?: string } } | null)?.builder?.headline ?? '').trim() || (titles ?? []).join(' / ');
+}
+
+/** The one place a job is scored: the lists and the Apply popup both use it, so they always agree. */
+export function coverageFor(jd: JdAnalysis, who: Candidate, jobTitle: string, resumeTitle: string): Coverage {
+  return computeCoverage(jd, who.inventory, { resumeTitleText: resumeTitle, candidateYears: who.years, jobTitle, titleFit: who.titles.fit(jobTitle) });
 }
 
 // The daily run scores the same jobs for every user; read each posting once.
@@ -113,12 +123,7 @@ export function scoreJob(
   const titleFit = who.titles.fit(job.title);
   const rel = relevanceOf(jd, who.inventory, titleFit, who.titles.literal(job.title));
   if (!rel.relevant) return null;
-  const coverage = computeCoverage(jd, who.inventory, {
-    resumeTitleText: resumeTitle,
-    candidateYears: who.years,
-    jobTitle: job.title,
-    titleFit,
-  });
+  const coverage = coverageFor(jd, who, job.title, resumeTitle);
   const gaps = describeGaps(coverage, jd);
 
   // Three independent reasons to stop short of auto-applying. Any one is

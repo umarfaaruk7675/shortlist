@@ -6,7 +6,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { passesFilters, scoreBatch, type ScorableJob, type UserCriteria } from './pipeline';
+import { candidateTitle, passesFilters, scoreBatch, type ScorableJob, type UserCriteria } from './pipeline';
 
 /** ATS forms the apply worker knows how to fill. */
 export const AUTO_APPLY_PROVIDERS = new Set(['greenhouse', 'lever', 'ashby']);
@@ -84,14 +84,11 @@ export async function scoreAndStore(
     if (!page || page.length < 1000) break;
   }
   const fresh = jobs.filter((j) => !seenIds.has(j.id));
-  // Title credit goes to what the candidate is: the builder headline, else the
-  // titles they asked for. Never the storage label ("Default").
-  const headline = ((resume.parsed as { builder?: { headline?: string } } | null)?.builder?.headline ?? '').trim();
-  const candidateTitle = headline || (u.titles ?? []).join(' / ');
+  const title = candidateTitle(resume.parsed, u.titles);
   // Freshers never see roles out of reach (Lead titles, 3+ years asked).
   const policy = levelPolicy(u.levels, resume.parsed_text);
   const criteria = { ...criteriaOf(u), maxYearsAsked: policy.maxYearsAsked, hideSenior: policy.hideSenior };
-  const scored = fresh.length ? scoreBatch(fresh, resume.parsed_text, candidateTitle, criteria).slice(0, 200) : [];
+  const scored = fresh.length ? scoreBatch(fresh, resume.parsed_text, title, criteria).slice(0, 200) : [];
 
   let stored = 0;
   if (scored.length) {
