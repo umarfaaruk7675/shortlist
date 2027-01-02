@@ -1,6 +1,6 @@
 /** Filling one field with page events, the way typing and clicking would. */
-import { LIST_OPTIONS, MAX_OPTIONS, SCHOOL, matchInList, pickPlace, plain, searchTerms, type RawField } from '../../worker/form';
-import type { Decision } from '../../worker/answers';
+import { LIST_OPTIONS, MAX_OPTIONS, OTHER_TERMS, SCHOOL, matchInList, pickPlace, plain, searchTerms, type RawField } from '../../worker/form';
+import { isOtherSchool, type Decision } from '../../worker/answers';
 
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const shown = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -25,7 +25,7 @@ function type(el: HTMLElement, value: string) {
   (el as HTMLInputElement).value = value;
   el.dispatchEvent(new InputEvent('input', { bubbles: true, data: value, inputType: 'insertText' }));
 }
-function put(el: HTMLElement, value: string) {
+export function put(el: HTMLElement, value: string) {
   el.focus();
   type(el, value);
   el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -55,7 +55,7 @@ export async function readList(id: string): Promise<string[]> {
   return opts.length > MAX_OPTIONS ? [] : [...new Set(opts)];
 }
 
-async function fromList(f: RawField, value: string, place: string) {
+async function fromList(f: RawField, value: string, place: string): Promise<string | void> {
   const el = field(f.id)!;
   const take = async (els: HTMLElement[], at: number) => { press(els[at]!); await wait(150); };
   let els = await openList(el);
@@ -70,12 +70,16 @@ async function fromList(f: RawField, value: string, place: string) {
       if (at >= 0) return take(els, at);
     }
   }
-  if (SCHOOL.test(f.label) && f.required) {
-    type(el, 'Other');
-    await wait(1_200);
-    els = choices();
-    at = words(els).findIndex((o) => /^(0\s*-\s*)?other$/i.test(o));
-    if (at >= 0) return take(els, at);
+  if (SCHOOL.test(f.label)) {
+    for (const q of OTHER_TERMS) {
+      type(el, q);
+      for (let i = 0; i < 4; i++) {
+        await wait(400);
+        els = choices();
+        at = words(els).findIndex(isOtherSchool);
+        if (at >= 0) { const name = words(els)[at]; await take(els, at); return name; }
+      }
+    }
   }
   type(el, '');
   hit(el, 'Escape');
@@ -103,7 +107,7 @@ async function leverPlace(el: HTMLElement, place: string) {
   throw new Error('no matching place');
 }
 
-export async function fillField(f: RawField, d: Decision, file: () => File, place: string): Promise<void> {
+export async function fillField(f: RawField, d: Decision, file: () => File, place: string): Promise<string | void> {
   const el = field(f.id);
   if (!el) throw new Error('missing');
   if (d.action === 'resume') {

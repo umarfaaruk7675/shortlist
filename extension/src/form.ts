@@ -3,9 +3,9 @@
  * is left, and notice the employer's confirmation. It never presses Submit and
  * never touches a human check. On any other page it stops at the first line of run().
  */
-import { SUCCESS, collectFields, countSuccess, planFields, type RawField } from '../../worker/form';
+import { OTHER_BOX, SUCCESS, choseOther, collectFields, countSuccess, findOtherBox, planFields, type RawField } from '../../worker/form';
 import { jobKey, type FormPacket } from '../../src/lib/extension';
-import { field, fillField, readList, shown, wait } from './dom';
+import { field, fillField, put, readList, shown, wait } from './dom';
 import { panel } from './panel';
 import type { ToBackground } from './types';
 
@@ -44,7 +44,9 @@ async function fillForm(p: FormPacket, ui: ReturnType<typeof panel>) {
   for (const { f, d } of todo) {
     ui.busy(`Filling ${done + 1} of ${todo.length}…`);
     try {
-      await fillField(f, d, file, place);
+      const got = await fillField(f, d, file, place);
+      const school = a.education?.school;
+      if (school && choseOther(f, d, got)) { await wait(400); if (findOtherBox(OTHER_BOX)) put(field('sl-other')!, school); }
       if (d.action === 'resume') await wait(2_500);
       done++;
     } catch { if (f.required) left.set(f.id, nameOf(f)); }

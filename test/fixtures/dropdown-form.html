@@ -17,7 +17,7 @@ disc:['Accounting','Biology','Chemistry','Civil Engineering','Computer Science',
 document.querySelectorAll('.c').forEach(c=>{const i=c.querySelector('input'),v=c.querySelector('.v'),src=c.dataset.src;let m;
 const close=()=>{m&&m.remove();m=null};
 const show=()=>{close();const q=i.value.toLowerCase();if(src==='school'&&!q)return;m=document.createElement('div');m.className='menu';
-L[src].filter(o=>o.toLowerCase().includes(q)).forEach(o=>{const d=document.createElement('div');d.className='opt';d.setAttribute('role','option');d.textContent=o;d.onclick=()=>{v.textContent=o;i.value='';close()};m.append(d)});c.append(m)};
+L[src].filter(o=>o.toLowerCase().includes(q)).forEach(o=>{const d=document.createElement('div');d.className='opt';d.setAttribute('role','option');d.textContent=o;d.onclick=()=>{v.textContent=o;i.value='';close();if(src==='school'&&o==='Other')c.insertAdjacentHTML('beforeend','<label for="sname">Please specify</label><input id="sname">')};m.append(d)});c.append(m)};
 i.onclick=show;i.oninput=()=>{close();src==='school'?setTimeout(show,600):show()};i.onkeydown=e=>{if(e.key==='Escape')close()};});
 document.getElementById('go').onclick=()=>{const val=s=>document.querySelector('[data-src='+s+'] .v').textContent;
 window.result={school:val('school'),degree:val('degree'),disc:val('disc'),month:val('month'),year:ey.value,notice:val('notice'),tools:[t1,t2,t3].map(x=>x.checked)};

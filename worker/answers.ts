@@ -228,6 +228,13 @@ function userAnswer(field: FieldInfo, a: Applicant): Decision | null {
   return { action: 'fill', value: field.kind === 'textarea' ? value : value.replace(/\n/g, ', '), why };
 }
 
+/** "Other", "0 - Other", "My school is not listed": the entry for a school the list does not have. */
+export const isOtherSchool = (option: string) =>
+  /^\s*(0\s*-\s*)?(others?|other\s*[-(:/].*|other (school|university|college|institution)s?|((my|your|the) )?(school|university|college|institution) (is )?not (listed|in (the )?list).*|not listed.*)\s*$/i.test(option);
+
+/** The box that asks for the name after "Other" was chosen. */
+export const OTHER_SCHOOL_BOX = /\b(other|not listed|specify)\b.*\b(school|university|college|institution)\b|\b(school|university|college|institution)\b.*\b(other|not listed|specify)\b/i;
+
 /** School, degree, field of study and their dates. Undefined when the field is not about education. */
 function educationAnswer(field: FieldInfo, a: Applicant): Decision | undefined {
   const l = field.label.toLowerCase().replace(/[*?:]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -243,8 +250,14 @@ function educationAnswer(field: FieldInfo, a: Applicant): Decision | undefined {
     return field.required ? { action: 'stop', why: `No honest answer on file for "${field.label}"` } : { action: 'skip', why };
   };
   if (/^(school|university|college|institution|school name|name of (school|university|college|institution)|(school|university|college)\s*(\/|or)\s*(school|university|college|institution)( name)?)$/.test(l)) {
-    return pick('school', e?.school || null, (o) => (e?.school ? pickNamed(o, e.school) : null));
+    const mine = e?.school || null;
+    // A list drawn by the page may show only its first entries: it is searched
+    // while filling, where "Other" is the last resort.
+    if (mine && field.kind === 'combobox') return { action: 'fill', value: pickNamed(field.options, mine) ?? mine, why: 'school' };
+    return pick('school', mine, (o) => (mine ? pickNamed(o, mine) ?? o.find(isOtherSchool) ?? null : null));
   }
+  // "If other, please name your school": left for the filler when optional, since it only applies after choosing Other.
+  if (field.required && field.kind !== 'file' && !field.options.length && OTHER_SCHOOL_BOX.test(l)) return pick('school', e?.school || null);
   if (/^(degree|degree type|highest (degree|qualification|level of education|education)( (completed|attained|obtained|achieved))?|level of education|education level|qualification)$/.test(l)) {
     return pick('degree', e?.degree || null, (o) => (e ? pickDegree(o, e) : null));
   }

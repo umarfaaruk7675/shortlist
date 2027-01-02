@@ -11,7 +11,7 @@
 
 import type { Page } from 'playwright';
 import { isPersonal, looksReusable, questionKey, type PendingQuestion, type QuestionKind } from '../src/lib/form-answers';
-import { decide, pickOption, type Applicant, type Decision, type FieldInfo, type FieldKind } from './answers';
+import { OTHER_SCHOOL_BOX, decide, isOtherSchool, pickOption, type Applicant, type Decision, type FieldInfo, type FieldKind } from './answers';
 import { pickNamed } from '../src/lib/education';
 
 export type Provider = 'greenhouse' | 'lever' | 'ashby' | 'other';
@@ -274,6 +274,34 @@ export function matchInList(opts: string[], label: string, value: string, place:
   return near ? opts.indexOf(near) : -1;
 }
 
+/** What to type to find the entry for a school the list does not have. */
+export const OTHER_TERMS = ['Other', 'not listed'];
+
+/**
+ * Runs in the page, after "Other" was chosen for the school: tags the empty box
+ * that asks for its name, if there is one. A box that only now appeared may say
+ * no more than "Please specify".
+ */
+export function findOtherBox(pattern: string): boolean {
+  const named = new RegExp(pattern, 'i');
+  for (const el of Array.from(document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type]), input[type="text"], textarea'))) {
+    if (el.value || !el.getClientRects().length || el.getAttribute('role') === 'combobox' || el.closest('[aria-hidden="true"]')) continue;
+    const label = (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.textContent) || el.closest('label')?.textContent
+      || (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim() || el.getAttribute('aria-label') || '';
+    const text = `${label} ${el.placeholder}`.replace(/\s+/g, ' ').trim();
+    const fresh = !el.hasAttribute('data-sl');
+    if (!named.test(text) && !(fresh && /^(if )?(other|please specify|specify|(school|university|college|institution)( name)?)\b/i.test(text))) continue;
+    el.setAttribute('data-sl', 'sl-other');
+    return true;
+  }
+  return false;
+}
+export const OTHER_BOX = OTHER_SCHOOL_BOX.source;
+
+/** Whether this field was answered "Other" for a school, given what filling it returned. */
+export const choseOther = (f: RawField, d: Decision, got: unknown) =>
+  SCHOOL.test(f.label) && f.kind !== 'file' && ((typeof got === 'string' && isOtherSchool(got)) || (f.options.length > 0 && d.action === 'fill' && isOtherSchool(d.value)));
+
 /**
  * What to type to find an answer in a long list: the whole of it, then its
  * first words. "Osmania University, Hyderabad" finds nothing where "Osmania" does.
@@ -288,7 +316,7 @@ export function searchTerms(value: string): string[] {
  * entry (Playwright scrolls the list to it). Throws when nothing fits, so an
  * unanswered field is never mistaken for a filled one.
  */
-async function chooseFromList(page: Page, f: RawField, value: string, place: string) {
+async function chooseFromList(page: Page, f: RawField, value: string, place: string): Promise<string | void> {
   const el = page.locator(`[data-sl="${f.id}"]`).first();
   const isSchool = SCHOOL.test(f.label);
   const match = (opts: string[]) => matchInList(opts, f.label, value, place);
@@ -311,11 +339,16 @@ async function chooseFromList(page: Page, f: RawField, value: string, place: str
     }
   }
   // Schools the list does not have: most offer "Other".
-  if (isSchool && f.required) {
-    await el.fill('Other');
-    await page.waitForTimeout(1_200);
-    const i = (await openOptions(page)).findIndex((o) => /^(0\s*-\s*)?other$/i.test(o));
-    if (i >= 0) return clickAt(i);
+  if (isSchool) {
+    for (const q of OTHER_TERMS) {
+      await el.fill(q);
+      for (let i = 0; i < 4; i++) {
+        await page.waitForTimeout(400);
+        const opts = await openOptions(page);
+        const other = opts.findIndex(isOtherSchool);
+        if (other >= 0) { await clickAt(other); return opts[other]; }
+      }
+    }
   }
   await el.fill('').catch(() => {});
   await page.keyboard.press('Escape').catch(() => {});
@@ -388,7 +421,8 @@ async function chooseLocation(page: Page, id: string, place: string) {
   throw new Error('no matching place in the list');
 }
 
-async function fill(page: Page, f: RawField, d: Decision, resumePath: string, place: string) {
+/** Returns what was chosen when that is not the answer itself: "Other" for a school. */
+async function fill(page: Page, f: RawField, d: Decision, resumePath: string, place: string): Promise<unknown> {
   const el = page.locator(`[data-sl="${f.id}"]`);
   if (d.action === 'resume') return el.first().setInputFiles(resumePath);
   if (d.action === 'check') return el.first().check({ force: true });
@@ -489,7 +523,14 @@ export async function applyOnPage(
   for (const { f, d } of ordered) {
     if (!f.id || d.action === 'skip' || d.action === 'stop') continue;
     try {
-      await fill(page, f, d, resumePath, place);
+      const got = await fill(page, f, d, resumePath, place);
+      if (choseOther(f, d, got)) {
+        const school = applicant.education?.school ?? '';
+        const a = answers[decisions.findIndex((x) => x.f === f)];
+        if (a) a.value = `Other (${school})`;
+        await page.waitForTimeout(400);
+        if (school && await page.evaluate(findOtherBox, OTHER_BOX)) await page.locator('[data-sl="sl-other"]').fill(school);
+      }
       if (d.action === 'resume') await page.waitForTimeout(2_500);
     } catch {
       if (f.required) { stops.push(`Could not fill "${f.label}"`); ask(f); }

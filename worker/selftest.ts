@@ -174,6 +174,15 @@ async function main() {
     if (failed) console.log(JSON.stringify({ qs, done, picked }));
     await page.close();
 
+    // A college the list does not have: Other, and its name in the box that appears.
+    page = await browser.newPage();
+    const unlisted: Applicant = { ...replied, education: educationFacts([{ degree: 'B.Tech in Computer Science', school: 'Sreyas Institute of Engineering and Technology, Hyderabad', end: '2025' }]) };
+    const oth = await applyOnPage(page, url('/dropdowns'), unlisted, resumePath, { submit: false, provider: 'greenhouse' });
+    const ov = await page.evaluate(() => ({ v: document.querySelector('[data-src=school] .v')?.textContent, name: (document.getElementById('sname') as HTMLInputElement | null)?.value }));
+    check('a college that is not in the list becomes Other, with its name typed in', ov.v === 'Other' && ov.name === unlisted.education!.school
+      && oth.answers.some((x) => x.label === 'School' && x.value === `Other (${unlisted.education!.school})`));
+    await page.close();
+
     // Lever: location comes from its list, in the right country
     page = await browser.newPage();
     const fresher: Applicant = { ...student, city: 'Hyderabad', state: 'Telangana', country: 'India', details: { ...emptyDetails(), workStatus: 'fresher' } };

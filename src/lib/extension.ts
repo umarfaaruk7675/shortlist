@@ -1,7 +1,7 @@
 /** Shared by the site and the browser extension (extension/). */
 
 /** Raise this with every change to the extension: an older one is asked to update. */
-export const EXTENSION_VERSION = '1.0.0';
+export const EXTENSION_VERSION = '1.0.1';
 export const EXTENSION_FILE = '/shortliz-extension.zip';
 
 const HOSTS = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/;
