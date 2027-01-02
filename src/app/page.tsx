@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { HeroUpload } from '@/components/HeroUpload';
-import { Pricing } from '@/components/Pricing';
 import { Faq } from '@/components/Faq';
 import { Logo, Wordmark } from '@/components/Brand';
 import { SiteNav } from '@/components/SiteNav';
@@ -18,7 +17,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'Does it apply to jobs automatically?',
-    'Yes, once you switch on Auto apply. Roles that clear your score and every hard requirement are filled in and sent on the employer\u2019s own Greenhouse, Lever or Ashby form, up to your daily cap. If a form needs a login, a human check, or an answer that is not in your profile, it stops and leaves that one for you.',
+    'Almost. With Auto apply on, it finds the roles that clear your score and gets each application ready. Employers check that a person is applying, so the last step is yours: our Chrome extension opens the Greenhouse, Lever or Ashby form already filled in, you look it over and press Submit, and the next one opens. It needs Chrome on a computer.',
   ],
   [
     'Will it lie on my resume?',
@@ -45,7 +44,7 @@ const FAQ: [string, string][] = [
 const STEPS = [
   { title: 'Add your resume', body: 'Upload a PDF or Word file, or build one here.' },
   { title: 'See what fits', body: 'Every new job description is compared with your resume and scored.' },
-  { title: 'Apply', body: 'Apply yourself, or switch on Auto apply for jobs above your score.' },
+  { title: 'Apply', body: 'Each form opens filled in. You check it, press Submit, and the next one follows.' },
   { title: 'Track it', body: 'See what was sent, and answer the few questions only you can.' },
 ];
 
@@ -53,7 +52,7 @@ const POINTS = [
   { title: 'Reads the whole job description', body: 'It separates must-haves from nice-to-haves, so a job fits because of the work and not only its title.' },
   { title: 'Never invents experience', body: 'If a reworded resume gains a skill you did not claim, that version is thrown away.' },
   { title: 'Shows its reasons', body: 'Each score lists the skills you have and the ones you are missing.' },
-  { title: 'Stops when it should', body: 'A login, a human check or a question it cannot answer is left for you.' },
+  { title: 'You press Submit', body: 'Nothing goes to an employer until you have seen it. Questions only you can answer are left for you.' },
 ];
 
 const EXAMPLE = [
@@ -83,7 +82,7 @@ export default async function Landing() {
                 <Link className="btn btn-primary btn-lg" href="/login?mode=signup">Get started free</Link>
                 <a className="btn btn-ghost btn-lg" href="#how">How it works</a>
               </div>
-              <p className="fine">Free to start. No card needed.</p>
+              <p className="fine">Free while we are new. No card needed.</p>
             </div>
             <HeroUpload />
           </div>
@@ -130,8 +129,6 @@ export default async function Landing() {
           </div>
         </section>
 
-        <section className="section" id="pricing"><div className="container"><Pricing /></div></section>
-
         <section className="section" id="faq">
           <div className="container faq">
             <div>
@@ -160,7 +157,6 @@ export default async function Landing() {
             <div className="foot-col">
               <h4>Product</h4>
               <a href="#how">How it works</a>
-              <a href="#pricing">Pricing</a>
               <a href="#faq">FAQ</a>
             </div>
             <div className="foot-col">

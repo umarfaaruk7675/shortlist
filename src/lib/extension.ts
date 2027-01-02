@@ -1,8 +1,11 @@
 /** Shared by the site and the browser extension (extension/). */
 
 /** Raise this with every change to the extension: an older one is asked to update. */
-export const EXTENSION_VERSION = '1.0.2';
+export const EXTENSION_VERSION = '1.1.0';
 export const EXTENSION_FILE = '/shortliz-extension.zip';
+
+/** Why an application waits while the user has its form open. The database skips notes with this text. */
+export const IN_BROWSER = 'You are finishing this one in your own browser.';
 
 const HOSTS = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/;
 
@@ -32,4 +35,6 @@ export interface FormPacket {
   company: string;
   applicant: import('../../worker/answers').Applicant;
   resume: { name: string; base64: string };
+  /** Set when several are applied to in a row: which one this is. */
+  chain?: { n: number; total: number };
 }

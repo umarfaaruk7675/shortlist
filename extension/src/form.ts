@@ -65,7 +65,7 @@ async function run() {
   if (window !== window.top || !jobKey(location.href)) return;
   const p = await ask<FormPacket | null>({ type: 'packet' }).catch(() => null);
   if (!p) return;
-  const ui = panel(p, () => void fillForm(p, ui));
+  const ui = panel(p, () => void fillForm(p, ui), () => void ask({ type: 'skip' }));
   let over = false;
   const sent = async () => { if (over) return; over = true; await ask({ type: 'sent', ref: location.href }).catch(() => {}); ui.sent(); };
   if (confirmsInUrl()) return sent();

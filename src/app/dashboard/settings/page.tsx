@@ -86,7 +86,7 @@ export default async function Profile() {
       </div>
 
       <section id="auto-apply" className="v2-block">
-        <div className="sec-head"><h2>Auto apply</h2><p>Applies to roles that fit you, up to your daily cap.</p></div>
+        <div className="sec-head"><h2>Auto apply</h2><p>Finds roles that fit you and gets each application ready to send.</p></div>
         <AutoApplyStatus />
         <AutoApplyForm seed={prefSeed(prefs)} mode="auto" />
       </section>

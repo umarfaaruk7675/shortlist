@@ -1,3 +1,4 @@
+import { readyToSend } from '@/lib/ready';
 import { isWorking } from '@/lib/flow';
 import { DashboardView } from '@/components/DashboardView';
 import { describeCountries, jobFitsCountries } from '@/lib/geo';
@@ -29,7 +30,7 @@ interface AppRow {
   last_error: string | null;
   needs_human_reason: string | null;
   submit_attempted_at: string | null;
-  jobs: { title: string; companies: { name: string } | null } | null;
+  jobs: { title: string; provider: string; closed_at: string | null; companies: { name: string } | null } | null;
   resumes: { label: string } | null;
 }
 
@@ -74,7 +75,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     supabase.from('user_preferences').select('*').eq('user_id', user!.id).maybeSingle(),
     supabase
       .from('applications')
-      .select('id, status, queued_at, submitted_at, last_error, needs_human_reason, submit_attempted_at, jobs(title, companies(name)), resumes(label)')
+      .select('id, status, queued_at, submitted_at, last_error, needs_human_reason, submit_attempted_at, jobs(title, provider, closed_at, companies(name)), resumes(label)')
       .eq('user_id', user!.id)
       .order('queued_at', { ascending: false })
       .limit(100)
@@ -132,6 +133,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         })),
         counts: FILTERS.map((f) => ({ id: f.id, label: f.label, n: allApps.filter((a) => f.match(a.status)).length })),
         active: active.id,
+        ready: allApps.filter(readyToSend).length,
         needsYou: allApps.filter((a) => a.status === 'needs_human').length,
         working: allApps.some(isWorking),
         waiting: allApps.some((a) => a.status === 'queued'),

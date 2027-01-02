@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: `Privacy policy | ${BRAND}`, descript
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy policy" updated="28 December 2026">
-      <p>{BRAND} helps you find jobs that fit your resume and, if you switch it on, applies to them for you. This page explains what we collect, why, who helps us process it, and how you can see or delete it. We wrote it in plain words on purpose.</p>
+    <LegalPage title="Privacy policy" updated="2 January 2027">
+      <p>{BRAND} helps you find jobs that fit your resume and fills in the applications for you. This page explains what we collect, why, who helps us process it, and how you can see or delete it. We wrote it in plain words on purpose.</p>
 
       <h2>What we collect</h2>
       <ul>
@@ -24,7 +24,7 @@ export default function Privacy() {
       <h2>Why we use it</h2>
       <ul>
         <li>To score jobs against your resume and show you the ones that fit.</li>
-        <li>To fill in application forms and send applications, but only when you have switched auto apply on, and only within your score threshold and daily limit.</li>
+        <li>To fill in application forms: in the background when auto apply is on, within your score threshold and daily limit, and in your own browser when you ask for it with our extension.</li>
         <li>To reword your resume for a posting when you choose that. The rewrite may only resurface skills already in your resume; we never add a skill you did not write.</li>
         <li>To email you a summary after auto apply runs and, if job alerts are on, when new matching jobs arrive.</li>
       </ul>
@@ -41,6 +41,9 @@ export default function Privacy() {
         <li><b>Employers and their hiring systems</b> (such as Greenhouse, Lever and Ashby) receive your application when you or auto apply sends one. Their own privacy notices then apply.</li>
       </ul>
       <p>Some of these services may process data outside India.</p>
+
+      <h2>The browser extension</h2>
+      <p>The {BRAND} extension is optional. When you choose an application, it gets that one application&apos;s details and your resume from your signed-in {BRAND} page, opens the employer&apos;s form and fills it in. It runs only on {BRAND} and on Greenhouse, Lever and Ashby pages, and does nothing on those unless you opened the form from {BRAND}. It does not press Submit, read other sites, or collect your browsing. Your details stay in the browser&apos;s memory and are cleared when you send the form or close its tab. It tells {BRAND} only that the employer confirmed the application, and the address of that page.</p>
 
       <h2>Cookies and browser storage</h2>
       <p>We use only the cookies needed to keep you signed in. There are no advertising or analytics cookies. Your browser also remembers your light or dark theme and any unsaved resume draft on your own device.</p>

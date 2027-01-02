@@ -9,7 +9,6 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 // Rooted, because this header is also on the legal and post-a-job pages.
 const LINKS = [
   { href: '/#how', label: 'How it works' },
-  { href: '/#pricing', label: 'Pricing' },
   { href: '/#faq', label: 'FAQ' },
   { href: '/post-job', label: 'For employers' },
 ];

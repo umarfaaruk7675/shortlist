@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, ArrowUpRight, Check, CheckCircle2, Plus, X, XCircle } from 'lucide-react';
+import { findExtension, openForm } from '@/lib/extension-client';
 import { EASE } from '@/components/motion';
 
 interface Fit {
@@ -48,7 +49,7 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
   const [open, setOpen] = useState(false);
   const [fit, setFit] = useState<Fit | null>(null);
   const [err, setErr] = useState('');
-  const [auto, setAuto] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [auto, setAuto] = useState<'idle' | 'busy' | 'missing' | 'opened' | 'kept'>('idle');
   const [autoErr, setAutoErr] = useState('');
   const [mounted, setMounted] = useState(false);
 
@@ -65,12 +66,26 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
     if (j.rescored) router.refresh();
   }, [jobId, router]);
 
-  async function autoApply() {
+  /** Straight to the filled-in form in this browser. */
+  async function inBrowser() {
     setAuto('busy'); setAutoErr('');
-    const res = await fetch('/api/auto/one', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jobId }) }).catch(() => null);
-    if (res?.ok) { setAuto('done'); router.refresh(); return; }
+    if ((await findExtension()) === null) { setAuto('missing'); return; }
+    const j = await add(true);
+    if (!j) return;
+    const problem = await openForm(j.id);
+    if (problem) { setAuto('idle'); setAutoErr(problem); return; }
+    setAuto('opened'); router.refresh();
+  }
+
+  /** From a phone, or before installing the extension: keep it for later. */
+  async function forLater() { setAuto('busy'); setAutoErr(''); if (await add(true)) { setAuto('kept'); router.refresh(); } }
+
+  async function add(browser: boolean): Promise<{ id: string } | null> {
+    const res = await fetch('/api/auto/one', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jobId, browser }) }).catch(() => null);
     const j = res ? await res.json().catch(() => null) : null;
+    if (res?.ok && j?.id) return j as { id: string };
     setAuto('idle'); setAutoErr(j?.error ?? 'Could not add that job. Try again.');
+    return null;
   }
 
   function start() {
@@ -175,13 +190,20 @@ export function ApplyCheck({ jobId, applyUrl, className = 'act go', label = 'App
                       ) : (
                         <>
                           {autoErr && <p className="msg-err" role="alert">{autoErr}</p>}
-                          {auto === 'done' && <p className="hint" role="status">Added. Follow it in the <a className="link" href="/dashboard/applications">Tracker</a>.</p>}
+                          {auto === 'opened' && <p className="hint" role="status">The form is open in a new tab, filled in. Check it there and press Submit.</p>}
+                          {auto === 'kept' && <p className="hint" role="status">Kept in your <a className="link" href="/dashboard/applications">Tracker</a>. Finish it there from a computer.</p>}
+                          {auto === 'missing' && (
+                            <p className="hint" role="status">
+                              To fill it in for you we need the free Shortliz extension, in Chrome on a computer. <a className="link" href="/dashboard/extension">Get it</a>{' or '}
+                              <button type="button" className="link" onClick={() => void forLater()}>keep this job for later</button>
+                            </p>
+                          )}
                           <a className="btn btn-quiet" href={`/dashboard/jobs/${jobId}`}>Full description</a>
-                          {fit.canFill && auto !== 'done' && (
-                            <button type="button" className="btn btn-ghost" disabled={auto === 'busy'} onClick={() => void autoApply()}>{auto === 'busy' ? 'Adding…' : 'Auto apply this job'}</button>
+                          {fit.canFill && !['opened', 'kept'].includes(auto) && (
+                            <button type="button" className="btn btn-primary" disabled={auto === 'busy'} onClick={() => void inBrowser()}>{auto === 'busy' ? 'Opening…' : 'Fill it in for me'}</button>
                           )}
                           <a
-                            className={`btn ${fit.verdict === 'good' ? 'btn-accent' : 'btn-ghost'}`}
+                            className={`btn ${fit.verdict === 'good' && !fit.canFill ? 'btn-accent' : 'btn-ghost'}`}
                             href={fit.applyUrl} target="_blank" rel="noopener noreferrer nofollow"
                             onClick={() => setOpen(false)}
                           >

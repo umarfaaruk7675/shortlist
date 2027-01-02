@@ -10,5 +10,5 @@ export async function GET() {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
   const stats = await autoApplyStats(createAdminClient(), user.id);
-  return NextResponse.json({ ...stats, canRunNow: !!(process.env.GITHUB_DISPATCH_TOKEN && process.env.GITHUB_REPO) });
+  return NextResponse.json({ ...stats, canRunNow: !!process.env.GITHUB_DISPATCH_TOKEN });
 }

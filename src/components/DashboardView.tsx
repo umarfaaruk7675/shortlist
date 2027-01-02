@@ -16,6 +16,8 @@ export interface DashboardData {
   apps: DashApp[];
   counts: { id: string; label: string; n: number }[];
   active: string;
+  /** Can be sent from the user's browser now. */
+  ready: number;
   needsYou: number;
   /** The worker is on an application now, or some are waiting for it. */
   working: boolean;
@@ -35,6 +37,8 @@ export function DashboardView({ d }: { d: DashboardData }) {
 
       {!d.hasResume ? (
         <div className="v2-note"><span>Add your resume to see jobs scored for you.</span><Link className="btn2 solid" href="/dashboard/settings">Add resume</Link></div>
+      ) : d.ready > 0 ? (
+        <div className="v2-note"><span>{d.ready === 1 ? '1 application is ready for you to check and send.' : `${d.ready} applications are ready for you to check and send.`}</span><Link className="btn2 solid" href="/dashboard/applications">{d.ready === 1 ? 'Send it' : 'Send them'}</Link></div>
       ) : d.needsYou > 0 && (
         <div className="v2-note"><span>{d.needsYou === 1 ? '1 application needs' : `${d.needsYou} applications need`} an answer from you.</span><Link className="btn2 solid" href="/dashboard/applications?view=needs">Answer now</Link></div>
       )}

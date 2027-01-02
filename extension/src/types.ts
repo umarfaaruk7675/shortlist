@@ -7,5 +7,6 @@ export type ToBackground =
   | { type: 'open'; packet: FormPacket }
   | { type: 'packet' }
   | { type: 'sent'; ref: string }
+  | { type: 'skip' }
   | { type: 'pending' }
   | { type: 'saved'; applicationId: string };

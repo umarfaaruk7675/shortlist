@@ -47,6 +47,7 @@ if (SEND_ONE && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(SEND_ONE)) 
 const LIVE = process.env.APPLY_LIVE === '1' || !!SEND_ONE;
 const WORKER_ID = process.env.WORKER_ID || `worker-${process.pid}`;
 const BATCH = Math.max(1, Math.min(20, Number(process.env.WORKER_BATCH_SIZE) || 5));
+const RUN_MINUTES = Math.max(1, Math.min(300, Number(process.env.WORKER_MINUTES) || 20));
 const OUT = path.resolve(process.env.WORKER_OUT || 'worker-output');
 
 interface AppRow {
@@ -85,21 +86,24 @@ async function claimOne(supabase: SupabaseClient, id: string): Promise<AppRow[]>
   return (data ?? []) as AppRow[];
 }
 
-async function nextBatch(supabase: SupabaseClient): Promise<AppRow[]> {
-  if (SEND_ONE) return claimOne(supabase, SEND_ONE);
+/** `seen`: what this run has already looked at, so a test run moves on to the next ones. */
+async function nextBatch(supabase: SupabaseClient, seen: Set<string>): Promise<AppRow[]> {
+  if (SEND_ONE) return seen.size ? [] : claimOne(supabase, SEND_ONE);
   if (LIVE) {
     await supabase.rpc('requeue_stale_claims');
     const { data, error } = await supabase.rpc('claim_applications', { p_worker_id: WORKER_ID, p_batch_size: BATCH });
     if (error) throw new Error(`claim failed: ${error.message}`);
     return (data ?? []) as AppRow[];
   }
-  // Dry run: look, do not touch.
-  const { data, error } = await supabase
+  // Dry run: look, do not send. Forms already found ready are left out, or the
+  // oldest few would be checked again every time and nobody else ever reached.
+  let q = supabase
     .from('applications')
     .select('id, user_id, job_id, match_id, attempts')
     .eq('status', 'queued')
-    .order('queued_at')
-    .limit(BATCH);
+    .or('last_error.is.null,last_error.not.like."Dry run: Ready%"');
+  if (seen.size) q = q.not('id', 'in', `(${[...seen].join(',')})`);
+  const { data, error } = await q.order('queued_at').limit(BATCH);
   if (error) throw new Error(`queue read failed: ${error.message}`);
   return (data ?? []) as AppRow[];
 }
@@ -292,9 +296,12 @@ async function stillWanted(supabase: SupabaseClient, app: AppRow, company: strin
 async function main() {
   const supabase = db();
   await mkdir(OUT, { recursive: true });
-  const batch = await nextBatch(supabase);
+  const seen = new Set<string>();
+  let batch = await nextBatch(supabase, seen);
   console.log(`${SEND_ONE ? 'LIVE, one application only' : LIVE ? 'LIVE' : 'DRY RUN'} · ${batch.length} application(s) · ${WORKER_ID}`);
   if (!batch.length) return;
+  // Keep going until the queue is empty or the run nears its time limit.
+  const until = Date.now() + RUN_MINUTES * 60_000;
 
   const report: unknown[] = [];
   const digests = new Map<string, Digest>();
@@ -302,8 +309,9 @@ async function main() {
 
   try {
     browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined });
-    for (const app of batch) {
+    for (; batch.length; batch = Date.now() < until ? await nextBatch(supabase, seen) : []) for (const app of batch) {
       const started = Date.now();
+      seen.add(app.id);
       let outcome: Outcome;
       const { readError, given, saved, job, profile, resume, prefs, email, score } = await load(supabase, app);
       let resumeNote: string | undefined;

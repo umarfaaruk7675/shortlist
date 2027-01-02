@@ -8,6 +8,7 @@ import { levelOf } from '../src/lib/education';
 import { isOtherSchool } from '../worker/answers';
 import { resumeFileName } from '../src/lib/resume/file-name';
 import { resumeFor } from '../worker/resume-file';
+import { readyToSend } from '../src/lib/ready';
 import { isFormHost, jobKey } from '../src/lib/extension';
 import { isPublic } from '../src/lib/routes';
 import { analyzeJd, inventoryResume } from '../src/lib/match/keywords';
@@ -196,7 +197,7 @@ async function main() {
   assert.equal(steps({ status: 'failed', last_error: 'The job has closed.' }), 'done fail todo');
   assert.ok(isWorking({ status: 'queued', last_error: FILLING_NOTE }) && !isWorking({ status: 'queued' }));
   assert.equal(flowNote({ status: 'queued', last_error: FILLING_NOTE }), null);
-  assert.match(flowNote({ status: 'queued', last_error: 'Dry run: Ready: x' })!, /Nothing was sent/);
+  assert.match(flowNote({ status: 'queued', last_error: 'Dry run: Ready: x' })!, /check it and send it/);
 
   // Every route is private unless listed, and the list names real routes only.
   const appDir = path.join(__dirname, '..', 'src', 'app');
@@ -242,6 +243,11 @@ async function main() {
     if (inList) assert.equal(coverageFor(analyzeJd(jdText, t), readCandidate(cvText, own, { titles }), t, own).score, inList.score, `${titles} / ${t}`);
     if (titles[0] === 'AI engineer') assert.ok(inList, t);
   }
+  // Apply to all: only open jobs on forms we fill, and never one the employer may already have.
+  const ap = { status: 'needs_human', submit_attempted_at: null, needs_human_reason: null, jobs: { provider: 'lever', closed_at: null } };
+  assert.equal(readyToSend(ap), true);
+  for (const no of [{ submit_attempted_at: '2027-01-01' }, { status: 'submitted' }, { status: 'running' }, { jobs: { provider: 'workday', closed_at: null } }, { jobs: { provider: 'lever', closed_at: '2027-01-01' } }, { needs_human_reason: 'This employer takes applications only on its own site. Open the job and apply there.' }])
+    assert.equal(readyToSend({ ...ap, ...no }), false, JSON.stringify(no));
   // The resume file name: the user's choice, else their name; never anything a form rejects.
   assert.equal(resumeFileName('Ada Lovelace'), 'Ada_Lovelace_Resume.pdf');
   assert.equal(resumeFileName('Ada Lovelace', 'Ada AI Engineer.pdf'), 'Ada_AI_Engineer.pdf');

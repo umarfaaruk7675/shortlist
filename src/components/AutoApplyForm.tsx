@@ -210,7 +210,7 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
             <div className="auto-row">
               <div>
                 <b>{p.autoApply ? 'On' : 'Off'}</b>
-                <span>{p.autoApply ? `Up to ${p.dailyCap} a day` : 'Matches wait for you'}</span>
+                <span>{p.autoApply ? `Gets up to ${p.dailyCap} a day ready` : 'Matches wait for you'}</span>
               </div>
               <button
                 type="button"
@@ -236,7 +236,7 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                 >
-                  Works on Greenhouse, Lever and Ashby forms. Anything it cannot answer waits for you in the Tracker.
+                  We find the jobs, check each form and get your answers ready, on Greenhouse, Lever and Ashby. Employers check that a person is applying, so you send them yourself: Apply to all in the Tracker opens each form filled in.
                 </motion.p>
               )}
             </AnimatePresence>
@@ -276,9 +276,9 @@ export function AutoApplyForm({ seed, mode = 'all' }: { seed: PrefSeed; mode?: '
             </div>
           </Category>
 
-          <Category title="When it runs" note="Every 2 hours">
-            <div className="runrow"><b>New jobs and scoring</b><span>every 4 hours</span></div>
-            <div className="runrow"><b>Sending applications</b><span>every 2 hours</span></div>
+          <Category title="When it runs" note="All day">
+            <div className="runrow"><b>New jobs and scoring</b><span>several times a day</span></div>
+            <div className="runrow"><b>Getting applications ready</b><span>as jobs are found</span></div>
             <div className="runrow"><b>After you save</b><span>instantly</span></div>
           </Category>
         </div>

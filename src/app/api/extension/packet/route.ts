@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { rateLimit } from '@/lib/ratelimit';
 import { parse } from '@/lib/validation';
-import { isFormHost, jobKey, type FormPacket } from '@/lib/extension';
+import { IN_BROWSER, isFormHost, jobKey, type FormPacket } from '@/lib/extension';
 import { applyAddress, formUrl, providerOf } from '../../../../../worker/form';
 import { buildApplicant } from '../../../../../worker/applicant';
 import { resumeFor } from '../../../../../worker/resume-file';
@@ -12,7 +12,6 @@ import { resumeFor } from '../../../../../worker/resume-file';
 export const runtime = 'nodejs';
 
 const OPEN = ['queued', 'needs_human', 'failed'];
-const IN_BROWSER = 'You are finishing this one in your own browser.';
 
 /**
  * What the browser extension needs to fill one application: the user's own

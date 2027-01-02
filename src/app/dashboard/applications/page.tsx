@@ -1,6 +1,8 @@
 import { flowNote, isWorking } from '@/lib/flow';
 import { FlowSteps } from '@/components/FlowSteps';
 import { KeepFresh } from '@/components/KeepFresh';
+import { ApplyAll } from '@/components/ApplyAll';
+import { readyToSend } from '@/lib/ready';
 import { BrowserFinish } from '@/components/BrowserFinish';
 import { AUTO_APPLY_PROVIDERS } from '@/lib/match/run';
 import { AnswerQuestions } from '@/components/AnswerQuestions';
@@ -16,7 +18,7 @@ interface AppRow {
   last_error: string | null; needs_human_reason: string | null; confirmation_ref: string | null; submit_attempted_at: string | null;
   pending_questions?: PendingQuestion[] | null;
   preview_path?: string | null; preview_url?: string | null;
-  jobs: { title: string; apply_url: string; provider: string; companies: { name: string } | null } | null;
+  jobs: { title: string; apply_url: string; provider: string; closed_at: string | null; companies: { name: string } | null } | null;
   resumes: { label: string } | null;
 }
 
@@ -47,7 +49,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
   const supabase = await createClient();
   const user = await getUser();
 
-  const appCols = 'id, status, queued_at, submitted_at, last_error, needs_human_reason, confirmation_ref, submit_attempted_at, jobs(title, apply_url, provider, companies(name)), resumes(label)';
+  const appCols = 'id, status, queued_at, submitted_at, last_error, needs_human_reason, confirmation_ref, submit_attempted_at, jobs(title, apply_url, provider, closed_at, companies(name)), resumes(label)';
   const readApps = (cols: string) => supabase.from('applications').select(cols)
     .eq('user_id', user!.id).order('queued_at', { ascending: false }).limit(200).returns<AppRow[]>();
   const [appsFirst, { data: saved }] = await Promise.all([
@@ -87,6 +89,8 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
       <header className="v2-head"><h1>Tracker</h1></header>
       <KeepFresh working={rows.some(isWorking)} waiting={rows.some((r) => r.status === 'queued')} />
 
+      <ApplyAll ids={rows.filter(readyToSend).map((r) => r.id)} />
+
       <nav className="v2-filter" aria-label="Filter applications">
         {VIEWS.map((v) => (
           <Link key={v.id} scroll={false} href={v.id === 'all' ? '/dashboard/applications' : `/dashboard/applications?view=${v.id}`} aria-current={!onSaved && v.id === current.id ? 'true' : undefined}>
@@ -112,7 +116,7 @@ export default async function Tracker({ searchParams }: { searchParams: Promise<
           </ul>
         )
       ) : shown.length === 0 ? (
-        <p className="v2-empty">{rows.length === 0 ? <>Nothing here yet. Apply to a job, or turn on Auto apply in <Link href="/dashboard/settings#auto-apply">Profile</Link>.</> : 'Nothing here.'}</p>
+        <p className="v2-empty">{rows.length === 0 ? <>Nothing here yet. Apply to a job, or switch on Auto apply in <Link href="/dashboard/settings#auto-apply">Profile</Link>.</> : 'Nothing here.'}</p>
       ) : (
         <ul className="v2-list">
           {shown.map((r) => {

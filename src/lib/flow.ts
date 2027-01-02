@@ -50,6 +50,6 @@ export function flowOf(a: FlowInput): FlowStep[] {
 export function flowNote(a: FlowInput): string | null {
   const e = a.last_error ?? '';
   if (!e || e === FILLING_NOTE) return null;
-  if (READY.test(e)) return 'Test run: the form was filled. Nothing was sent.';
-  return e.replace(/^Dry run: /, 'Test run: ').slice(0, 120);
+  if (READY.test(e)) return 'Ready. Press Finish in my browser to check it and send it.';
+  return e.replace(/^Dry run: /, '').slice(0, 120);
 }

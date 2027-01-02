@@ -1,7 +1,8 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, after, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { startWorkflow } from '@/lib/worker-start';
 import { rateLimit } from '@/lib/ratelimit';
 import { parse } from '@/lib/validation';
 import { checkAnswer, type PendingQuestion } from '@/lib/form-answers';
@@ -84,6 +85,7 @@ export async function POST(request: NextRequest) {
     if (error) console.error('requeue failed', error.message);
     return NextResponse.json({ error: 'Could not save your answers' }, { status: 500 });
   }
+  after(() => startWorkflow('apply-worker.yml'));
   return NextResponse.json({ ok: true });
 }
 

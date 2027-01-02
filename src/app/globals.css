@@ -281,23 +281,6 @@ textarea.input { height: auto; padding: 12px 14px; line-height: 1.55; resize: ve
 .example { margin-top: 40px; }
 .example .v2-list { margin-top: 10px; }
 
-.toggle { display: inline-flex; gap: 18px; margin-top: 14px; }
-.toggle button { padding: 6px 0; font-size: 14px; color: var(--mute); border-bottom: 2px solid transparent; }
-.toggle button.on { color: var(--ink); font-weight: 580; border-color: var(--ink); }
-.toggle small { font-size: 12px; color: var(--ok); font-weight: 600; margin-left: 2px; }
-.tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }
-.tier { display: flex; flex-direction: column; padding: 20px; border-radius: var(--r-lg); border: 1px solid var(--line); }
-.tier.featured { border-color: var(--accent); }
-.tier-top { display: flex; justify-content: space-between; align-items: center; }
-.tier-top h3 { font-size: 15px; font-weight: 620; }
-.tier-price { margin-top: 8px; font-size: 28px; font-weight: 640; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
-.tier-price span { font-size: 14px; letter-spacing: 0; font-weight: 450; color: var(--mute); }
-.tier-bill { font-size: 13px; color: var(--mute); }
-.tier ul { list-style: none; display: grid; gap: 8px; margin: 16px 0 20px; }
-.tier li { display: flex; gap: 8px; font-size: 14px; line-height: 1.45; }
-.tier li svg { flex: none; width: 16px; height: 16px; color: var(--accent); margin-top: 2px; }
-.tier .btn { margin-top: auto; }
-.price-note { margin-top: 14px; font-size: 13px; color: var(--mute); }
 
 .faq { display: grid; grid-template-columns: 1fr 2fr; gap: 48px; align-items: start; }
 .faq > div > p { margin-top: 6px; font-size: 14.5px; color: var(--mute); }
@@ -446,7 +429,6 @@ textarea.input { height: auto; padding: 12px 14px; line-height: 1.55; resize: ve
   .nav-burger { display: grid; }
   .hero-in, .faq { grid-template-columns: 1fr; gap: 28px; }
   .steps, .points { grid-template-columns: 1fr 1fr; }
-  .tiers { grid-template-columns: 1fr; }
   .foot-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 720px) {
@@ -891,3 +873,7 @@ html { transition: background-color .25s ease; }
 @media (max-width: 640px) { .toast { bottom: 92px; } }
 .pgroup + .pgroup { margin-top: 18px; }
 .pgroup h3 { font-size: 13.5px; font-weight: 620; }
+.applyall { margin: 14px 0 4px; background: var(--accent-tint); }
+.applyall > span { flex: 1; min-width: 0; }
+.applyall b { font-weight: 600; }
+@media (max-width: 560px) { .applyall { flex-wrap: wrap; padding: 12px 14px; } .applyall > span { flex-basis: 100%; } .applyall .btn2 { margin-left: 0; } }

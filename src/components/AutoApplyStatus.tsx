@@ -30,7 +30,7 @@ export function AutoApplyStatus() {
       if (!r.ok) setMsg({ ok: false, text: j.error ?? 'Something went wrong.' });
       else setMsg({ ok: true, text: kind === 'run'
         ? `Started. ${j.queued ? `${j.queued} new job${j.queued > 1 ? 's' : ''} queued. ` : ''}Results show in the Tracker in 5 to 10 minutes.`
-        : j.queued ? `${j.queued} job${j.queued > 1 ? 's' : ''} added to the queue. They go out on the next run.` : 'Nothing new to queue at your current score.' });
+        : j.queued ? `${j.queued} job${j.queued > 1 ? 's' : ''} added to the queue. They are being prepared now; see the Tracker.` : 'Nothing new to queue at your current score.' });
       await load();
     } catch { setMsg({ ok: false, text: 'Check your connection and try again.' }); }
     finally { setBusy(''); }
@@ -45,7 +45,7 @@ export function AutoApplyStatus() {
         <div><b>{s.queued}</b><span>waiting in the queue</span></div>
         <div><b>{s.manualOnly}</b><span>good matches to apply yourself</span></div>
       </div>
-      {!s.autoApply && <p className="aas-note">Auto apply is off. Switch it on below to let Shortliz apply for you.</p>}
+      {!s.autoApply && <p className="aas-note">Auto apply is off. Switch it on below to have applications found and prepared for you.</p>}
       {s.autoApply && s.ready === 0 && s.at20Lower > 0 && (
         <p className="aas-note">No job reaches {s.minScore}% yet. At {s.minScore - 10}% there {s.at10Lower === 1 ? 'is' : 'are'} <b>{s.at10Lower}</b>, at {s.minScore - 20}% <b>{s.at20Lower}</b>. Lower the minimum score below if you want more applications.</p>
       )}

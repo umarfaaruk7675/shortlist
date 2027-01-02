@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { LogOut } from 'lucide-react';
 import { createClient, getUser } from '@/lib/supabase/server';
+import { refreshIfDue } from '@/lib/worker-start';
 import { Brand } from '@/components/Brand';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { NotificationBell } from '@/components/NotificationBell';
@@ -25,6 +27,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   // A half-set-up account has nothing to show, so send it to setup first.
   if (!prefs?.onboarded_at) redirect('/onboarding');
+
+  after(refreshIfDue);
 
   return (
     <div className="app">

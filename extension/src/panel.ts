@@ -12,10 +12,11 @@ button:focus-visible{outline:2px solid #5b2bd6;outline-offset:2px}
 .x{border:0;background:none;color:#555;min-width:28px;min-height:28px;font-size:18px;line-height:1}
 .go{display:block;width:100%;text-align:left;border:1px solid #e2e2e2;background:#fafafa;color:#111;padding:7px 10px}
 .go:hover{background:#f1f1f1}
-.again{margin-top:10px;border:0;background:none;color:#5b2bd6;padding:4px 0}
+.acts{display:flex;gap:16px;margin-top:10px}
+.again{border:0;background:none;color:#5b2bd6;padding:4px 0}
 `;
 
-export function panel(p: FormPacket, again: () => void) {
+export function panel(p: FormPacket, again: () => void, skip: () => void) {
   const host = document.createElement('div');
   const root = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
@@ -40,11 +41,14 @@ export function panel(p: FormPacket, again: () => void) {
     if (!host.isConnected) document.documentElement.append(host);
   };
   const redo = () => { const b = make('button', 'Fill again', 'again'); b.addEventListener('click', again); return b; };
-  const about = () => make('p', [p.title, p.company].filter(Boolean).join(' \u00b7 '), 'm');
+  const more = !!p.chain && p.chain.n < p.chain.total;
+  const next = () => { const b = make('button', more ? 'Skip to the next one' : 'Skip this one', 'again'); b.addEventListener('click', skip); return b; };
+  const acts = () => { const d = make('div', '', 'acts'); d.append(redo()); if (p.chain) d.append(next()); return d; };
+  const about = () => make('p', [p.chain && `${p.chain.n} of ${p.chain.total}`, p.title, p.company].filter(Boolean).join(' \u00b7 '), 'm');
 
   return {
     busy: (text: string) => say(text, about()),
-    problem: (text: string) => say('Not filled', make('p', text), redo()),
+    problem: (text: string) => say('Not filled', make('p', text), acts()),
     ready(done: number, left: { label: string; go: () => void }[]) {
       const rest: HTMLElement[] = [about()];
       if (left.length) {
@@ -53,9 +57,9 @@ export function panel(p: FormPacket, again: () => void) {
         for (const l of left) { const li = make('li', ''); const b = make('button', l.label, 'go'); b.addEventListener('click', l.go); li.append(b); ul.append(li); }
         rest.push(ul);
       }
-      rest.push(make('p', 'Check the answers, then press the employer\u2019s Submit button. Shortliz never presses it for you.'), redo());
+      rest.push(make('p', 'Check the answers, then press the employer\u2019s Submit button. Shortliz never presses it for you.'), acts());
       say(`${done} ${done === 1 ? 'field' : 'fields'} filled`, ...rest);
     },
-    sent: () => say('Application sent', about(), make('p', 'The employer confirmed it. Your Tracker will show it as applied.')),
+    sent: () => say('Application sent', about(), make('p', more ? 'The employer confirmed it. The next form opens here in a moment.' : 'The employer confirmed it. Your Tracker will show it as applied.')),
   };
 }

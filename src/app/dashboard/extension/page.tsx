@@ -9,7 +9,7 @@ const STEPS = [
   'Download the file and unzip it. Keep the folder: Chrome reads it from there.',
   'In Chrome, open chrome://extensions and turn on Developer mode, at the top right.',
   'Press Load unpacked and choose the shortliz-extension folder.',
-  'Reload your Tracker and press Finish in my browser on any application.',
+  'Reload Shortliz. Press Apply to all in your Tracker, or Fill it in for me on any job.',
 ];
 
 export default function ExtensionPage() {
@@ -24,7 +24,7 @@ export default function ExtensionPage() {
         <ol>{STEPS.map((s) => <li key={s}>{s}</li>)}</ol>
         <p className="hint">It works in Chrome, Edge and Brave on a computer, not on a phone.</p>
         <h2>What it can see</h2>
-        <p>It runs on Shortliz and on Greenhouse, Lever and Ashby forms only. It fills a form only when you opened it from your Tracker, and it never presses Submit.</p>
+        <p>It runs on Shortliz and on Greenhouse, Lever and Ashby forms only. It fills a form only when you opened it from Shortliz, and it never presses Submit.</p>
         <p><Link className="link" href="/dashboard/applications">Back to Tracker</Link></p>
       </div>
     </>
