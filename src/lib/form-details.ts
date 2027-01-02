@@ -4,7 +4,7 @@
  * profile, and used by the apply worker. Everything is optional.
  */
 import { z } from 'zod';
-import { educationFacts, type EducationFacts } from './education';
+import { educationFacts, levelOf, type EducationFacts } from './education';
 import { textToResumeData } from './resume/from-text';
 import type { ResumeData } from './resume/schema';
 
@@ -22,6 +22,11 @@ export const formDetailsSchema = z.object({
   eduStart: month('start'),
   eduEnd: month('end'),
   cgpa: text(20),
+  /** The first degree, for someone whose highest is a master's or above. */
+  ugSchool: text(160),
+  ugDegree: text(120),
+  ugYear: matching(/^(19|20)\d{2}$/, 'Year should be like 2022'),
+  ugScore: text(20),
   /** What followed class 10. */
   after10: z.enum(['', 'intermediate', 'diploma', 'both']).default(''),
   diplomaSchool: text(160),
@@ -43,7 +48,7 @@ export const formDetailsSchema = z.object({
   currentCompany: text(120),
   currentTitle: text(120),
   currentSalary: text(40),
-  noticeDays: matching(/^(0|15|30|60|90)$/, 'Pick a notice period'),
+  noticeDays: matching(/^(0|7|15|30|45|60|90)$/, 'Pick a notice period'),
   languages: text(200),
   github: link('GitHub link'),
   portfolio: link('Portfolio link'),
@@ -117,6 +122,11 @@ export function after10Of(d: FormDetails): FormDetails['after10'] {
   const inter = !!(d.class12School || d.class12 || d.class12Year);
   const dip = !!(d.diplomaSchool || d.diplomaBranch || d.diploma || d.diplomaYear);
   return inter && dip ? 'both' : inter ? 'intermediate' : dip ? 'diploma' : '';
+}
+
+/** A master's, MBA or doctorate has a first degree before it. */
+export function hasFirstDegree(d: FormDetails): boolean {
+  return ['master', 'mba', 'phd'].includes(levelOf(d.degree) ?? '');
 }
 
 /** Whole years since the date of birth. */

@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FILLING_NOTE, flowNote, flowOf, isWorking } from '../src/lib/flow';
 import { resolveWork } from '../src/lib/work-auth';
+import { DEGREES, FIELDS, degreeIn, listed } from '../src/lib/degrees';
+import { levelOf } from '../src/lib/education';
 import { isOtherSchool } from '../worker/answers';
 import { resumeFileName } from '../src/lib/resume/file-name';
 import { resumeFor } from '../worker/resume-file';
@@ -219,6 +221,18 @@ async function main() {
   for (const p of ['/api/new-thing', '/admin', '/api/post-job/list', '/dashboard', '/loginx', '/api/resume/preview/x']) assert.equal(isPublic(p), false, p);
   for (const o of ['Other', '0 - Other', 'Other (not listed)', 'My school is not listed', 'Other University']) assert.ok(isOtherSchool(o), o);
   for (const o of ['Christian Brothers University', 'Otherton College', 'Another University']) assert.ok(!isOtherSchool(o), o);
+  // Every degree in the dropdown is understood at the level it is listed under.
+  for (const g of DEGREES) for (const d of g.items) { assert.equal(levelOf(d), g.level, d); assert.equal(listed(DEGREES, d), d); }
+  for (const g of FIELDS) for (const d of g.items) assert.equal(listed(FIELDS, d), d);
+  assert.equal(degreeIn('B.Tech., Computer Science and Engineering (AI and ML)'), 'B.Tech');
+  assert.equal(degreeIn('Basket weaving'), null);
+  assert.equal(listed(FIELDS, 'AI and ML'), 'Artificial Intelligence and Machine Learning');
+  // A master's keeps the first degree apart; a bachelor's is the first degree.
+  const pgd = { ...emptyDetails(), school: 'IIT', degree: 'M.Tech', cgpa: '8', eduEnd: '2025-05', ugSchool: 'JNTU', ugDegree: 'B.Tech', ugYear: '2022', ugScore: '75%' };
+  const stage = (label: string, det: typeof pgd) => { const d = decide({ label, kind: 'text', required: true, options: [] }, { ...me, details: det, education: educationFor(det, null) }); return d.action === 'fill' ? d.value : d.action; };
+  assert.deepEqual(['UG percentage', 'UG year of passing', 'PG college', 'PG CGPA'].map((x) => stage(x, pgd)), ['75%', '2022', 'IIT', '8']);
+  const ugd = { ...emptyDetails(), school: 'JNTU', degree: 'B.Tech', cgpa: '7.9', eduEnd: '2024-05' };
+  assert.deepEqual(['UG percentage', 'UG college', 'PG college'].map((x) => stage(x, ugd)), ['7.9', 'JNTU', 'stop']);
   // The resume file name: the user's choice, else their name; never anything a form rejects.
   assert.equal(resumeFileName('Ada Lovelace'), 'Ada_Lovelace_Resume.pdf');
   assert.equal(resumeFileName('Ada Lovelace', 'Ada AI Engineer.pdf'), 'Ada_AI_Engineer.pdf');

@@ -6,7 +6,8 @@ import { Category } from '@/components/Category';
 import { FormDetailsFields } from '@/components/FormDetailsFields';
 import { AddressFields, ContactFields, PREF_QUESTIONS, PreferenceFields, WorkFields, type Contact, type WorkCountry } from '@/components/ProfileFields';
 import { resolveWork } from '@/lib/work-auth';
-import { fillGaps, type FormDetails } from '@/lib/form-details';
+import { monthName } from '@/lib/education';
+import { after10Of, fillGaps, hasFirstDegree, type FormDetails } from '@/lib/form-details';
 
 const say = (v: boolean | null) => (v === true ? 'Yes' : v === false ? 'No' : 'Not answered');
 
@@ -110,21 +111,37 @@ export function WorkSection({ citizenship: c0, countries: w0, answers: a0 }: { c
 export function DetailsSection({ seed: fd, fromResume }: { seed: FormDetails; fromResume: Partial<FormDetails> }) {
   const [details, setDetails] = useState(fd);
   const pct = (v: string) => v && `${v}%`;
-  const rows = ([
-    ['Education', [fd.degree, fd.discipline, fd.school].filter(Boolean).join(', ')],
-    ['Diploma', [fd.diplomaBranch, fd.diplomaSchool, pct(fd.diploma), fd.diplomaYear].filter(Boolean).join(', ')],
-    ['Class 12', [fd.class12School, pct(fd.class12), fd.class12Year].filter(Boolean).join(', ')],
-    ['Class 10', [fd.class10School, pct(fd.class10), fd.class10Year].filter(Boolean).join(', ')],
-    ['Experience', fd.workStatus === 'fresher' ? 'Fresher' : fd.experienceYears && `${fd.experienceYears} years`],
-    ['Internship', fd.workStatus === 'fresher' ? [fd.internRole, fd.internCompany, fd.internMonths && `${fd.internMonths} months`].filter(Boolean).join(', ') : ''],
-    ['Current job', fd.workStatus && fd.workStatus !== 'working' ? '' : [fd.currentTitle, fd.currentCompany].filter(Boolean).join(', ')],
-    ['Notice period', fd.noticeDays && (fd.noticeDays === '0' ? 'Immediate' : `${fd.noticeDays} days`)],
-    ['Languages', fd.languages],
-  ] as [string, string][]).filter(([, v]) => v);
+  const line = (...xs: string[]) => xs.filter(Boolean).join(', ');
+  const month = (v: string) => { const [y, m] = v.split('-').map(Number); return y && m ? `${monthName(m).slice(0, 3)} ${y}` : ''; };
+  const studied = after10Of(fd);
+  // Everything a form may ask, so what is missing is easy to see.
+  const groups: [string, [string, string][]][] = [
+    ['College', [
+      ['College', fd.school], ['Highest degree', line(fd.degree, fd.discipline)],
+      ['Dates', fd.eduStart || fd.eduEnd ? `${month(fd.eduStart) || '?'} to ${month(fd.eduEnd) || '?'}` : ''], ['CGPA or percentage', fd.cgpa],
+      ...(hasFirstDegree(fd) ? [["Bachelor's degree", line(fd.ugDegree, fd.ugSchool, fd.ugScore, fd.ugYear)] as [string, string]] : []),
+    ]],
+    ['Before college', [
+      ...(studied === 'diploma' ? [] : [['Intermediate', line(fd.class12School, pct(fd.class12), fd.class12Year)] as [string, string]]),
+      ...(studied === 'diploma' || studied === 'both' ? [['Diploma', line(fd.diplomaBranch, fd.diplomaSchool, pct(fd.diploma), fd.diplomaYear)] as [string, string]] : []),
+      ['Class 10', line(fd.class10School, pct(fd.class10), fd.class10Year)],
+    ]],
+    ['Work', [
+      ['Experience', fd.workStatus === 'fresher' ? 'Fresher' : fd.experienceYears ? `${fd.experienceYears} years` : fd.workStatus === 'working' ? 'Experienced' : ''],
+      ...(fd.workStatus === 'fresher' ? [['Internship', line(fd.internRole, fd.internCompany, fd.internMonths && `${fd.internMonths} months`)] as [string, string]]
+        : [['Current job', line(fd.currentTitle, fd.currentCompany)], ['Current salary', fd.currentSalary]] as [string, string][]),
+      ['Can join', fd.noticeDays && (fd.noticeDays === '0' ? 'Immediately' : `After ${fd.noticeDays} days`)],
+    ]],
+    ['Personal and links', [
+      ['Date of birth', fd.dob && fd.dob.split('-').reverse().join('/')], ['Languages', fd.languages], ['GitHub', fd.github], ['Portfolio', fd.portfolio],
+    ]],
+  ];
+  const all = groups.flatMap(([, r]) => r);
+  const missing = all.filter(([, v]) => !v).length;
   return (
     <Section
-      title="Education and work" note={rows.length ? 'Added' : 'Not set'} done={rows.length > 0}
-      view={rows.length ? <Rows rows={rows} /> : <p className="fine">Schooling, notice period and other things forms ask for. Add them once so fewer applications stop to ask you.</p>}
+      title="Education and work" note={missing === 0 ? 'Complete' : `${missing} not added`} done={missing === 0}
+      view={groups.map(([name, rows]) => <div className="pgroup" key={name}><h3>{name}</h3><Rows rows={rows} /></div>)}
       form={<FormDetailsFields value={details} onChange={(p) => setDetails((d) => ({ ...d, ...p }))} />}
       payload={() => ({ section: 'details', details })}
       onCancel={() => setDetails(fillGaps(fd, fromResume))}

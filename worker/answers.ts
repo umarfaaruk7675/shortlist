@@ -12,7 +12,7 @@
 
 import { countriesIn } from '../src/lib/geo';
 import { EEO, OTHER_CONSENT, PRIVACY_ONLY, isPersonal, questionKey } from '../src/lib/form-answers';
-import { ageOn, interned, yearsOf, type FormDetails } from '../src/lib/form-details';
+import { ageOn, hasFirstDegree, interned, yearsOf, type FormDetails } from '../src/lib/form-details';
 import { monthName, pickDegree, pickNamed, type EducationFacts } from '../src/lib/education';
 
 export interface Applicant {
@@ -367,6 +367,18 @@ function detailsAnswer(field: FieldInfo, a: Applicant): Decision | undefined {
   }
   if (/^(languages( (you )?(speak|spoken|known))?|which languages do you speak|what languages do you speak)$/.test(l)) return field.options.length ? undefined : put('languages', d.languages);
   if (/^(your )?github( (profile|link|url|username))*$/.test(l)) return put('GitHub', d.github);
+  // "UG percentage", "PG college": the first degree and the one after it.
+  const stage = /^(ug|under ?graduat(?:e|ion)|bachelor'?s?|graduation|pg|post ?graduat(?:e|ion)|master'?s?) (?:degree )?(college|university|institution|degree|course|percentage|%|marks|cgpa|score|year|year of passing|passing year)( name)?$/.exec(l);
+  if (stage) {
+    const e = a.education;
+    const first = /^(ug|under|bach|grad)/.test(stage[1]!);
+    const two = hasFirstDegree(d);
+    const [school, degree, year, score] = first && two ? [d.ugSchool, d.ugDegree, d.ugYear, d.ugScore]
+      : (first ? e?.level === 'bachelor' : two) ? [d.school, d.degree, d.eduEnd.slice(0, 4), d.cgpa] : ['', '', '', ''];
+    const part = stage[2]!;
+    return /year/.test(part) ? put(`${stage[1]} year`, year) : /college|university|institution/.test(part) ? put(`${stage[1]} college`, school, (o) => pickNamed(o, school) ?? o.find(isOtherSchool) ?? null)
+      : /degree|course/.test(part) ? put(`${stage[1]} degree`, degree, (o) => pickNamed(o, degree)) : put(`${stage[1]} score`, score, () => null);
+  }
   const cls = /\b(12th|xii|class 12|intermediate|hsc|higher secondary|10th|class 10|ssc|sslc|diploma|polytechnic)\b/.exec(l);
   // "10th/12th/Diploma percentage" names more than one: only the user can say which.
   const which = new Set((l.match(/\b(12th|xii|class 12|intermediate|hsc|higher secondary|10th|class 10|ssc|sslc|diploma|polytechnic)\b/g) ?? [])

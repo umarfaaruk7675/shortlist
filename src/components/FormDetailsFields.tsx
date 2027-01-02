@@ -1,18 +1,71 @@
 'use client';
 
+import { useState } from 'react';
 import { Category } from '@/components/Category';
-import { after10Of, type FormDetails } from '@/lib/form-details';
+import { TagList } from '@/components/ProfileFields';
+import { DEGREES, FIELDS, LANGUAGES, degreeIn, listed, type Group } from '@/lib/degrees';
+import { after10Of, hasFirstDegree, type FormDetails } from '@/lib/form-details';
 
-const DEGREES = ['B.Tech', 'B.E', 'B.Sc', 'B.Com', 'BBA', 'BCA', 'BA', 'M.Tech', 'M.Sc', 'MCA', 'MBA', 'M.Com', 'MA', 'Ph.D', 'Diploma', 'Intermediate'];
 
 // Switching clears the answers that no longer apply, so nothing hidden is saved.
 const NO_JOB = { currentCompany: '', currentTitle: '', currentSalary: '', experienceYears: '' };
 const NO_INTERN = { internCompany: '', internRole: '', internMonths: '' };
+const NO_UG = { ugSchool: '', ugDegree: '', ugYear: '', ugScore: '' };
 const NO_INTER = { class12School: '', class12: '', class12Year: '' };
 const NO_DIPLOMA = { diplomaSchool: '', diplomaBranch: '', diploma: '', diplomaYear: '' };
 
 const INTER: (keyof FormDetails)[] = ['class12School', 'class12', 'class12Year'];
 const DIPLOMA: (keyof FormDetails)[] = ['diplomaSchool', 'diplomaBranch', 'diploma', 'diplomaYear'];
+
+/** A dropdown of everything common, with "Other" opening a box to type in. */
+function Pick({ id, label, value, groups, match, placeholder, onChange }: {
+  id: string; label: React.ReactNode; value: string; groups: Group[]; match: (v: string) => string | null; placeholder: string; onChange: (v: string) => void;
+}) {
+  const [typing, setTyping] = useState(false);
+  const hit = match(value);
+  const other = typing || (!!value && !hit);
+  return (
+    <div className="field">
+      <label className="label" htmlFor={id}>{label}</label>
+      <select id={id} className="input" value={other ? '~other' : hit ?? ''} onChange={(e) => {
+        const v = e.target.value;
+        setTyping(v === '~other');
+        onChange(v === '~other' ? '' : v);
+      }}>
+        <option value="">Choose one</option>
+        {groups.map((g) => <optgroup key={g.label} label={g.label}>{g.items.map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>)}
+        <option value="~other">Other, type it</option>
+      </select>
+      {other && <input type="text" className="input" aria-label={`${typeof label === 'string' ? label : 'Other'}, typed`} maxLength={120} placeholder={placeholder} value={value} onChange={(e) => { setTyping(true); onChange(e.target.value); }} />}
+    </div>
+  );
+}
+
+/** Languages, added one at a time and kept as one line of text. */
+function Languages({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [typing, setTyping] = useState(false);
+  const [draft, setDraft] = useState('');
+  const have = value.split(/,|\band\b|&/i).map((x) => x.trim()).filter(Boolean);
+  const set = (xs: string[]) => onChange(xs.join(', '));
+  const add = () => { const v = draft.trim(); if (v && !have.some((x) => x.toLowerCase() === v.toLowerCase())) set([...have, v]); setDraft(''); setTyping(false); };
+  return (
+    <div className="field">
+      <label className="label" htmlFor="fd-languages">Languages you speak</label>
+      <TagList items={have} remove={(v) => set(have.filter((x) => x !== v))} />
+      <select id="fd-languages" className="input" value="" onChange={(e) => { const v = e.target.value; if (v === '~other') setTyping(true); else if (v) set([...have, v]); }}>
+        <option value="">Add a language</option>
+        {LANGUAGES.filter((x) => !have.some((h) => h.toLowerCase() === x.toLowerCase())).map((x) => <option key={x} value={x}>{x}</option>)}
+        <option value="~other">Other, type it</option>
+      </select>
+      {typing && (
+        <div className="inline-add">
+          <input type="text" className="input" aria-label="Language, typed" maxLength={40} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+          <button type="button" className="btn btn-ghost" disabled={!draft.trim()} onClick={add}>Add</button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Setup step for what forms ask and resumes leave out. All optional. */
 export function FormDetailsFields({ value, onChange }: { value: FormDetails; onChange: (patch: Partial<FormDetails>) => void }) {
@@ -40,15 +93,24 @@ export function FormDetailsFields({ value, onChange }: { value: FormDetails; onC
       <Category group="form-details" title="College" {...count(['school', 'degree', 'discipline', 'eduStart', 'eduEnd', 'cgpa'])} defaultOpen>
       {box('school', 'College or university', { placeholder: 'Osmania University', maxLength: 160 })}
       <div className="row-2">
-        {box('degree', 'Degree', { placeholder: 'B.Tech', list: 'fd-degrees', maxLength: 120 })}
-        {box('discipline', 'Field of study', { placeholder: 'Computer Science', maxLength: 120 })}
+        <Pick id="fd-degree" label="Highest degree" value={value.degree} groups={DEGREES} match={degreeIn} placeholder="Name of your degree" onChange={(v) => onChange({ degree: v, ...(hasFirstDegree({ ...value, degree: v }) ? {} : NO_UG) })} />
+        <Pick id="fd-discipline" label="Field of study" value={value.discipline} groups={FIELDS} match={(v) => listed(FIELDS, v)} placeholder="Your subject or branch" onChange={(v) => onChange({ discipline: v })} />
         {box('eduStart', 'Started', { type: 'month' })}
         {box('eduEnd', 'Finished, or expected', { type: 'month' })}
       </div>
-      <datalist id="fd-degrees">{DEGREES.map((d) => <option key={d} value={d} />)}</datalist>
       {box('cgpa', 'CGPA or percentage', { placeholder: '8.2 or 78%', maxLength: 20 })}
-
       </Category>
+
+      {hasFirstDegree(value) && (
+        <Category group="form-details" title="Bachelor's degree" {...count(['ugSchool', 'ugDegree', 'ugYear', 'ugScore'])}>
+          {box('ugSchool', 'College or university', { placeholder: 'Osmania University', maxLength: 160 })}
+          <div className="row-2">
+            <Pick id="fd-ugDegree" label="Degree" value={value.ugDegree} groups={DEGREES.filter((g) => g.level === 'bachelor')} match={(v) => listed(DEGREES, v)} placeholder="Name of your degree" onChange={(v) => onChange({ ugDegree: v })} />
+            {box('ugYear', 'Year finished', { inputMode: 'numeric', placeholder: '2022', maxLength: 4 })}
+          </div>
+          {box('ugScore', 'CGPA or percentage', { placeholder: '8.2 or 78%', maxLength: 20 })}
+        </Category>
+      )}
 
       <Category group="form-details" title="Intermediate or diploma" {...count(after10 === 'intermediate' ? INTER : after10 === 'diploma' ? DIPLOMA : after10 === 'both' ? [...INTER, ...DIPLOMA] : ['after10'])}>
       {select('after10', 'What did you study?', after10, [['', 'Choose one'], ['intermediate', 'Intermediate (Class 12)'], ['diploma', 'Diploma'], ['both', 'Both']],
@@ -66,7 +128,7 @@ export function FormDetailsFields({ value, onChange }: { value: FormDetails; onC
         <>
           <div className="row-2">
             {box('diplomaSchool', 'Diploma college', { placeholder: 'Government Polytechnic', maxLength: 160 })}
-            {box('diplomaBranch', 'Diploma branch', { placeholder: 'Electronics', maxLength: 120 })}
+            <Pick id="fd-diplomaBranch" label="Diploma branch" value={value.diplomaBranch} groups={FIELDS.slice(0, 3)} match={(v) => listed(FIELDS.slice(0, 3), v)} placeholder="Your branch" onChange={(v) => onChange({ diplomaBranch: v })} />
             {box('diploma', 'Diploma %', { inputMode: 'decimal', placeholder: '85' })}
             {box('diplomaYear', 'Diploma year', { inputMode: 'numeric', placeholder: '2021', maxLength: 4 })}
           </div>
@@ -88,7 +150,7 @@ export function FormDetailsFields({ value, onChange }: { value: FormDetails; onC
       <div className="row-2">
         {select('workStatus', 'Fresher or experienced?', value.workStatus, [['', 'Choose one'], ['fresher', 'Fresher'], ['working', 'Experienced']],
           (v) => onChange({ workStatus: v as FormDetails['workStatus'], ...(v === 'fresher' ? NO_JOB : v === 'working' ? NO_INTERN : { ...NO_JOB, ...NO_INTERN }) }))}
-        {select('noticeDays', 'When can you join?', value.noticeDays, [['', 'Choose one'], ['0', 'Immediately'], ['15', 'After 15 days'], ['30', 'After 30 days'], ['60', 'After 60 days'], ['90', 'After 90 days']],
+        {select('noticeDays', 'When can you join?', value.noticeDays, [['', 'Choose one'], ['0', 'Immediately'], ['7', 'After 1 week'], ['15', 'After 15 days'], ['30', 'After 30 days'], ['45', 'After 45 days'], ['60', 'After 60 days'], ['90', 'After 90 days']],
           (v) => onChange({ noticeDays: v }))}
       </div>
       {value.workStatus === 'fresher' && (
@@ -115,7 +177,7 @@ export function FormDetailsFields({ value, onChange }: { value: FormDetails; onC
       <Category group="form-details" title="Personal and links" {...count(['dob', 'languages', 'github', 'portfolio'])}>
       <div className="row-2">
         {box('dob', 'Date of birth', { type: 'date', autoComplete: 'bday' })}
-        {box('languages', 'Languages you speak', { placeholder: 'English, Telugu, Hindi', maxLength: 200 })}
+        <Languages value={value.languages} onChange={(v) => onChange({ languages: v.slice(0, 200) })} />
         {box('github', 'GitHub link', { type: 'url', placeholder: 'https://github.com/you' })}
         {box('portfolio', 'Portfolio or website', { type: 'url', placeholder: 'https://' })}
       </div>

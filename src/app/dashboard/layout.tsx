@@ -17,9 +17,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // never depend on that alone.
   if (!user) redirect('/login');
 
-  const [{ data: prefs }, notes] = await Promise.all([
+  const [{ data: prefs }, notes, { data: resume }] = await Promise.all([
     supabase.from('user_preferences').select('onboarded_at').eq('user_id', user.id).maybeSingle(),
     latestNotes(supabase, user.id),
+    supabase.from('resumes').select('storage_path').eq('user_id', user.id).eq('is_default', true).maybeSingle(),
   ]);
 
   // A half-set-up account has nothing to show, so send it to setup first.
@@ -32,7 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Link href="/dashboard" aria-label="Dashboard home"><Brand /></Link>
           <DashNav />
           <div className="topbar-right">
-            <NotificationBell initial={notes} />
+            <NotificationBell initial={notes} ownPdf={!!resume?.storage_path?.endsWith('.pdf')} />
             <ThemeToggle />
             <form action="/auth/signout" method="post">
               <button className="btn btn-quiet btn-sm" type="submit" title="Sign out" aria-label="Sign out"><LogOut /><span>Sign out</span></button>

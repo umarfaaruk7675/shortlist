@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
+import { SkillDialog } from '@/components/SkillCheck';
 import type { Note } from '@/lib/notifications';
 
 function ago(iso: string) {
@@ -16,10 +17,23 @@ function ago(iso: string) {
 
 const mark = (body: object) => fetch('/api/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
 
+function NoteText({ n }: { n: Note }) {
+  return (
+    <>
+      <b>{n.title}{!n.read_at && <span className="sr-only"> (unread)</span>}</b>
+      {n.body && <span>{n.body}</span>}
+      <time dateTime={n.created_at} suppressHydrationWarning>{ago(n.created_at)}</time>
+    </>
+  );
+}
+
 /** The bell in the header: a count of unread notes, and the list. */
-export function NotificationBell({ initial }: { initial: Note[] }) {
+export function NotificationBell({ initial, ownPdf }: { initial: Note[]; ownPdf: boolean }) {
   const [notes, setNotes] = useState(initial);
   const [open, setOpen] = useState(false);
+  /** The weekly skills question that is open on screen. */
+  const [asking, setAsking] = useState<string | null>(null);
+  const [toast, setToast] = useState('');
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const unread = notes.filter((n) => !n.read_at).length;
@@ -34,8 +48,7 @@ export function NotificationBell({ initial }: { initial: Note[] }) {
     const soon = () => void load();
     const t = setInterval(soon, 60_000);
     window.addEventListener('focus', soon);
-    window.addEventListener('notes-changed', soon);
-    return () => { clearInterval(t); window.removeEventListener('focus', soon); window.removeEventListener('notes-changed', soon); };
+    return () => { clearInterval(t); window.removeEventListener('focus', soon); };
   }, [load]);
 
   useEffect(() => {
@@ -46,6 +59,12 @@ export function NotificationBell({ initial }: { initial: Note[] }) {
     document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
   }, [open]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(''), 5_000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   function read(id?: string) {
     const now = new Date().toISOString();
@@ -69,18 +88,26 @@ export function NotificationBell({ initial }: { initial: Note[] }) {
             <ul>
               {notes.map((n) => (
                 <li key={n.id}>
-                  {/* The weekly question stays unread until it is answered on the page it opens. */}
-                  <Link href={n.href ?? '/dashboard'} className={n.read_at ? 'note' : 'note new'} onClick={() => { setOpen(false); if (!n.read_at && n.kind !== 'skills') read(n.id); }}>
-                    <b>{n.title}{!n.read_at && <span className="sr-only"> (unread)</span>}</b>
-                    {n.body && <span>{n.body}</span>}
-                    <time dateTime={n.created_at} suppressHydrationWarning>{ago(n.created_at)}</time>
-                  </Link>
+                  {n.kind === 'skills' ? (
+                    // Stays unread until it is answered.
+                    <button type="button" className={n.read_at ? 'note' : 'note new'} onClick={() => { setOpen(false); setAsking(n.id); }}><NoteText n={n} /></button>
+                  ) : (
+                    <Link href={n.href ?? '/dashboard'} className={n.read_at ? 'note' : 'note new'} onClick={() => { setOpen(false); if (!n.read_at) read(n.id); }}><NoteText n={n} /></Link>
+                  )}
                 </li>
               ))}
             </ul>
           )}
         </section>
       )}
+      {asking && (
+        <SkillDialog
+          ownPdf={ownPdf}
+          onClose={() => { setAsking(null); button.current?.focus(); }}
+          onAnswered={(text) => { read(asking); setAsking(null); if (text) setToast(text); button.current?.focus(); }}
+        />
+      )}
+      <p className={toast ? 'toast on' : 'toast'} role="status">{toast}</p>
     </div>
   );
 }

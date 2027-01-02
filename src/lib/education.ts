@@ -4,6 +4,8 @@
  * form's own dropdowns use.
  */
 
+import { listedLevel, type Level } from './degrees';
+
 export interface EducationFacts {
   school: string;
   level: Level | null;
@@ -15,16 +17,17 @@ export interface EducationFacts {
   score: string;
 }
 
-type Level = 'phd' | 'mba' | 'master' | 'bachelor' | 'associate' | 'school';
 const RANK: Level[] = ['school', 'associate', 'bachelor', 'master', 'mba', 'phd'];
 
 export function levelOf(degree: string): Level | null {
+  const known = listedLevel(degree);
+  if (known !== undefined) return known;
   const d = degree.toLowerCase().replace(/\./g, '');
   if (/\b(phd|doctor(ate)?|dphil)\b/.test(d)) return 'phd';
   if (/\b(mba|pgdm)\b|master of business administration/.test(d)) return 'mba';
-  if (/\b(master'?s?|m ?tech|msc|m sc|ma|me|ms|mca|mcom|m com|post ?graduat\w*|pg)\b/.test(d)) return 'master';
-  if (/\b(bachelor'?s?|b ?tech|bsc|b sc|ba|be|bs|bca|bcom|b com|bba|undergraduate|graduation)\b/.test(d)) return 'bachelor';
-  if (/\b(diploma|polytechnic|associate'?s?)\b/.test(d)) return 'associate';
+  if (/\b(master'?s?|m ?tech|msc|m sc|ma|me|ms|mca|mcom|m com|m ?arch|m ?des|mfa|m ?pharm(acy)?|m ?ed|llm|msw|mph|post ?graduat\w*|pg)\b/.test(d)) return 'master';
+  if (/\b(bachelor'?s?|b ?tech|bsc|b sc|ba|be|bs|bca|bcom|b com|bba|bms|b ?arch|b ?des|bfa|b ?pharm(acy)?|b ?ed|llb|mbbs|bds|bams|bhms|bpt|bsw|bhm|b ?voc|undergraduate|graduation)\b/.test(d)) return 'bachelor';
+  if (/\b(diploma|polytechnic|iti|associate'?s?)\b/.test(d)) return 'associate';
   if (/\b(intermediate|hsc|ssc|10\+2|12th|10th|high school|higher secondary|secondary|class (x|xii|10|12))\b/.test(d)) return 'school';
   return null;
 }
